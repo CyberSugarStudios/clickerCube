@@ -83,6 +83,7 @@ func hit_cube_at(screen_pos: Vector2) -> void:
 	var damage := GameState.get_click_damage(is_crit)
 	if not cube.take_damage(damage):
 		return
+	damage_numbers.spawn(damage, result.position, is_crit)
 	if GameState.has_skill(GameState.SPLASH_SKILL):
 		grid.apply_splash(cube.grid_pos, damage * GameState.splash_fraction)
 

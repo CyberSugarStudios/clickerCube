@@ -114,5 +114,6 @@ func tick_click(delta: float) -> void:
 	var damage := GameState.get_drone_damage()
 	if not target.take_damage(damage):
 		return
+	damage_numbers.spawn(damage, target.position, false)
 	if GameState.has_skill(GameState.DRONE_SPLASH_SKILL):
 		grid.apply_splash(target.grid_pos, damage * GameState.splash_fraction)
