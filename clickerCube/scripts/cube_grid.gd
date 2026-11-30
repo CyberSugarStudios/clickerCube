@@ -24,6 +24,8 @@ var player_target: Cube
 var cells: Dictionary[Vector3i, Cube] = {}
 var grid_generation: int = 0
 
+var grid_half: int = 0
+
 #region - EXPORT VARS
 @export var camera: Camera3D
 
@@ -32,6 +34,13 @@ var grid_generation: int = 0
 
 @export var damage_numbers: DamageNumbers
 @export var explosion_delay: float = 0.12
+
+@export var base_cube_hp: float = 10.0
+@export var base_cube_gold: float = 10.0
+
+#region - ONREADY
+@onready var locked_preview: MultiMeshInstance3D = $LockedPreview
+#endregion
 #endregion
 #endregion
 #endregion
@@ -79,53 +88,81 @@ func roll_cube_type(cube: Cube) -> void:
 	layer_hp[cube.layer] += extra
 	layer_max_hp[cube.layer] += extra
 
+func get_cube_hp(depth: int) -> float:
+	return base_cube_hp * pow(hp_growth_per_depth, depth)
+
+func get_cube_gold(depth: int) -> float:
+	return base_cube_gold * pow(gold_growth_per_depth, depth)
+
+func get_layer_count(layer: int) -> int:
+	return 1 if layer == 0 else 24 * layer * layer + 2
+
+func get_layer_positions(layer: int) -> Array[Vector3i]:
+	var positions: Array[Vector3i] = []
+	for x in range(-layer, layer + 1):
+		for y in range(-layer, layer + 1):
+			for z in range(-layer, layer + 1):
+				if maxi(absi(x), maxi(absi(y), absi(z))) == layer:
+					positions.append(Vector3i(x, y, z))
+	return positions
+
 func spawn_cube(grid_pos: Vector3i, cube_layer: int, depth: int) -> void:
-	#spawn in the cubes at their correct grid position
 	var cube := CUBE_SCENE.instantiate() as Cube
 	cube.position = Vector3(grid_pos) * CUBE_SPACING
 	cube.layer = cube_layer
 	cube.grid_pos = grid_pos
-	cells[grid_pos] = cube
-	cube.max_hp *= pow(hp_growth_per_depth, depth)
-	cube.gold_reward *= pow(gold_growth_per_depth, depth)
-	total_hp += cube.max_hp
-	total_max_hp += cube.max_hp
-	layer_hp[cube_layer] += cube.max_hp
-	layer_max_hp[cube_layer] += cube.max_hp
+	cube.max_hp = get_cube_hp(depth)
+	cube.gold_reward = get_cube_gold(depth)
 	cube.damaged.connect(_on_cube_damaged.bind(cube))
 	cube.broken.connect(_on_cube_broken.bind(cube))
 	add_child(cube)
-	if cube_layer == active_layer:
-		roll_cube_type(cube)
-	cube.set_locked(cube_layer != active_layer)
+	cells[grid_pos] = cube
+	roll_cube_type(cube)
+	cube.set_locked(false)
 	shells[cube_layer].append(cube)
 
+func show_locked_preview(layer: int) -> void:
+	var multimesh := locked_preview.multimesh
+	if layer < 0:
+		multimesh.instance_count = 0
+		return
+	var positions := get_layer_positions(layer)
+	multimesh.instance_count = positions.size()
+	for i in positions.size():
+		var place := Transform3D(Basis(), Vector3(positions[i]) * CUBE_SPACING)
+		multimesh.set_instance_transform(i, place)
+
 func build_grid(size: int) -> void:
-	#grid math
 	cells.clear()
 	grid_generation += 1
 	@warning_ignore("integer_division")
-	var half: int = size / 2
-	active_layer = half
+	grid_half = size / 2
+	active_layer = grid_half
 	shells.clear()
-	for i in range(half + 1):
+	for i in range(grid_half + 1):
 		shells.append([])
+	layer_hp.resize(grid_half + 1)
+	layer_max_hp.resize(grid_half + 1)
 	total_hp = 0.0
 	total_max_hp = 0.0
-	layer_hp.resize(half + 1)
-	layer_hp.fill(0.0)
-	layer_max_hp.resize(half + 1)
-	layer_max_hp.fill(0.0)
 	player_target = null
-	
-	for x in range(-half, half + 1):
-		for y in range(-half, half + 1):
-			for z in range(-half, half + 1):
-				var cube_layer := maxi(absi(x), maxi(absi(y), absi(z)))
-				spawn_cube(Vector3i(x, y, z), cube_layer, half - cube_layer)
-	
+
+	for layer in range(grid_half + 1):
+		var layer_total := get_layer_count(layer) * get_cube_hp(grid_half - layer)
+		layer_hp[layer] = layer_total
+		layer_max_hp[layer] = layer_total
+		total_hp += layer_total
+		total_max_hp += layer_total
+
+	spawn_layer(active_layer)
+	show_locked_preview(active_layer - 1)
 	zoom_camera_to(size)
 	hp_changed.emit()
+
+func spawn_layer(layer: int) -> void:
+	var depth := grid_half - layer
+	for pos in get_layer_positions(layer):
+		spawn_cube(pos, layer, depth)
 
 func _on_cube_damaged(amount: float, cube: Cube) -> void:
 	total_hp -= amount
@@ -160,9 +197,8 @@ func _on_cube_broken(gold_reward: float, cube: Cube) -> void:
 			grid_size += 2
 			build_grid(grid_size)
 	else:
-		for inner_cube: Cube in shells[active_layer]:
-			roll_cube_type(inner_cube)
-			inner_cube.set_locked(false)
+		spawn_layer(active_layer)
+		show_locked_preview(active_layer - 1)
 		zoom_camera_to(active_layer * 2 + 1)
 		hp_changed.emit()
 

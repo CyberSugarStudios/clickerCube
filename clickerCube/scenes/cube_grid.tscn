@@ -1,6 +1,17 @@
 [gd_scene format=3 uid="uid://cffuuluhg7y5d"]
 
 [ext_resource type="Script" uid="uid://dppkyuuegk3t3" path="res://scripts/cube_grid.gd" id="1_pkjvo"]
+[ext_resource type="Material" uid="uid://c6wa7thx3faah" path="res://assets/materials/locked_cube.tres" id="2_b8bl8"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_2lwwf"]
+
+[sub_resource type="MultiMesh" id="MultiMesh_53m36"]
+transform_format = 1
+mesh = SubResource("BoxMesh_2lwwf")
 
 [node name="CubeGrid" type="Node3D" unique_id=849150432]
 script = ExtResource("1_pkjvo")
+
+[node name="LockedPreview" type="MultiMeshInstance3D" parent="." unique_id=680251875]
+material_override = ExtResource("2_b8bl8")
+multimesh = SubResource("MultiMesh_53m36")
