@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://blmfk0wvaiews"]
+
+[ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_4dksl"]
+
+[resource]
+script = ExtResource("1_4dksl")
+id = &"copper_cubes"
+display_name = "Copper Cubes"
+description = "Adds a small chance that a Cube will spawn in as a Copper Cube.
+
+Copper Cubes are slightly harder to break, but reward a little more gold."
+metadata/_custom_type_script = "uid://cl8wswtdujur6"

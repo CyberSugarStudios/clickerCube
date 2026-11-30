@@ -9,37 +9,33 @@ signal hp_changed
 const CUBE_SCENE: PackedScene = preload("res://scenes/cube.tscn")
 const CUBE_SPACING: float = 1.0
 
-#region - VARS
-var grid_size: int = 1
-var active_layer: int = 0
-var shells: Array[Array] = []
-var camera_tween: Tween
-
-var total_hp: float = 0.0
-var total_max_hp: float = 0.0
-var layer_hp: Array[float] = []
-var layer_max_hp: Array[float] = []
-var player_target: Cube
-
-var cells: Dictionary[Vector3i, Cube] = {}
-var grid_generation: int = 0
-
-var grid_half: int = 0
-
 #region - EXPORT VARS
 @export var camera: Camera3D
-
 @export var hp_growth_per_depth: float = 3.0
 @export var gold_growth_per_depth: float = 2.5
-
 @export var damage_numbers: DamageNumbers
 @export var explosion_delay: float = 0.12
-
 @export var base_cube_hp: float = 10.0
 @export var base_cube_gold: float = 10.0
 
 #region - ONREADY
 @onready var locked_preview: MultiMeshInstance3D = $LockedPreview
+@onready var preview_blocker: CollisionShape3D = $PreviewBlocker/CollisionShape3D
+
+#region - VARS
+var grid_size: int = 1
+var active_layer: int = 0
+var shells: Array[Array] = []
+var camera_tween: Tween
+var total_hp: float = 0.0
+var total_max_hp: float = 0.0
+var layer_hp: Array[float] = []
+var layer_max_hp: Array[float] = []
+var player_target: Cube
+var cells: Dictionary[Vector3i, Cube] = {}
+var grid_generation: int = 0
+var grid_half: int = 0
+
 #endregion
 #endregion
 #endregion
@@ -71,6 +67,10 @@ func choose_cube_type() -> CubeTypeData:
 		return GameState.EXPLOSIVE_TYPE
 	if GameState.has_skill(GameState.GOLD_CUBE_SKILL) and randf() < GameState.gold_cube_chance:
 		return GameState.GOLDEN_TYPE
+	if GameState.has_skill(GameState.SILVER_SKILL) and randf() < GameState.BASE_SILVER_CHANCE:
+		return GameState.SILVER_TYPE
+	if GameState.has_skill(GameState.IRON_SKILL) and randf() < GameState.BASE_IRON_CHANCE:
+		return GameState.IRON_TYPE
 	return null
 
 func roll_cube_type(cube: Cube) -> void:
@@ -125,12 +125,16 @@ func show_locked_preview(layer: int) -> void:
 	var multimesh := locked_preview.multimesh
 	if layer < 0:
 		multimesh.instance_count = 0
+		preview_blocker.set_deferred("disabled", true)
 		return
 	var positions := get_layer_positions(layer)
 	multimesh.instance_count = positions.size()
 	for i in positions.size():
 		var place := Transform3D(Basis(), Vector3(positions[i]) * CUBE_SPACING)
 		multimesh.set_instance_transform(i, place)
+	var box := preview_blocker.shape as BoxShape3D
+	box.size = Vector3.ONE * (layer * 2 + 1) * CUBE_SPACING
+	preview_blocker.set_deferred("disabled", false)
 
 func build_grid(size: int) -> void:
 	cells.clear()
@@ -168,19 +172,14 @@ func _on_cube_damaged(amount: float, cube: Cube) -> void:
 	total_hp -= amount
 	layer_hp[cube.layer] -= amount
 	hp_changed.emit()
+	GameState.add_gold(get_cube_value(cube) * amount / cube.max_hp)
 
-func _on_cube_broken(gold_reward: float, cube: Cube) -> void:
+func _on_cube_broken(_gold_reward: float, cube: Cube) -> void:
 	#track broken cubes and grid layers
-	var payout := gold_reward
-	if cube.cube_type == GameState.GOLDEN_TYPE:
-		payout *= 1.0 + GameState.gold_payout_bonus / GameState.GOLDEN_TYPE.gold_mult
-		if GameState.has_skill(GameState.GOLDEN_BURST_SKILL):
-			payout *= GameState.GOLDEN_BURST_GOLD_MULT
-	GameState.add_gold(payout)
 	shells[cube.layer].erase(cube)
 	cells.erase(cube.grid_pos)
 	if cube_explodes(cube):
-		explode_after_delay(cube.grid_pos, grid_generation)
+		explode_after_delay(cube.grid_pos, grid_generation, cube.layer)
 	
 	if not shells[active_layer].is_empty():
 		return
@@ -226,12 +225,14 @@ func cube_explodes(cube: Cube) -> bool:
 		return true
 	return cube.cube_type == GameState.GOLDEN_TYPE and GameState.has_skill(GameState.GOLDEN_BURST_SKILL)
 
-func explode_after_delay(center: Vector3i, generation: int) -> void:
+func explode_after_delay(center: Vector3i, generation: int, layer: int) -> void:
 	await get_tree().create_timer(explosion_delay).timeout
 	if generation != grid_generation:
 		return
 	var damage := GameState.click_damage * GameState.explosion_damage_mult
 	for cube in get_cubes_in_radius(center, GameState.explosion_radius):
+		if cube.layer != layer:
+			continue
 		var hit := damage
 		if cube_explodes(cube):
 			hit = maxf(damage, cube.cur_hp)
@@ -254,3 +255,11 @@ func apply_splash(center: Vector3i, amount: float) -> void:
 	for cube in get_cubes_in_radius(center, 1):
 		cube.take_damage(amount)
 #endregion
+
+func get_cube_value(cube: Cube) -> float:
+	var value := cube.gold_reward
+	if cube.cube_type == GameState.GOLDEN_TYPE:
+		value *= 1.0 + GameState.gold_payout_bonus / GameState.GOLDEN_TYPE.gold_mult
+		if GameState.has_skill(GameState.GOLDEN_BURST_SKILL):
+			value *= GameState.GOLDEN_BURST_GOLD_MULT
+	return value

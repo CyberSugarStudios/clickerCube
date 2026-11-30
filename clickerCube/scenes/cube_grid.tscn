@@ -9,9 +9,16 @@
 transform_format = 1
 mesh = SubResource("BoxMesh_2lwwf")
 
+[sub_resource type="BoxShape3D" id="BoxShape3D_53m36"]
+
 [node name="CubeGrid" type="Node3D" unique_id=849150432]
 script = ExtResource("1_pkjvo")
 
 [node name="LockedPreview" type="MultiMeshInstance3D" parent="." unique_id=680251875]
 material_override = ExtResource("2_b8bl8")
 multimesh = SubResource("MultiMesh_53m36")
+
+[node name="PreviewBlocker" type="StaticBody3D" parent="." unique_id=1446019764]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="PreviewBlocker" unique_id=53061401]
+shape = SubResource("BoxShape3D_53m36")

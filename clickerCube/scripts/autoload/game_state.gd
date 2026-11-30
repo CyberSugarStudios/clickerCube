@@ -10,28 +10,23 @@ signal skills_changed
 
 #region - CONSTS
 const DEBUG_GOLD_MULT: float = 1.0
-
 const BASE_CLICK_DAMAGE: float = 1.0
 const BASE_CRIT_CHANCE: float = 0.05
 const BASE_CRIT_MULT: float = 2.0
-
 const CLICK_DAMAGE_UPGRADE: UpgradeData = preload("res://resources/upgrades/click_damage.tres")
 const CRIT_CHANCE_UPGRADE: UpgradeData = preload("res://resources/upgrades/crit_chance.tres")
 const CRIT_MULT_UPGRADE: UpgradeData = preload("res://resources/upgrades/crit_mult.tres")
-
 const BASE_DRONE_DAMAGE_MULT: float = 0.5
 const CLICKER_DRONE_SKILL: SkillNodeData = preload("res://resources/skills/clicker_drone.tres")
 const BUY_DRONE_UPGRADE: UpgradeData = preload("res://resources/upgrades/buy_new_drone.tres")
 const DRONE_DAMAGE_UPGRADE: UpgradeData = preload("res://resources/upgrades/drone_damage.tres")
 const BASE_DRONE_CLICK_INTERVAL: float = 2.0
 const DRONE_SPEED_UPGRADE: UpgradeData = preload("res://resources/upgrades/drone_speed.tres")
-
 const BASE_GOLD_CUBE_CHANCE: float = 0.015
 const GOLD_CUBE_SKILL: SkillNodeData = preload("res://resources/skills/gold_cubes.tres")
 const GOLDEN_TYPE: CubeTypeData = preload("res://resources/cube_types/golden.tres")
 const GOLD_CHANCE_UPGRADE: UpgradeData = preload("res://resources/upgrades/gold_cube_chance.tres")
 const GOLD_PAYOUT_UPGRADE: UpgradeData = preload("res://resources/upgrades/gold_cube_payout.tres")
-
 const BASE_EXPLOSIVE_CHANCE: float = 0.02
 const BASE_EXPLOSION_DAMAGE_MULT: float = 5.0
 const BASE_EXPLOSION_RADIUS: int = 1
@@ -40,42 +35,37 @@ const EXPLOSIVE_TYPE: CubeTypeData = preload("res://resources/cube_types/explosi
 const EXPLOSIVE_CHANCE_UPGRADE: UpgradeData = preload("res://resources/upgrades/explosive_chance.tres")
 const EXPLOSIVE_DAMAGE_UPGRADE: UpgradeData = preload("res://resources/upgrades/explosion_damage.tres")
 const EXPLOSIVE_RADIUS_UPGRADE: UpgradeData = preload("res://resources/upgrades/explosive_radius.tres")
-
 const BASE_SPLASH_FRACTION: float = 0.1
 const SPLASH_SKILL: SkillNodeData = preload("res://resources/skills/splash_damage.tres")
 const SPLASH_UPGRADE: UpgradeData = preload("res://resources/upgrades/splash_strength.tres")
-
 const DRONE_SPLASH_INTERVAL_MULT: float = 1.5
 const DRONE_SPLASH_SKILL: SkillNodeData = preload("res://resources/skills/drone_splash.tres")
-
 const GOLDEN_BURST_GOLD_MULT: float = 1.5
 const GOLDEN_BURST_SKILL: SkillNodeData = preload("res://resources/skills/gold_explode.tres")
-
+const BASE_IRON_CHANCE: float = 0.08
+const BASE_SILVER_CHANCE: float = 0.04
+const IRON_SKILL: SkillNodeData = preload("res://resources/skills/copper_cubes.tres")
+const SILVER_SKILL: SkillNodeData = preload("res://resources/skills/silver_cubes.tres")
+const IRON_TYPE: CubeTypeData = preload("res://resources/cube_types/copper.tres")
+const SILVER_TYPE: CubeTypeData = preload("res://resources/cube_types/silver.tres")
 #endregion
 
 #region - VARS
 var upgrade_levels: Dictionary[StringName, int] = {}
-
 var gold: float = 0.0
 var click_damage: float = 1.0
 var crit_chance: float = 0.05
 var crit_mult: float = 2.0
-
 var core_shards: int = 0
 var run_number: int = 1
-
 var unlocked_skills: Array[StringName] = []
-
 var drone_damage_mult: float = BASE_DRONE_DAMAGE_MULT
 var drone_click_interval: float = BASE_DRONE_CLICK_INTERVAL
-
 var gold_cube_chance: float = BASE_GOLD_CUBE_CHANCE
 var gold_payout_bonus: float = 0.0
-
 var explosive_chance: float = BASE_EXPLOSIVE_CHANCE
 var explosion_damage_mult: float = BASE_EXPLOSION_DAMAGE_MULT
 var explosion_radius: int = BASE_EXPLOSION_RADIUS
-
 var splash_fraction: float = BASE_SPLASH_FRACTION
 #endregion
 #endregion

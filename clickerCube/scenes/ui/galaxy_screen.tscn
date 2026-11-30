@@ -6,8 +6,10 @@
 [ext_resource type="Resource" uid="uid://b3adompjf0v7b" path="res://resources/skills/clicker_drone.tres" id="4_l737n"]
 [ext_resource type="Resource" uid="uid://do8u4u2c6frx0" path="res://resources/skills/splash_damage.tres" id="5_05byw"]
 [ext_resource type="Resource" uid="uid://doijw3beoxenx" path="res://resources/skills/gold_cubes.tres" id="6_yjqyk"]
+[ext_resource type="Resource" uid="uid://blmfk0wvaiews" path="res://resources/skills/copper_cubes.tres" id="7_ggfnh"]
 [ext_resource type="Resource" uid="uid://bvn8mhpv1h07r" path="res://resources/skills/explosive_cubes.tres" id="7_gt6k6"]
 [ext_resource type="Resource" uid="uid://rwd6pyq1ha73" path="res://resources/skills/drone_splash.tres" id="8_bcj47"]
+[ext_resource type="Resource" uid="uid://cxe6fluwnk6t3" path="res://resources/skills/silver_cubes.tres" id="8_nvq52"]
 [ext_resource type="Resource" uid="uid://usrf674ee6wm" path="res://resources/skills/gold_explode.tres" id="9_1yc81"]
 
 [node name="GalaxyScreen" type="Control" unique_id=1617890461]
@@ -64,12 +66,30 @@ skill = ExtResource("5_05byw")
 
 [node name="GoldPip" parent="SkillTree" unique_id=1085610602 instance=ExtResource("3_e43w8")]
 layout_mode = 0
-offset_left = 534.0
-offset_top = 510.0
-offset_right = 664.0
-offset_bottom = 560.0
+offset_left = 764.0
+offset_top = 567.0
+offset_right = 894.0
+offset_bottom = 617.0
 text = "Gold Pip"
 skill = ExtResource("6_yjqyk")
+
+[node name="CopperPip" parent="SkillTree" unique_id=2130268841 instance=ExtResource("3_e43w8")]
+layout_mode = 0
+offset_left = 471.0
+offset_top = 486.0
+offset_right = 601.0
+offset_bottom = 536.0
+text = "Copper Pip"
+skill = ExtResource("7_ggfnh")
+
+[node name="SilverPip" parent="SkillTree" unique_id=915720286 instance=ExtResource("3_e43w8")]
+layout_mode = 0
+offset_left = 615.0
+offset_top = 537.0
+offset_right = 745.0
+offset_bottom = 587.0
+text = "Silver Pip"
+skill = ExtResource("8_nvq52")
 
 [node name="TNTPip" parent="SkillTree" unique_id=227723733 instance=ExtResource("3_e43w8")]
 layout_mode = 0

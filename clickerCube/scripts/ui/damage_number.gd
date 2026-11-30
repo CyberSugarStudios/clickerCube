@@ -5,13 +5,15 @@ class_name DamageNumber
 @export var rise_time: float = 0.4
 @export var fade_time: float = 0.2
 
-func setup(amount: float, screen_pos: Vector2, is_crit: bool) -> void:
+func setup(amount: float, screen_pos: Vector2, is_crit: bool, color: Color = Color.WHITE) -> void:
 	text = NumFormat.short(amount)
 	var jitter := Vector2(randf_range(-15.0, 15.0), 0.0)
 	position = screen_pos - custom_minimum_size / 2.0 + jitter
 	if is_crit:
 		add_theme_font_size_override("font_size", 40)
 		add_theme_color_override("font_color", Color.RED)
+	else:
+		add_theme_color_override("font_color", color)
 
 func _ready() -> void:
 	pivot_offset = custom_minimum_size / 2.0
