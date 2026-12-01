@@ -69,8 +69,8 @@ func choose_cube_type() -> CubeTypeData:
 		return GameState.GOLDEN_TYPE
 	if GameState.has_skill(GameState.SILVER_SKILL) and randf() < GameState.BASE_SILVER_CHANCE:
 		return GameState.SILVER_TYPE
-	if GameState.has_skill(GameState.IRON_SKILL) and randf() < GameState.BASE_IRON_CHANCE:
-		return GameState.IRON_TYPE
+	if GameState.has_skill(GameState.COPPER_SKILL) and randf() < GameState.BASE_COPPER_CHANCE:
+		return GameState.COPPER_TYPE
 	return null
 
 func roll_cube_type(cube: Cube) -> void:
