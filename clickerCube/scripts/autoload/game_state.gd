@@ -48,10 +48,13 @@ const DRONE_SPLASH_INTERVAL_MULT: float = 1.5
 const GOLDEN_BURST_GOLD_MULT: float = 1.5
 const BASE_COPPER_CHANCE: float = 0.08
 const BASE_SILVER_CHANCE: float = 0.04
-var run_waiting: bool = false
 #endregion
 
 #region - VARS
+var current_grid_size: int = 0
+var current_layer: int = -1
+var resume_pending: bool = false
+var run_waiting: bool = false
 var upgrade_levels: Dictionary[StringName, int] = {}
 var gold: float = 0.0
 var click_damage: float = 1.0
@@ -174,3 +177,40 @@ func get_drone_count() -> int:
 func get_drone_damage() -> float:
 	return click_damage * drone_damage_mult
 #endregion
+
+func set_grid_progress(size: int, layer: int) -> void:
+	current_grid_size = size
+	current_layer = layer
+
+
+func to_save_data() -> Dictionary:
+	return {
+		"gold": gold,
+		"core_shards": core_shards,
+		"run_number": run_number,
+		"run_waiting": run_waiting,
+		"upgrade_levels": upgrade_levels,
+		"unlocked_skills": unlocked_skills,
+		"current_grid_size": current_grid_size,
+		"current_layer": current_layer,
+	}
+
+func load_save_data(data: Dictionary) -> void:
+	gold = float(data.get("gold", 0.0))
+	core_shards = int(data.get("core_shards", 0))
+	run_number = int(data.get("run_number", 1))
+	run_waiting = bool(data.get("run_waiting", false))
+
+	upgrade_levels.clear()
+	var levels: Dictionary = data.get("upgrade_levels", {})
+	for id in levels:
+		upgrade_levels[StringName(id)] = int(levels[id])
+
+	unlocked_skills.clear()
+	for id in data.get("unlocked_skills", []):
+		unlocked_skills.append(StringName(id))
+
+	current_grid_size = int(data.get("current_grid_size", 0))
+	current_layer = int(data.get("current_layer", -1))
+	resume_pending = current_grid_size > 0 and not run_waiting
+	recalc_stats()

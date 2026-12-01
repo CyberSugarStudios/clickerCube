@@ -48,6 +48,13 @@ func _ready() -> void:
 	start_run()
 
 func start_run() -> void:
+	if GameState.run_waiting:
+		return
+	if GameState.resume_pending:
+		GameState.resume_pending = false
+		grid_size = GameState.current_grid_size
+		build_grid(grid_size, GameState.current_layer)
+		return
 	grid_size = 1 if GameState.run_number == 1 else GameState.get_max_grid_size()
 	build_grid(grid_size)
 
@@ -136,12 +143,12 @@ func show_locked_preview(layer: int) -> void:
 	box.size = Vector3.ONE * (layer * 2 + 1) * CUBE_SPACING
 	preview_blocker.set_deferred("disabled", false)
 
-func build_grid(size: int) -> void:
+func build_grid(size: int, start_layer: int = -1) -> void:
 	cells.clear()
 	grid_generation += 1
 	@warning_ignore("integer_division")
 	grid_half = size / 2
-	active_layer = grid_half
+	active_layer = grid_half if start_layer < 0 else mini(start_layer, grid_half)
 	shells.clear()
 	for i in range(grid_half + 1):
 		shells.append([])
@@ -153,15 +160,19 @@ func build_grid(size: int) -> void:
 
 	for layer in range(grid_half + 1):
 		var layer_total := get_layer_count(layer) * get_cube_hp(grid_half - layer)
-		layer_hp[layer] = layer_total
 		layer_max_hp[layer] = layer_total
-		total_hp += layer_total
 		total_max_hp += layer_total
+		if layer <= active_layer:
+			layer_hp[layer] = layer_total
+			total_hp += layer_total
+		else:
+			layer_hp[layer] = 0.0
 
 	spawn_layer(active_layer)
 	show_locked_preview(active_layer - 1)
-	zoom_camera_to(size)
+	zoom_camera_to(active_layer * 2 + 1)
 	hp_changed.emit()
+	GameState.set_grid_progress(size, active_layer)
 
 func spawn_layer(layer: int) -> void:
 	var depth := grid_half - layer
@@ -200,6 +211,7 @@ func _on_cube_broken(_gold_reward: float, cube: Cube) -> void:
 		show_locked_preview(active_layer - 1)
 		zoom_camera_to(active_layer * 2 + 1)
 		hp_changed.emit()
+		GameState.set_grid_progress(grid_size, active_layer)
 
 func get_active_layer_hp() -> float:
 	return layer_hp[active_layer] if active_layer >= 0 else 0.0

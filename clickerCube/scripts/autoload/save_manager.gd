@@ -1,1 +1,56 @@
 extends Node
+
+const SAVE_PATH := "user://save.json"
+const TEMP_PATH := "user://save.tmp"
+const CORRUPT_PATH := "user://save_corrupt.json"
+const SAVE_VERSION: int = 1
+const AUTOSAVE_SECONDS: float = 30.0
+const DEBUG_DELETE_SAVE_ON_START: bool = false
+
+func _ready() -> void:
+	if DEBUG_DELETE_SAVE_ON_START:
+		push_warning("DEBUG_DELETE_SAVE_ON_START is on")
+		delete_save()
+	load_game()
+
+	var timer := Timer.new()
+	timer.wait_time = AUTOSAVE_SECONDS
+	timer.autostart = true
+	timer.timeout.connect(save_game)
+	add_child(timer)
+
+	GameState.run_completed.connect(save_game.unbind(1))
+	GameState.skills_changed.connect(save_game)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		save_game()
+
+func save_game() -> void:
+	var data := GameState.to_save_data()
+	data["version"] = SAVE_VERSION
+	data["saved_at"] = Time.get_unix_time_from_system()
+	var file := FileAccess.open(TEMP_PATH, FileAccess.WRITE)
+	if file == null:
+		push_error("Save failed: %s" % error_string(FileAccess.get_open_error()))
+		return
+	file.store_string(JSON.stringify(data, "\t"))
+	file.close()
+	DirAccess.rename_absolute(TEMP_PATH, SAVE_PATH)
+
+func load_game() -> void:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return
+	var data = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	if not data is Dictionary:
+		push_error("Save file unreadable, starting fresh. Kept a copy at %s" % CORRUPT_PATH)
+		DirAccess.rename_absolute(SAVE_PATH, CORRUPT_PATH)
+		return
+	if int(data.get("version", 0)) > SAVE_VERSION:
+		push_error("Save file is from a newer version of the game")
+		return
+	GameState.load_save_data(data)
+
+func delete_save() -> void:
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(SAVE_PATH)
