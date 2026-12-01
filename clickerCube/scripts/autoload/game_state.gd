@@ -1,68 +1,98 @@
 extends Node
 
-#region - INIT
+#region - SIGNALS
 signal gold_changed(new_amount: float)
 signal upgrades_changed
 signal core_shards_changed(new_amount: int)
 signal run_completed(shards_earned: int)
 signal run_started
 signal skills_changed
+#endregion
 
-#region - CONSTS
-const EXPLOSIVE_CHANCE_UPGRADE: UpgradeData = preload("res://resources/upgrades/explosive_chance.tres")
-const EXPLOSIVE_DAMAGE_UPGRADE: UpgradeData = preload("res://resources/upgrades/explosion_damage.tres")
-const EXPLOSIVE_RADIUS_UPGRADE: UpgradeData = preload("res://resources/upgrades/explosive_radius.tres")
-const EXPLOSIVE_CUBES_SKILL: SkillNodeData = preload("res://resources/skills/explosive_cubes.tres")
-const CLICKER_DRONE_SKILL: SkillNodeData = preload("res://resources/skills/clicker_drone.tres")
-const CLICK_DAMAGE_UPGRADE: UpgradeData = preload("res://resources/upgrades/click_damage.tres")
-const GOLDEN_BURST_SKILL: SkillNodeData = preload("res://resources/skills/gold_explode.tres")
-const DRONE_SPLASH_SKILL: SkillNodeData = preload("res://resources/skills/drone_splash.tres")
-const DRONE_DAMAGE_UPGRADE: UpgradeData = preload("res://resources/upgrades/drone_damage.tres")
-const CRIT_CHANCE_UPGRADE: UpgradeData = preload("res://resources/upgrades/crit_chance.tres")
-const DRONE_SPEED_UPGRADE: UpgradeData = preload("res://resources/upgrades/drone_speed.tres")
-const GOLD_CHANCE_UPGRADE: UpgradeData = preload("res://resources/upgrades/gold_cube_chance.tres")
-const GOLD_PAYOUT_UPGRADE: UpgradeData = preload("res://resources/upgrades/gold_cube_payout.tres")
-const CRIT_MULT_UPGRADE: UpgradeData = preload("res://resources/upgrades/crit_mult.tres")
-const BUY_DRONE_UPGRADE: UpgradeData = preload("res://resources/upgrades/buy_new_drone.tres")
-const GOLD_CUBE_SKILL: SkillNodeData = preload("res://resources/skills/gold_cubes.tres")
-const EXPLOSIVE_TYPE: CubeTypeData = preload("res://resources/cube_types/explosive.tres")
-const SPLASH_SKILL: SkillNodeData = preload("res://resources/skills/splash_damage.tres")
-const SPLASH_UPGRADE: UpgradeData = preload("res://resources/upgrades/splash_strength.tres")
-const COPPER_SKILL: SkillNodeData = preload("res://resources/skills/copper_cubes.tres")
-const SILVER_SKILL: SkillNodeData = preload("res://resources/skills/silver_cubes.tres")
-const COPPER_TYPE: CubeTypeData = preload("res://resources/cube_types/copper.tres")
-const SILVER_TYPE: CubeTypeData = preload("res://resources/cube_types/silver.tres")
-const GOLDEN_TYPE: CubeTypeData = preload("res://resources/cube_types/golden.tres")
+#region - DEBUG
 const DEBUG_GOLD_MULT: float = 1.0
+#endregion
+
+#region - CONSTS: CLICKS
 const BASE_CLICK_DAMAGE: float = 1.0
 const BASE_CRIT_CHANCE: float = 0.05
 const BASE_CRIT_MULT: float = 2.0
+const BASE_SPLASH_FRACTION: float = 0.1
+const CLICK_DAMAGE_UPGRADE: UpgradeData = preload("res://resources/upgrades/click_damage.tres")
+const CRIT_CHANCE_UPGRADE: UpgradeData = preload("res://resources/upgrades/crit_chance.tres")
+const CRIT_MULT_UPGRADE: UpgradeData = preload("res://resources/upgrades/crit_mult.tres")
+const SPLASH_UPGRADE: UpgradeData = preload("res://resources/upgrades/splash_strength.tres")
+const SPLASH_SKILL: SkillNodeData = preload("res://resources/skills/splash_damage.tres")
+#endregion
+
+#region - CONSTS: DRONES
 const BASE_DRONE_DAMAGE_MULT: float = 0.5
 const BASE_DRONE_CLICK_INTERVAL: float = 2.0
+const DRONE_SPLASH_INTERVAL_MULT: float = 1.5
+const CLICKER_DRONE_SKILL: SkillNodeData = preload("res://resources/skills/clicker_drone.tres")
+const DRONE_SPLASH_SKILL: SkillNodeData = preload("res://resources/skills/drone_splash.tres")
+const BUY_DRONE_UPGRADE: UpgradeData = preload("res://resources/upgrades/buy_new_drone.tres")
+const DRONE_DAMAGE_UPGRADE: UpgradeData = preload("res://resources/upgrades/drone_damage.tres")
+const DRONE_SPEED_UPGRADE: UpgradeData = preload("res://resources/upgrades/drone_speed.tres")
+#endregion
+
+#region - CONSTS: METAL CUBES
+const BASE_COPPER_CHANCE: float = 0.08
+const BASE_SILVER_CHANCE: float = 0.04
 const BASE_GOLD_CUBE_CHANCE: float = 0.015
+const GOLDEN_BURST_GOLD_MULT: float = 1.5
+const COPPER_SKILL: SkillNodeData = preload("res://resources/skills/copper_cubes.tres")
+const SILVER_SKILL: SkillNodeData = preload("res://resources/skills/silver_cubes.tres")
+const GOLD_CUBE_SKILL: SkillNodeData = preload("res://resources/skills/gold_cubes.tres")
+const GOLDEN_BURST_SKILL: SkillNodeData = preload("res://resources/skills/gold_explode.tres")
+const COPPER_TYPE: CubeTypeData = preload("res://resources/cube_types/copper.tres")
+const SILVER_TYPE: CubeTypeData = preload("res://resources/cube_types/silver.tres")
+const GOLDEN_TYPE: CubeTypeData = preload("res://resources/cube_types/golden.tres")
+const GOLD_CHANCE_UPGRADE: UpgradeData = preload("res://resources/upgrades/gold_cube_chance.tres")
+const GOLD_PAYOUT_UPGRADE: UpgradeData = preload("res://resources/upgrades/gold_cube_payout.tres")
+#endregion
+
+#region - CONSTS: EXPLOSIVE CUBES
 const BASE_EXPLOSIVE_CHANCE: float = 0.02
 const BASE_EXPLOSION_DAMAGE_MULT: float = 5.0
 const BASE_EXPLOSION_RADIUS: int = 1
-const BASE_SPLASH_FRACTION: float = 0.1
-const DRONE_SPLASH_INTERVAL_MULT: float = 1.5
-const GOLDEN_BURST_GOLD_MULT: float = 1.5
-const BASE_COPPER_CHANCE: float = 0.08
-const BASE_SILVER_CHANCE: float = 0.04
+const EXPLOSIVE_CUBES_SKILL: SkillNodeData = preload("res://resources/skills/explosive_cubes.tres")
+const EXPLOSIVE_TYPE: CubeTypeData = preload("res://resources/cube_types/explosive.tres")
+const EXPLOSIVE_CHANCE_UPGRADE: UpgradeData = preload("res://resources/upgrades/explosive_chance.tres")
+const EXPLOSIVE_DAMAGE_UPGRADE: UpgradeData = preload("res://resources/upgrades/explosion_damage.tres")
+const EXPLOSIVE_RADIUS_UPGRADE: UpgradeData = preload("res://resources/upgrades/explosive_radius.tres")
 #endregion
 
-#region - VARS
+#region - CONSTS: COLLAPSE & OFFLINE
+const COLLAPSE_BONUS_PER: float = 0.01
+const BASE_OFFLINE_EFFICIENCY: float = 0.25
+const BASE_OFFLINE_HOURS: float = 1.0
+const OFFLINE_TIME_UPGRADE: UpgradeData = preload("res://resources/upgrades/offline_time.tres")
+#endregion
+
+#region - VARS: SAVED PROGRESS
+var gold: float = 0.0
+var core_shards: int = 0
+var run_number: int = 1
+var run_waiting: bool = false
+var run_abandoned: bool = false
+var collapse_count: int = 0
+var upgrade_levels: Dictionary[StringName, int] = {}
+var unlocked_skills: Array[StringName] = []
 var current_grid_size: int = 0
 var current_layer: int = -1
+#endregion
+
+#region - VARS: RUNTIME ONLY (not saved)
 var resume_pending: bool = false
-var run_waiting: bool = false
-var upgrade_levels: Dictionary[StringName, int] = {}
-var gold: float = 0.0
+var offline_seconds: float = 0.0
+#endregion
+
+#region - VARS: STATS (set by recalc_stats)
 var click_damage: float = 1.0
 var crit_chance: float = 0.05
 var crit_mult: float = 2.0
-var core_shards: int = 0
-var run_number: int = 1
-var unlocked_skills: Array[StringName] = []
+var splash_fraction: float = BASE_SPLASH_FRACTION
 var drone_damage_mult: float = BASE_DRONE_DAMAGE_MULT
 var drone_click_interval: float = BASE_DRONE_CLICK_INTERVAL
 var gold_cube_chance: float = BASE_GOLD_CUBE_CHANCE
@@ -70,25 +100,75 @@ var gold_payout_bonus: float = 0.0
 var explosive_chance: float = BASE_EXPLOSIVE_CHANCE
 var explosion_damage_mult: float = BASE_EXPLOSION_DAMAGE_MULT
 var explosion_radius: int = BASE_EXPLOSION_RADIUS
-var splash_fraction: float = BASE_SPLASH_FRACTION
+var offline_cap_hours: float = BASE_OFFLINE_HOURS
 #endregion
+
+func _ready() -> void:
+	if DEBUG_GOLD_MULT > 1.0:
+		push_warning("DEBUG_GOLD_MULT is %s" % DEBUG_GOLD_MULT)
+	recalc_stats()
+
+#region - STATS
+func recalc_stats() -> void:
+	click_damage = (BASE_CLICK_DAMAGE + get_level(CLICK_DAMAGE_UPGRADE) * CLICK_DAMAGE_UPGRADE.effect_per_level) * get_collapse_mult()
+	crit_chance = BASE_CRIT_CHANCE + get_level(CRIT_CHANCE_UPGRADE) * CRIT_CHANCE_UPGRADE.effect_per_level
+	crit_mult = BASE_CRIT_MULT + get_level(CRIT_MULT_UPGRADE) * CRIT_MULT_UPGRADE.effect_per_level
+	splash_fraction = BASE_SPLASH_FRACTION + get_level(SPLASH_UPGRADE) * SPLASH_UPGRADE.effect_per_level
+
+	drone_damage_mult = BASE_DRONE_DAMAGE_MULT + get_level(DRONE_DAMAGE_UPGRADE) * DRONE_DAMAGE_UPGRADE.effect_per_level
+	drone_click_interval = BASE_DRONE_CLICK_INTERVAL / (1.0 + get_level(DRONE_SPEED_UPGRADE) * DRONE_SPEED_UPGRADE.effect_per_level)
+	if has_skill(DRONE_SPLASH_SKILL):
+		drone_click_interval *= DRONE_SPLASH_INTERVAL_MULT
+
+	gold_cube_chance = BASE_GOLD_CUBE_CHANCE + get_level(GOLD_CHANCE_UPGRADE) * GOLD_CHANCE_UPGRADE.effect_per_level
+	gold_payout_bonus = get_level(GOLD_PAYOUT_UPGRADE) * GOLD_PAYOUT_UPGRADE.effect_per_level
+
+	explosive_chance = BASE_EXPLOSIVE_CHANCE + get_level(EXPLOSIVE_CHANCE_UPGRADE) * EXPLOSIVE_CHANCE_UPGRADE.effect_per_level
+	explosion_damage_mult = BASE_EXPLOSION_DAMAGE_MULT + get_level(EXPLOSIVE_DAMAGE_UPGRADE) * EXPLOSIVE_DAMAGE_UPGRADE.effect_per_level
+	explosion_radius = BASE_EXPLOSION_RADIUS + int(get_level(EXPLOSIVE_RADIUS_UPGRADE) * EXPLOSIVE_RADIUS_UPGRADE.effect_per_level)
+
+	offline_cap_hours = BASE_OFFLINE_HOURS + get_level(OFFLINE_TIME_UPGRADE) * OFFLINE_TIME_UPGRADE.effect_per_level
+
+func get_collapse_mult() -> float:
+	return 1.0 + COLLAPSE_BONUS_PER * collapse_count
+
+func get_offline_efficiency() -> float:
+	return minf(BASE_OFFLINE_EFFICIENCY + COLLAPSE_BONUS_PER * collapse_count, 1.0)
 #endregion
 
-#region - GAMEPLAY LOOP
-func get_max_grid_size() -> int:
-	return run_number * 2 + 1
+#region - GOLD & CLICKS
+func add_gold(amount: float) -> float:
+	var earned := amount * get_collapse_mult() * DEBUG_GOLD_MULT
+	gold += earned
+	gold_changed.emit(gold)
+	return earned
 
-func complete_run() -> void:
-	run_waiting = true
-	var earned := run_number
-	core_shards += earned
-	core_shards_changed.emit(core_shards)
-	run_completed.emit(earned)
+func roll_crit() -> bool:
+	return randf() < crit_chance
 
-func start_next_run() -> void:
-	run_waiting = false
-	run_number += 1
-	run_started.emit()
+func get_click_damage(is_crit: bool) -> float:
+	return click_damage * crit_mult if is_crit else click_damage
+#endregion
+
+#region - UPGRADES
+func get_level(upgrade: UpgradeData) -> int:
+	return upgrade_levels.get(upgrade.id, 0)
+
+func try_buy(upgrade: UpgradeData) -> bool:
+	if upgrade.required_skill and not has_skill(upgrade.required_skill):
+		return false
+	var level := get_level(upgrade)
+	if upgrade.is_maxed(level):
+		return false
+	var cost := upgrade.get_cost(level)
+	if gold < cost:
+		return false
+	gold -= cost
+	upgrade_levels[upgrade.id] = level + 1
+	recalc_stats()
+	gold_changed.emit(gold)
+	upgrades_changed.emit()
+	return true
 #endregion
 
 #region - SKILLS
@@ -115,59 +195,6 @@ func try_buy_skill(skill: SkillNodeData) -> bool:
 	return true
 #endregion
 
-func add_gold(amount: float) -> void:
-	gold += amount * DEBUG_GOLD_MULT
-	gold_changed.emit(gold)
-
-func roll_crit() -> bool:
-	return  randf() < crit_chance
-
-func get_click_damage(is_crit: bool) -> float:
-	return click_damage * crit_mult if is_crit else click_damage
-
-func get_level(upgrade: UpgradeData) -> int:
-	return upgrade_levels.get(upgrade.id, 0)
-
-func recalc_stats() -> void:
-	click_damage = BASE_CLICK_DAMAGE + get_level(CLICK_DAMAGE_UPGRADE) * CLICK_DAMAGE_UPGRADE.effect_per_level
-	crit_chance = BASE_CRIT_CHANCE + get_level(CRIT_CHANCE_UPGRADE) * CRIT_CHANCE_UPGRADE.effect_per_level
-	crit_mult = BASE_CRIT_MULT + get_level(CRIT_MULT_UPGRADE) * CRIT_MULT_UPGRADE.effect_per_level
-	
-	drone_damage_mult = BASE_DRONE_DAMAGE_MULT + get_level(DRONE_DAMAGE_UPGRADE) * DRONE_DAMAGE_UPGRADE.effect_per_level
-	drone_click_interval = BASE_DRONE_CLICK_INTERVAL / (1.0 + get_level(DRONE_SPEED_UPGRADE) * DRONE_SPEED_UPGRADE.effect_per_level)
-	if has_skill(DRONE_SPLASH_SKILL):
-		drone_click_interval *= DRONE_SPLASH_INTERVAL_MULT
-	
-	gold_cube_chance = BASE_GOLD_CUBE_CHANCE + get_level(GOLD_CHANCE_UPGRADE) * GOLD_CHANCE_UPGRADE.effect_per_level
-	gold_payout_bonus = get_level(GOLD_PAYOUT_UPGRADE) * GOLD_PAYOUT_UPGRADE.effect_per_level
-	
-	explosive_chance = BASE_EXPLOSIVE_CHANCE + get_level(EXPLOSIVE_CHANCE_UPGRADE) * EXPLOSIVE_CHANCE_UPGRADE.effect_per_level
-	explosion_damage_mult = BASE_EXPLOSION_DAMAGE_MULT + get_level(EXPLOSIVE_DAMAGE_UPGRADE) * EXPLOSIVE_DAMAGE_UPGRADE.effect_per_level
-	explosion_radius = BASE_EXPLOSION_RADIUS + int(get_level(EXPLOSIVE_RADIUS_UPGRADE) * EXPLOSIVE_RADIUS_UPGRADE.effect_per_level)
-	
-	splash_fraction = BASE_SPLASH_FRACTION + get_level(SPLASH_UPGRADE) * SPLASH_UPGRADE.effect_per_level
-
-func _ready() -> void:
-	if DEBUG_GOLD_MULT > 1.0:
-		push_warning("DEBUG_GOLD_MULT is %s" % DEBUG_GOLD_MULT)
-	recalc_stats()
-
-func try_buy(upgrade: UpgradeData) -> bool:
-	if upgrade.required_skill and not has_skill(upgrade.required_skill):
-		return false
-	var level := get_level(upgrade)
-	if upgrade.is_maxed(level):
-		return false
-	var cost := upgrade.get_cost(level)
-	if gold < cost:
-		return false
-	gold -= cost
-	upgrade_levels[upgrade.id] = level + 1
-	recalc_stats()
-	gold_changed.emit(gold)
-	upgrades_changed.emit()
-	return true
-
 #region - DRONES
 func get_drone_count() -> int:
 	if not has_skill(CLICKER_DRONE_SKILL):
@@ -178,17 +205,43 @@ func get_drone_damage() -> float:
 	return click_damage * drone_damage_mult
 #endregion
 
+#region - RUN LOOP
+func get_max_grid_size() -> int:
+	return run_number * 2 + 1
+
+func complete_run() -> void:
+	run_waiting = true
+	var earned := run_number
+	core_shards += earned
+	core_shards_changed.emit(core_shards)
+	run_completed.emit(earned)
+
+func abandon_run() -> void:
+	run_waiting = true
+	run_abandoned = true
+	run_completed.emit(0)
+
+func start_next_run() -> void:
+	if not run_abandoned:
+		run_number += 1
+	run_waiting = false
+	run_abandoned = false
+	run_started.emit()
+
 func set_grid_progress(size: int, layer: int) -> void:
 	current_grid_size = size
 	current_layer = layer
+#endregion
 
-
+#region - SAVE DATA
 func to_save_data() -> Dictionary:
 	return {
 		"gold": gold,
 		"core_shards": core_shards,
 		"run_number": run_number,
 		"run_waiting": run_waiting,
+		"run_abandoned": run_abandoned,
+		"collapse_count": collapse_count,
 		"upgrade_levels": upgrade_levels,
 		"unlocked_skills": unlocked_skills,
 		"current_grid_size": current_grid_size,
@@ -200,6 +253,8 @@ func load_save_data(data: Dictionary) -> void:
 	core_shards = int(data.get("core_shards", 0))
 	run_number = int(data.get("run_number", 1))
 	run_waiting = bool(data.get("run_waiting", false))
+	run_abandoned = bool(data.get("run_abandoned", false))
+	collapse_count = int(data.get("collapse_count", 0))
 
 	upgrade_levels.clear()
 	var levels: Dictionary = data.get("upgrade_levels", {})
@@ -212,5 +267,16 @@ func load_save_data(data: Dictionary) -> void:
 
 	current_grid_size = int(data.get("current_grid_size", 0))
 	current_layer = int(data.get("current_layer", -1))
-	resume_pending = current_grid_size > 0 and not run_waiting
+
+	# Offline time always counts as Auto-Continue: a run left waiting starts the next one.
+	if run_waiting:
+		if not run_abandoned:
+			run_number += 1
+		run_waiting = false
+		run_abandoned = false
+		current_grid_size = 0
+		current_layer = -1
+
+	resume_pending = current_grid_size > 0
 	recalc_stats()
+#endregion

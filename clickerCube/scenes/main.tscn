@@ -17,11 +17,13 @@
 [ext_resource type="Resource" uid="uid://v1jy4dr61olo" path="res://resources/upgrades/drone_speed.tres" id="9_a8y0u"]
 [ext_resource type="Resource" uid="uid://2pk2y0cw5cc8" path="res://resources/upgrades/gold_cube_chance.tres" id="11_jbj1t"]
 [ext_resource type="Resource" uid="uid://dqj2xcwm6pb1o" path="res://resources/upgrades/gold_cube_payout.tres" id="12_muem4"]
+[ext_resource type="Resource" uid="uid://cpcrju7i7fhtw" path="res://resources/upgrades/offline_time.tres" id="12_pm3ni"]
 [ext_resource type="Resource" uid="uid://l1td5jn6hbei" path="res://resources/upgrades/explosion_damage.tres" id="13_dp3eg"]
 [ext_resource type="Resource" uid="uid://b2co3vnb4g0sm" path="res://resources/upgrades/explosive_chance.tres" id="14_0ld40"]
 [ext_resource type="Script" uid="uid://c8ocq76ioa2x0" path="res://scripts/ui/hp_bars.gd" id="14_jkv2x"]
 [ext_resource type="Resource" uid="uid://bpei2jadp3t3q" path="res://resources/upgrades/explosive_radius.tres" id="15_gqmmt"]
 [ext_resource type="Script" uid="uid://ju6rjgg3pm18" path="res://scripts/ui/run_controls.gd" id="21_jscy8"]
+[ext_resource type="Script" uid="uid://dxtjqy86arkcb" path="res://scripts/ui/offline_popup.gd" id="23_y6deb"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_7s8im"]
 
@@ -128,6 +130,10 @@ upgrade = ExtResource("7_eb6dy")
 [node name="DroneClickSpeedButton" parent="UI/ShopPanel/ShopLayout/UpgradeScroll/UpgradeList" unique_id=1256206762 instance=ExtResource("3_jyhfs")]
 layout_mode = 2
 upgrade = ExtResource("9_a8y0u")
+
+[node name="OfflineTime" parent="UI/ShopPanel/ShopLayout/UpgradeScroll/UpgradeList" unique_id=22951912 instance=ExtResource("3_jyhfs")]
+layout_mode = 2
+upgrade = ExtResource("12_pm3ni")
 
 [node name="GoldCubeChanceButton" parent="UI/ShopPanel/ShopLayout/UpgradeScroll/UpgradeList" unique_id=1500182023 instance=ExtResource("3_jyhfs")]
 layout_mode = 2
@@ -257,6 +263,10 @@ galaxy_screen = NodePath("../../GalaxyScreen")
 layout_mode = 2
 text = "Restart Cube"
 
+[node name="AbandonButton" type="Button" parent="UI/HPBars/RunControls" unique_id=1718090503]
+layout_mode = 2
+text = "Abandon Cube"
+
 [node name="AutoContinue" type="CheckBox" parent="UI/HPBars/RunControls" unique_id=1471397513]
 layout_mode = 2
 text = "Auto-Continue"
@@ -268,8 +278,20 @@ size = Vector2i(536, 100)
 ok_button_text = "Restart"
 dialog_text = "Start this cube over from the outer layer? Progress on it will be lost."
 
+[node name="ConfirmAbandon" type="ConfirmationDialog" parent="UI/HPBars/RunControls" unique_id=443624898]
+oversampling_override = 1.0
+title = "Abandon Run?"
+size = Vector2i(536, 100)
+ok_button_text = "Abandon"
+dialog_text = "Give up this run without earning Core Shards and go to the galaxy? Continue will retry the same run."
+
 [node name="GalaxyScreen" parent="UI" unique_id=1617890461 instance=ExtResource("7_tipki")]
 visible = false
+
+[node name="OfflinePopup" type="AcceptDialog" parent="UI" unique_id=2105353493 node_paths=PackedStringArray("grid")]
+title = "While you were away"
+script = ExtResource("23_y6deb")
+grid = NodePath("../../CubeGrid")
 
 [node name="GridControls" type="Node" parent="." unique_id=523963857 node_paths=PackedStringArray("camera", "grid", "damage_numbers")]
 script = ExtResource("3_sugp2")

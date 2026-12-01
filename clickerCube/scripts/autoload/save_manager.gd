@@ -50,6 +50,9 @@ func load_game() -> void:
 		push_error("Save file is from a newer version of the game")
 		return
 	GameState.load_save_data(data)
+	var now := Time.get_unix_time_from_system()
+	var saved_at := float(data.get("saved_at", now))
+	GameState.offline_seconds = maxf(0.0, now - saved_at)
 
 func delete_save() -> void:
 	if FileAccess.file_exists(SAVE_PATH):

@@ -2,51 +2,50 @@ extends Node3D
 class_name CubeGrid
 #the handler for building the grids of cubes needed for the recursion element of the game
 
-#region - INIT
+#region - SIGNALS
 signal hp_changed
+#endregion
 
 #region - CONSTS
 const CUBE_SCENE: PackedScene = preload("res://scenes/cube.tscn")
 const CUBE_SPACING: float = 1.0
+#endregion
 
-#region - EXPORT VARS
+#region - EXPORTS
 @export var camera: Camera3D
-@export var hp_growth_per_depth: float = 3.0
-@export var gold_growth_per_depth: float = 2.5
 @export var damage_numbers: DamageNumbers
-@export var explosion_delay: float = 0.12
 @export var base_cube_hp: float = 10.0
 @export var base_cube_gold: float = 10.0
+@export var hp_growth_per_depth: float = 3.0
+@export var gold_growth_per_depth: float = 2.5
+@export var explosion_delay: float = 0.12
+#endregion
 
 #region - ONREADY
 @onready var locked_preview: MultiMeshInstance3D = $LockedPreview
 @onready var preview_blocker: CollisionShape3D = $PreviewBlocker/CollisionShape3D
+#endregion
 
 #region - VARS
 var grid_size: int = 1
+var grid_half: int = 0
 var active_layer: int = 0
+var grid_generation: int = 0
 var shells: Array[Array] = []
-var camera_tween: Tween
+var cells: Dictionary[Vector3i, Cube] = {}
 var total_hp: float = 0.0
 var total_max_hp: float = 0.0
 var layer_hp: Array[float] = []
 var layer_max_hp: Array[float] = []
 var player_target: Cube
-var cells: Dictionary[Vector3i, Cube] = {}
-var grid_generation: int = 0
-var grid_half: int = 0
-
-#endregion
-#endregion
-#endregion
-#endregion
+var camera_tween: Tween
 #endregion
 
 func _ready() -> void:
-	#initialize the current grid size
 	GameState.run_started.connect(start_run)
 	start_run()
 
+#region - RUN CONTROL
 func start_run() -> void:
 	if GameState.run_waiting:
 		return
@@ -58,91 +57,32 @@ func start_run() -> void:
 	grid_size = 1 if GameState.run_number == 1 else GameState.get_max_grid_size()
 	build_grid(grid_size)
 
-func zoom_camera_to(visible_size: int) -> void:
-	#adjust the camera depending on the current size of the grid
-		#closer for smaller grids, further away for larger grids
-	if camera == null:
-		return
-	if camera_tween:
-		camera_tween.kill()
-	var target_z := visible_size * 1.6 + 1.0
-	camera_tween = create_tween()
-	camera_tween.tween_property(camera, "position:z", target_z, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+func restart_grid() -> void:
+	clear_grid()
+	build_grid(grid_size)
 
-func choose_cube_type() -> CubeTypeData:
-	if GameState.has_skill(GameState.EXPLOSIVE_CUBES_SKILL) and randf() < GameState.explosive_chance:
-		return GameState.EXPLOSIVE_TYPE
-	if GameState.has_skill(GameState.GOLD_CUBE_SKILL) and randf() < GameState.gold_cube_chance:
-		return GameState.GOLDEN_TYPE
-	if GameState.has_skill(GameState.SILVER_SKILL) and randf() < GameState.BASE_SILVER_CHANCE:
-		return GameState.SILVER_TYPE
-	if GameState.has_skill(GameState.COPPER_SKILL) and randf() < GameState.BASE_COPPER_CHANCE:
-		return GameState.COPPER_TYPE
-	return null
+func abandon_run() -> void:
+	clear_grid()
+	GameState.abandon_run()
 
-func roll_cube_type(cube: Cube) -> void:
-	var chosen := choose_cube_type()
-	if chosen == null:
-		return
-	var old_max := cube.max_hp
-	cube.cube_type = chosen
-	cube.max_hp *= chosen.hp_mult
-	cube.cur_hp = cube.max_hp
-	cube.gold_reward *= chosen.gold_mult
-	var extra := cube.max_hp - old_max
-	total_hp += extra
-	total_max_hp += extra
-	layer_hp[cube.layer] += extra
-	layer_max_hp[cube.layer] += extra
+func clear_grid() -> void:
+	for cube: Cube in get_active_cubes():
+		cube.is_broken = true
+		cube.queue_free()
+	grid_generation += 1
+	cells.clear()
+	shells.clear()
+	active_layer = -1
+	total_hp = 0.0
+	total_max_hp = 0.0
+	layer_hp.clear()
+	layer_max_hp.clear()
+	player_target = null
+	show_locked_preview(-1)
+	hp_changed.emit()
+#endregion
 
-func get_cube_hp(depth: int) -> float:
-	return base_cube_hp * pow(hp_growth_per_depth, depth)
-
-func get_cube_gold(depth: int) -> float:
-	return base_cube_gold * pow(gold_growth_per_depth, depth)
-
-func get_layer_count(layer: int) -> int:
-	return 1 if layer == 0 else 24 * layer * layer + 2
-
-func get_layer_positions(layer: int) -> Array[Vector3i]:
-	var positions: Array[Vector3i] = []
-	for x in range(-layer, layer + 1):
-		for y in range(-layer, layer + 1):
-			for z in range(-layer, layer + 1):
-				if maxi(absi(x), maxi(absi(y), absi(z))) == layer:
-					positions.append(Vector3i(x, y, z))
-	return positions
-
-func spawn_cube(grid_pos: Vector3i, cube_layer: int, depth: int) -> void:
-	var cube := CUBE_SCENE.instantiate() as Cube
-	cube.position = Vector3(grid_pos) * CUBE_SPACING
-	cube.layer = cube_layer
-	cube.grid_pos = grid_pos
-	cube.max_hp = get_cube_hp(depth)
-	cube.gold_reward = get_cube_gold(depth)
-	cube.damaged.connect(_on_cube_damaged.bind(cube))
-	cube.broken.connect(_on_cube_broken.bind(cube))
-	add_child(cube)
-	cells[grid_pos] = cube
-	roll_cube_type(cube)
-	cube.set_locked(false)
-	shells[cube_layer].append(cube)
-
-func show_locked_preview(layer: int) -> void:
-	var multimesh := locked_preview.multimesh
-	if layer < 0:
-		multimesh.instance_count = 0
-		preview_blocker.set_deferred("disabled", true)
-		return
-	var positions := get_layer_positions(layer)
-	multimesh.instance_count = positions.size()
-	for i in positions.size():
-		var place := Transform3D(Basis(), Vector3(positions[i]) * CUBE_SPACING)
-		multimesh.set_instance_transform(i, place)
-	var box := preview_blocker.shape as BoxShape3D
-	box.size = Vector3.ONE * (layer * 2 + 1) * CUBE_SPACING
-	preview_blocker.set_deferred("disabled", false)
-
+#region - BUILDING
 func build_grid(size: int, start_layer: int = -1) -> void:
 	cells.clear()
 	grid_generation += 1
@@ -179,6 +119,110 @@ func spawn_layer(layer: int) -> void:
 	for pos in get_layer_positions(layer):
 		spawn_cube(pos, layer, depth)
 
+func spawn_cube(grid_pos: Vector3i, cube_layer: int, depth: int) -> void:
+	var cube := CUBE_SCENE.instantiate() as Cube
+	cube.position = Vector3(grid_pos) * CUBE_SPACING
+	cube.layer = cube_layer
+	cube.grid_pos = grid_pos
+	cube.max_hp = get_cube_hp(depth)
+	cube.gold_reward = get_cube_gold(depth)
+	cube.damaged.connect(_on_cube_damaged.bind(cube))
+	cube.broken.connect(_on_cube_broken.bind(cube))
+	add_child(cube)
+	cells[grid_pos] = cube
+	roll_cube_type(cube)
+	cube.set_locked(false)
+	shells[cube_layer].append(cube)
+
+func show_locked_preview(layer: int) -> void:
+	var multimesh := locked_preview.multimesh
+	if layer < 0:
+		multimesh.instance_count = 0
+		preview_blocker.set_deferred("disabled", true)
+		return
+	var positions := get_layer_positions(layer)
+	multimesh.instance_count = positions.size()
+	for i in positions.size():
+		var place := Transform3D(Basis(), Vector3(positions[i]) * CUBE_SPACING)
+		multimesh.set_instance_transform(i, place)
+	var box := preview_blocker.shape as BoxShape3D
+	box.size = Vector3.ONE * (layer * 2 + 1) * CUBE_SPACING
+	preview_blocker.set_deferred("disabled", false)
+
+func zoom_camera_to(visible_size: int) -> void:
+	#closer for smaller grids, further away for larger grids
+	if camera == null:
+		return
+	if camera_tween:
+		camera_tween.kill()
+	var target_z := visible_size * 1.6 + 1.0
+	camera_tween = create_tween()
+	camera_tween.tween_property(camera, "position:z", target_z, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+#endregion
+
+#region - GRID MATH
+func get_cube_hp(depth: int) -> float:
+	return base_cube_hp * pow(hp_growth_per_depth, depth)
+
+func get_cube_gold(depth: int) -> float:
+	return base_cube_gold * pow(gold_growth_per_depth, depth)
+
+func get_gold_per_hp() -> float:
+	if active_layer < 0:
+		return 0.0
+	var depth := grid_half - active_layer
+	return get_cube_gold(depth) / get_cube_hp(depth)
+
+func get_layer_count(layer: int) -> int:
+	return 1 if layer == 0 else 24 * layer * layer + 2
+
+func get_layer_positions(layer: int) -> Array[Vector3i]:
+	var positions: Array[Vector3i] = []
+	for x in range(-layer, layer + 1):
+		for y in range(-layer, layer + 1):
+			for z in range(-layer, layer + 1):
+				if maxi(absi(x), maxi(absi(y), absi(z))) == layer:
+					positions.append(Vector3i(x, y, z))
+	return positions
+#endregion
+
+#region - CUBE TYPES
+func choose_cube_type() -> CubeTypeData:
+	if GameState.has_skill(GameState.EXPLOSIVE_CUBES_SKILL) and randf() < GameState.explosive_chance:
+		return GameState.EXPLOSIVE_TYPE
+	if GameState.has_skill(GameState.GOLD_CUBE_SKILL) and randf() < GameState.gold_cube_chance:
+		return GameState.GOLDEN_TYPE
+	if GameState.has_skill(GameState.SILVER_SKILL) and randf() < GameState.BASE_SILVER_CHANCE:
+		return GameState.SILVER_TYPE
+	if GameState.has_skill(GameState.COPPER_SKILL) and randf() < GameState.BASE_COPPER_CHANCE:
+		return GameState.COPPER_TYPE
+	return null
+
+func roll_cube_type(cube: Cube) -> void:
+	var chosen := choose_cube_type()
+	if chosen == null:
+		return
+	var old_max := cube.max_hp
+	cube.cube_type = chosen
+	cube.max_hp *= chosen.hp_mult
+	cube.cur_hp = cube.max_hp
+	cube.gold_reward *= chosen.gold_mult
+	var extra := cube.max_hp - old_max
+	total_hp += extra
+	total_max_hp += extra
+	layer_hp[cube.layer] += extra
+	layer_max_hp[cube.layer] += extra
+
+func get_cube_value(cube: Cube) -> float:
+	var value := cube.gold_reward
+	if cube.cube_type == GameState.GOLDEN_TYPE:
+		value *= 1.0 + GameState.gold_payout_bonus / GameState.GOLDEN_TYPE.gold_mult
+		if GameState.has_skill(GameState.GOLDEN_BURST_SKILL):
+			value *= GameState.GOLDEN_BURST_GOLD_MULT
+	return value
+#endregion
+
+#region - DAMAGE & BREAKING
 func _on_cube_damaged(amount: float, cube: Cube) -> void:
 	total_hp -= amount
 	layer_hp[cube.layer] -= amount
@@ -186,17 +230,16 @@ func _on_cube_damaged(amount: float, cube: Cube) -> void:
 	GameState.add_gold(get_cube_value(cube) * amount / cube.max_hp)
 
 func _on_cube_broken(_gold_reward: float, cube: Cube) -> void:
-	#track broken cubes and grid layers
 	shells[cube.layer].erase(cube)
 	cells.erase(cube.grid_pos)
 	if cube_explodes(cube):
 		explode_after_delay(cube.grid_pos, grid_generation, cube.layer)
-	
+
 	if not shells[active_layer].is_empty():
 		return
-	
+
 	layer_hp[active_layer] = 0.0
-	
+
 	active_layer -= 1
 	if active_layer < 0:
 		total_hp = 0.0
@@ -218,8 +261,9 @@ func get_active_layer_hp() -> float:
 
 func get_active_layer_max_hp() -> float:
 	return layer_max_hp[active_layer] if active_layer >= 0 else 0.0
+#endregion
 
-#region - DRONE CODE
+#region - DRONE SUPPORT
 func get_active_cubes() -> Array:
 	if active_layer < 0 or shells.is_empty():
 		return []
@@ -229,7 +273,7 @@ func get_visible_size() -> int:
 	return maxi(active_layer, 0) * 2 + 1
 #endregion
 
-#region - EXPLOSIONS
+#region - EXPLOSIONS & SPLASH
 func cube_explodes(cube: Cube) -> bool:
 	if cube.cube_type == null:
 		return false
@@ -254,7 +298,7 @@ func explode_after_delay(center: Vector3i, generation: int, layer: int) -> void:
 func get_cubes_in_radius(center: Vector3i, radius: int) -> Array[Cube]:
 	var found: Array[Cube] = []
 	for x in range(-radius, radius + 1):
-		for y in range (-radius, radius + 1):
+		for y in range(-radius, radius + 1):
 			for z in range(-radius, radius + 1):
 				if x == 0 and y == 0 and z == 0:
 					continue
@@ -267,17 +311,3 @@ func apply_splash(center: Vector3i, amount: float) -> void:
 	for cube in get_cubes_in_radius(center, 1):
 		cube.take_damage(amount)
 #endregion
-
-func get_cube_value(cube: Cube) -> float:
-	var value := cube.gold_reward
-	if cube.cube_type == GameState.GOLDEN_TYPE:
-		value *= 1.0 + GameState.gold_payout_bonus / GameState.GOLDEN_TYPE.gold_mult
-		if GameState.has_skill(GameState.GOLDEN_BURST_SKILL):
-			value *= GameState.GOLDEN_BURST_GOLD_MULT
-	return value
-
-func restart_grid() -> void:
-	for cube: Cube in get_active_cubes():
-		cube.is_broken = true
-		cube.queue_free()
-	build_grid(grid_size)

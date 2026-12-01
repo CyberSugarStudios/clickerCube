@@ -5,12 +5,16 @@ extends HBoxContainer
 @export var auto_continue_delay: float = 1.5
 
 @onready var restart_button: Button = $RestartButton
+@onready var abandon_button: Button = $AbandonButton
 @onready var auto_continue: CheckBox = $AutoContinue
 @onready var confirm_restart: ConfirmationDialog = $ConfirmRestart
+@onready var confirm_abandon: ConfirmationDialog = $ConfirmAbandon
 
 func _ready() -> void:
 	restart_button.pressed.connect(confirm_restart.popup_centered)
+	abandon_button.pressed.connect(confirm_abandon.popup_centered)
 	confirm_restart.confirmed.connect(grid.restart_grid)
+	confirm_abandon.confirmed.connect(_on_abandon_confirmed)
 	auto_continue.toggled.connect(_on_auto_continue_toggled)
 	GameState.run_completed.connect(_on_run_completed.unbind(1))
 	GameState.run_started.connect(refresh)
@@ -18,6 +22,11 @@ func _ready() -> void:
 
 func refresh() -> void:
 	restart_button.disabled = GameState.run_waiting
+	abandon_button.disabled = GameState.run_waiting
+
+func _on_abandon_confirmed() -> void:
+	grid.abandon_run()
+	galaxy_screen.open()
 
 func _on_run_completed() -> void:
 	refresh()

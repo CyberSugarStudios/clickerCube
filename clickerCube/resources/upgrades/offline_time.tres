@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="UpgradeData" format=3 uid="uid://cpcrju7i7fhtw"]
+
+[ext_resource type="Script" uid="uid://bq12hl8w5hnj5" path="res://scripts/data/upgrade_data.gd" id="1_6r6qq"]
+[ext_resource type="Resource" uid="uid://b3adompjf0v7b" path="res://resources/skills/clicker_drone.tres" id="1_g28ix"]
+
+[resource]
+script = ExtResource("1_6r6qq")
+id = &"offline_time"
+display_name = "Offline Time"
+base_cost = 500.0
+cost_growth = 1.5
+effect_per_level = 0.5
+required_skill = ExtResource("1_g28ix")
+metadata/_custom_type_script = "uid://bq12hl8w5hnj5"
