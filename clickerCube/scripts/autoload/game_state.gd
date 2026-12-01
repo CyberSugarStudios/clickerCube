@@ -86,6 +86,7 @@ var current_layer: int = -1
 #region - VARS: RUNTIME ONLY (not saved)
 var resume_pending: bool = false
 var offline_seconds: float = 0.0
+var gold_dirty: bool = false
 #endregion
 
 #region - VARS: STATS (set by recalc_stats)
@@ -107,6 +108,11 @@ func _ready() -> void:
 	if DEBUG_GOLD_MULT > 1.0:
 		push_warning("DEBUG_GOLD_MULT is %s" % DEBUG_GOLD_MULT)
 	recalc_stats()
+
+func _process(_delta: float) -> void:
+	if gold_dirty:
+		gold_dirty = false
+		gold_changed.emit(gold)
 
 #region - STATS
 func recalc_stats() -> void:
@@ -140,7 +146,7 @@ func get_offline_efficiency() -> float:
 func add_gold(amount: float) -> float:
 	var earned := amount * get_collapse_mult() * DEBUG_GOLD_MULT
 	gold += earned
-	gold_changed.emit(gold)
+	gold_dirty = true
 	return earned
 
 func roll_crit() -> bool:

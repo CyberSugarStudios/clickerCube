@@ -19,12 +19,10 @@ var target: Cube
 var dir: Vector3
 var radius: float = 3.0
 var click_timer: float = 0.0
-var core_offset: Vector3
 #endregion
 
 func _ready() -> void:
 	dir = Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)).normalized()
-	core_offset = Vector3(randf_range(-0.5, 0.5), randf_range(-0.5, 0.5), randf_range(-0.5, 0.5))
 	click_timer = randf() * GameState.drone_click_interval
 
 func _process(delta: float) -> void:
@@ -62,23 +60,28 @@ func has_valid_target() -> bool:
 	return is_instance_valid(target) and not target.is_broken and not target.is_locked
 
 func pick_target() -> void:
-	target = null
-	var cubes := grid.get_active_cubes()
-	var free_cubes := cubes.filter(func(cube): return not is_claimed(cube))
-	var pool := free_cubes if not free_cubes.is_empty() else cubes
-	var best_angle := INF
-	for cube: Cube in pool:
+	var claimed := get_claimed_targets()
+	var best_free: Cube = null
+	var best_free_angle := INF
+	var best_any: Cube = null
+	var best_any_angle := INF
+	for cube: Cube in grid.get_active_cubes():
 		var angle := dir.angle_to(get_hover_dir(cube))
-		if angle < best_angle:
-			best_angle = angle
-			target = cube
+		if angle < best_any_angle:
+			best_any_angle = angle
+			best_any = cube
+		if angle < best_free_angle and not claimed.has(cube):
+			best_free_angle = angle
+			best_free = cube
+	target = best_free if best_free else best_any
 
-func is_claimed(cube: Cube) -> bool:
+func get_claimed_targets() -> Dictionary[Cube, bool]:
+	var claimed: Dictionary[Cube, bool] = {}
 	for child in get_parent().get_children():
 		var other := child as Drone
-		if other and other != self and other.target == cube:
-			return true
-	return false
+		if other and other != self and is_instance_valid(other.target):
+			claimed[other.target] = true
+	return claimed
 
 func get_hover_dir(cube: Cube) -> Vector3:
 	if is_core(cube):

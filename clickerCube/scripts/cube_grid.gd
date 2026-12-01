@@ -39,11 +39,17 @@ var layer_hp: Array[float] = []
 var layer_max_hp: Array[float] = []
 var player_target: Cube
 var camera_tween: Tween
+var hp_dirty: bool = false
 #endregion
 
 func _ready() -> void:
 	GameState.run_started.connect(start_run)
 	start_run()
+
+func _process(_delta: float) -> void:
+	if hp_dirty:
+		hp_dirty = false
+		hp_changed.emit()
 
 #region - RUN CONTROL
 func start_run() -> void:
@@ -79,7 +85,7 @@ func clear_grid() -> void:
 	layer_max_hp.clear()
 	player_target = null
 	show_locked_preview(-1)
-	hp_changed.emit()
+	hp_dirty = true
 #endregion
 
 #region - BUILDING
@@ -111,7 +117,7 @@ func build_grid(size: int, start_layer: int = -1) -> void:
 	spawn_layer(active_layer)
 	show_locked_preview(active_layer - 1)
 	zoom_camera_to(active_layer * 2 + 1)
-	hp_changed.emit()
+	hp_dirty = true
 	GameState.set_grid_progress(size, active_layer)
 
 func spawn_layer(layer: int) -> void:
@@ -226,7 +232,7 @@ func get_cube_value(cube: Cube) -> float:
 func _on_cube_damaged(amount: float, cube: Cube) -> void:
 	total_hp -= amount
 	layer_hp[cube.layer] -= amount
-	hp_changed.emit()
+	hp_dirty = true
 	GameState.add_gold(get_cube_value(cube) * amount / cube.max_hp)
 
 func _on_cube_broken(_gold_reward: float, cube: Cube) -> void:
@@ -243,7 +249,7 @@ func _on_cube_broken(_gold_reward: float, cube: Cube) -> void:
 	active_layer -= 1
 	if active_layer < 0:
 		total_hp = 0.0
-		hp_changed.emit()
+		hp_dirty = true
 		if grid_size >= GameState.get_max_grid_size():
 			GameState.complete_run()
 		else:
@@ -253,7 +259,7 @@ func _on_cube_broken(_gold_reward: float, cube: Cube) -> void:
 		spawn_layer(active_layer)
 		show_locked_preview(active_layer - 1)
 		zoom_camera_to(active_layer * 2 + 1)
-		hp_changed.emit()
+		hp_dirty = true
 		GameState.set_grid_progress(grid_size, active_layer)
 
 func get_active_layer_hp() -> float:
