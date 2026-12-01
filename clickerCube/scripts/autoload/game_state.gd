@@ -48,6 +48,7 @@ const DRONE_SPLASH_INTERVAL_MULT: float = 1.5
 const GOLDEN_BURST_GOLD_MULT: float = 1.5
 const BASE_COPPER_CHANCE: float = 0.08
 const BASE_SILVER_CHANCE: float = 0.04
+var run_waiting: bool = false
 #endregion
 
 #region - VARS
@@ -75,12 +76,14 @@ func get_max_grid_size() -> int:
 	return run_number * 2 + 1
 
 func complete_run() -> void:
+	run_waiting = true
 	var earned := run_number
 	core_shards += earned
 	core_shards_changed.emit(core_shards)
 	run_completed.emit(earned)
 
 func start_next_run() -> void:
+	run_waiting = false
 	run_number += 1
 	run_started.emit()
 #endregion

@@ -263,3 +263,9 @@ func get_cube_value(cube: Cube) -> float:
 		if GameState.has_skill(GameState.GOLDEN_BURST_SKILL):
 			value *= GameState.GOLDEN_BURST_GOLD_MULT
 	return value
+
+func restart_grid() -> void:
+	for cube: Cube in get_active_cubes():
+		cube.is_broken = true
+		cube.queue_free()
+	build_grid(grid_size)

@@ -21,6 +21,7 @@
 [ext_resource type="Resource" uid="uid://b2co3vnb4g0sm" path="res://resources/upgrades/explosive_chance.tres" id="14_0ld40"]
 [ext_resource type="Script" uid="uid://c8ocq76ioa2x0" path="res://scripts/ui/hp_bars.gd" id="14_jkv2x"]
 [ext_resource type="Resource" uid="uid://bpei2jadp3t3q" path="res://resources/upgrades/explosive_radius.tres" id="15_gqmmt"]
+[ext_resource type="Script" uid="uid://ju6rjgg3pm18" path="res://scripts/ui/run_controls.gd" id="21_jscy8"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_7s8im"]
 
@@ -177,15 +178,13 @@ text = "✦ Enter Galaxy"
 script = ExtResource("7_85g3d")
 galaxy_screen = NodePath("../GalaxyScreen")
 
-[node name="GalaxyScreen" parent="UI" unique_id=1617890461 instance=ExtResource("7_tipki")]
-visible = false
-
 [node name="HPBars" type="VBoxContainer" parent="UI" unique_id=141919921 node_paths=PackedStringArray("grid")]
 anchors_preset = -1
 anchor_right = 1.0
 offset_left = 8.0
 offset_top = 8.0
 offset_right = -290.0
+offset_bottom = 93.0
 grow_horizontal = 2
 script = ExtResource("14_jkv2x")
 grid = NodePath("../../CubeGrid")
@@ -246,6 +245,31 @@ theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 12
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="RunControls" type="HBoxContainer" parent="UI/HPBars" unique_id=153836480 node_paths=PackedStringArray("grid", "galaxy_screen")]
+layout_mode = 2
+alignment = 2
+script = ExtResource("21_jscy8")
+grid = NodePath("../../../CubeGrid")
+galaxy_screen = NodePath("../../GalaxyScreen")
+
+[node name="RestartButton" type="Button" parent="UI/HPBars/RunControls" unique_id=1577133285]
+layout_mode = 2
+text = "Restart Cube"
+
+[node name="AutoContinue" type="CheckBox" parent="UI/HPBars/RunControls" unique_id=1471397513]
+layout_mode = 2
+text = "Auto-Continue"
+
+[node name="ConfirmRestart" type="ConfirmationDialog" parent="UI/HPBars/RunControls" unique_id=761176259]
+oversampling_override = 1.0
+title = "Restart Cube?"
+size = Vector2i(536, 100)
+ok_button_text = "Restart"
+dialog_text = "Start this cube over from the outer layer? Progress on it will be lost."
+
+[node name="GalaxyScreen" parent="UI" unique_id=1617890461 instance=ExtResource("7_tipki")]
+visible = false
 
 [node name="GridControls" type="Node" parent="." unique_id=523963857 node_paths=PackedStringArray("camera", "grid", "damage_numbers")]
 script = ExtResource("3_sugp2")
