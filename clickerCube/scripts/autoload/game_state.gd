@@ -7,6 +7,8 @@ signal core_shards_changed(new_amount: int)
 signal run_completed(shards_earned: int)
 signal run_started
 signal skills_changed
+signal radiation_changed(new_amount: int)
+signal collapsed
 #endregion
 
 #region - DEBUG
@@ -65,6 +67,8 @@ const EXPLOSIVE_RADIUS_UPGRADE: UpgradeData = preload("res://resources/upgrades/
 
 #region - CONSTS: COLLAPSE & OFFLINE
 const COLLAPSE_BONUS_PER: float = 0.01
+const COLLAPSE_MIN_RUN: int = 10
+const COLLAPSE_CURRENCY_NAME: String = "Hawking Radiation"
 const BASE_OFFLINE_EFFICIENCY: float = 0.25
 const BASE_OFFLINE_HOURS: float = 1.0
 const OFFLINE_TIME_UPGRADE: UpgradeData = preload("res://resources/upgrades/offline_time.tres")
@@ -77,6 +81,8 @@ var run_number: int = 1
 var run_waiting: bool = false
 var run_abandoned: bool = false
 var collapse_count: int = 0
+var radiation: int = 0
+var cycle_shards_earned: int = 0
 var upgrade_levels: Dictionary[StringName, int] = {}
 var unlocked_skills: Array[StringName] = []
 var current_grid_size: int = 0
@@ -219,6 +225,7 @@ func complete_run() -> void:
 	run_waiting = true
 	var earned := run_number
 	core_shards += earned
+	cycle_shards_earned += earned
 	core_shards_changed.emit(core_shards)
 	run_completed.emit(earned)
 
@@ -239,6 +246,40 @@ func set_grid_progress(size: int, layer: int) -> void:
 	current_layer = layer
 #endregion
 
+#region - COLLAPSE
+func can_collapse() -> bool:
+	return run_waiting and run_number >= COLLAPSE_MIN_RUN
+
+func get_collapse_reward() -> int:
+	return floori(sqrt(float(cycle_shards_earned)))
+
+func collapse() -> void:
+	if not can_collapse():
+		return
+	radiation += get_collapse_reward()
+	collapse_count += 1
+
+	gold = 0.0
+	core_shards = 0
+	cycle_shards_earned = 0
+	upgrade_levels.clear()
+	unlocked_skills.clear()
+	run_number = 1
+	run_waiting = false
+	run_abandoned = false
+	current_grid_size = 0
+	current_layer = -1
+	recalc_stats()
+
+	gold_changed.emit(gold)
+	core_shards_changed.emit(core_shards)
+	radiation_changed.emit(radiation)
+	upgrades_changed.emit()
+	skills_changed.emit()
+	collapsed.emit()
+	run_started.emit()
+#endregion
+
 #region - SAVE DATA
 func to_save_data() -> Dictionary:
 	return {
@@ -248,6 +289,8 @@ func to_save_data() -> Dictionary:
 		"run_waiting": run_waiting,
 		"run_abandoned": run_abandoned,
 		"collapse_count": collapse_count,
+		"radiation": radiation,
+		"cycle_shards_earned": cycle_shards_earned,
 		"upgrade_levels": upgrade_levels,
 		"unlocked_skills": unlocked_skills,
 		"current_grid_size": current_grid_size,
@@ -261,6 +304,11 @@ func load_save_data(data: Dictionary) -> void:
 	run_waiting = bool(data.get("run_waiting", false))
 	run_abandoned = bool(data.get("run_abandoned", false))
 	collapse_count = int(data.get("collapse_count", 0))
+	radiation = int(data.get("radiation", 0))
+	# Saves from before Collapse existed: assume every run so far paid its shards (1 + 2 + ... + run).
+	@warning_ignore("integer_division")
+	var shards_so_far := run_number * (run_number + 1) / 2
+	cycle_shards_earned = int(data.get("cycle_shards_earned", shards_so_far))
 
 	upgrade_levels.clear()
 	var levels: Dictionary = data.get("upgrade_levels", {})

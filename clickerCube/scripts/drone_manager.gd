@@ -1,13 +1,12 @@
 extends Node3D
 
-#region - VARS
 #region - CONSTS
 const DRONE_SCENE: PackedScene = preload("res://scenes/drone.tscn")
 #endregion
+
 #region - EXPORTS
 @export var grid: CubeGrid
 @export var damage_numbers: DamageNumbers
-#endregion
 #endregion
 
 func _ready() -> void:
@@ -16,7 +15,12 @@ func _ready() -> void:
 	sync_drones()
 
 func sync_drones() -> void:
-	while get_child_count() < GameState.get_drone_count():
+	var wanted := GameState.get_drone_count()
+	while get_child_count() > wanted:
+		var extra := get_child(get_child_count() - 1)
+		remove_child(extra)
+		extra.queue_free()
+	while get_child_count() < wanted:
 		var drone := DRONE_SCENE.instantiate() as Drone
 		drone.grid = grid
 		drone.damage_numbers = damage_numbers
