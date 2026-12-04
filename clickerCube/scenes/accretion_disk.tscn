@@ -3,7 +3,7 @@
 [ext_resource type="Shader" uid="uid://bx262l6ke5o6j" path="res://shaders/accretion_disk.gdshader" id="1_rywnx"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_2lwwf"]
-render_priority = 0
+render_priority = 2
 shader = ExtResource("1_rywnx")
 shader_parameter/inner_radius = 0.25
 shader_parameter/outer_radius = 0.48

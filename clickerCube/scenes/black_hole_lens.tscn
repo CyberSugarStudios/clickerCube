@@ -8,8 +8,8 @@ shader = ExtResource("1_8oju7")
 shader_parameter/lens_strength = 0.06
 shader_parameter/twist = 0.03
 shader_parameter/lens_fade_start = 0.3
-shader_parameter/horizon_radius = 0.08
-shader_parameter/shadow_softness = 0.08
+shader_parameter/horizon_radius = 0.030000001425
+shader_parameter/shadow_softness = 0.050000002375
 
 [sub_resource type="QuadMesh" id="QuadMesh_53m36"]
 size = Vector2(6, 6)
