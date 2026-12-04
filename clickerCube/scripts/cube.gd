@@ -2,30 +2,37 @@ extends StaticBody3D
 class_name Cube
 #the base building block for the game, each cube has HP and a gold value for breaking it
 
-#region - INIT
+#region - SIGNALS
 signal broken(gold_reward: float)
 signal damaged(amount: float)
+#endregion
 
-#region - VARS
-var is_broken: bool = false
-var cur_hp: float
-var scale_tween: Tween
-var layer: int = 0
-var is_locked: bool = false
-var cube_type: CubeTypeData
-var grid_pos: Vector3i
+#region - CONSTS
+const BLACK_HOLE_LENS_SCENE: PackedScene = preload("res://scenes/black_hole_lens.tscn")
+#endregion
 
-#region - EXPORT VARS
+#region - EXPORTS
 @export var max_hp: float = 10
 @export var gold_reward: float = 10
 @export var locked_material: Material
+@export var black_hole_material: Material
 #endregion
 
-#region - ONREADY VARS
+#region - ONREADY
 @onready var model: Node3D = $Model
 @onready var mesh: MeshInstance3D = $Model/Cube
 #endregion
-#endregion
+
+#region - VARS
+var is_broken: bool = false
+var is_locked: bool = false
+var is_black_hole: bool = false
+var cur_hp: float
+var layer: int = 0
+var grid_pos: Vector3i
+var cube_type: CubeTypeData
+var scale_tween: Tween
+var lens: Node3D
 #endregion
 
 func _ready() -> void:
@@ -36,14 +43,22 @@ func _ready() -> void:
 	cur_hp = max_hp
 
 func set_locked(value: bool) -> void:
-	#set locked cubes so that only the top row can be clicked (later need to implement upgrades so that multiple
-	#layers can be damaged at a time
+	#locked cubes are greyed out and can't be damaged
 	is_locked = value
 	mesh.material_override = null
 	if value:
 		mesh.material_override = locked_material
+	elif is_black_hole:
+		mesh.material_override = black_hole_material
 	elif cube_type:
 		mesh.material_override = cube_type.material
+
+func become_black_hole() -> void:
+	#the core of every grid is drawn as a black hole that bends the light around it
+	is_black_hole = true
+	mesh.material_override = black_hole_material
+	lens = BLACK_HOLE_LENS_SCENE.instantiate() as Node3D
+	add_child(lens)
 
 func take_damage(amount: float) -> bool:
 	#the cube takes damage unless it is already broken
@@ -79,4 +94,6 @@ func kill_cube() -> void:
 		scale_tween.kill()
 	scale_tween = create_tween()
 	scale_tween.tween_property(model, "scale", Vector3.ZERO, 0.15)
+	if lens:
+		scale_tween.parallel().tween_property(lens, "scale", Vector3.ZERO, 0.15)
 	scale_tween.tween_callback(queue_free)

@@ -138,6 +138,8 @@ func spawn_cube(grid_pos: Vector3i, cube_layer: int, depth: int) -> void:
 	cells[grid_pos] = cube
 	roll_cube_type(cube)
 	cube.set_locked(false)
+	if cube_layer == 0:
+		cube.become_black_hole()
 	shells[cube_layer].append(cube)
 
 func show_locked_preview(layer: int) -> void:
