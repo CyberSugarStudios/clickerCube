@@ -13,13 +13,10 @@ shader_parameter/ring_width = 0.012
 shader_parameter/ring_intensity = 2.5
 shader_parameter/ring_color = Color(1, 0.6, 0.25, 1)
 
-[sub_resource type="QuadMesh" id="QuadMesh_ebaq1"]
+[sub_resource type="QuadMesh" id="QuadMesh_53m36"]
 size = Vector2(6, 6)
 
-[sub_resource type="MultiMesh" id="MultiMesh_2lwwf"]
-mesh = SubResource("QuadMesh_ebaq1")
-
-[node name="BlackHoleLens" type="MultiMeshInstance3D" unique_id=1822567701]
+[node name="BlackHoleLens" type="MeshInstance3D" unique_id=787133576]
 material_override = SubResource("ShaderMaterial_y64hh")
 cast_shadow = 0
-multimesh = SubResource("MultiMesh_2lwwf")
+mesh = SubResource("QuadMesh_53m36")

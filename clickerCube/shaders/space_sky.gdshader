@@ -1,6 +1,9 @@
 shader_type sky;
 
-// Colors
+// Set from script: turns the sky with the cube grid.
+uniform mat3 sky_rotation = mat3(1.0);
+
+// Colours
 uniform vec3 space_color : source_color = vec3(0.004, 0.004, 0.012);
 uniform vec3 nebula_color_a : source_color = vec3(0.35, 0.05, 0.45);
 uniform vec3 nebula_color_b : source_color = vec3(0.05, 0.25, 0.55);
@@ -63,7 +66,7 @@ float star_layer(vec3 dir, float density, float amount) {
 }
 
 void sky() {
-	vec3 dir = normalize(EYEDIR);
+	vec3 dir = normalize(sky_rotation * EYEDIR);
 
 	float clouds = fbm(dir * nebula_scale);
 	float detail = fbm(dir * nebula_scale * 3.0 + vec3(7.3));
