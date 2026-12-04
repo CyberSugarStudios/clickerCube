@@ -1,0 +1,23 @@
+[gd_scene format=3 uid="uid://cdg1jbgmj0a4x"]
+
+[ext_resource type="Shader" uid="uid://bx262l6ke5o6j" path="res://shaders/accretion_disk.gdshader" id="1_rywnx"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_2lwwf"]
+render_priority = 0
+shader = ExtResource("1_rywnx")
+shader_parameter/inner_radius = 0.25
+shader_parameter/outer_radius = 0.48
+shader_parameter/hot_color = Color(1, 0.92, 0.8, 1)
+shader_parameter/cool_color = Color(0.9, 0.35, 0.08, 1)
+shader_parameter/brightness = 2.5
+shader_parameter/spin_speed = 0.8
+shader_parameter/streak_scale = 6.0
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_53m36"]
+size = Vector2(4, 4)
+
+[node name="AccretionDisk" type="MeshInstance3D" unique_id=871711849]
+transform = Transform3D(1, 0, 0, 0, 0.9659258, -0.25881904, 0, 0.25881904, 0.9659258, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_2lwwf")
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_53m36")

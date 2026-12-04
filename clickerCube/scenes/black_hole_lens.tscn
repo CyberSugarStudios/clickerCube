@@ -5,13 +5,11 @@
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_y64hh"]
 render_priority = 0
 shader = ExtResource("1_8oju7")
-shader_parameter/lens_strength = 0.025
+shader_parameter/lens_strength = 0.06
+shader_parameter/twist = 0.03
 shader_parameter/lens_fade_start = 0.3
 shader_parameter/horizon_radius = 0.08
-shader_parameter/ring_radius = 0.16
-shader_parameter/ring_width = 0.012
-shader_parameter/ring_intensity = 2.5
-shader_parameter/ring_color = Color(1, 0.6, 0.25, 1)
+shader_parameter/shadow_softness = 0.08
 
 [sub_resource type="QuadMesh" id="QuadMesh_53m36"]
 size = Vector2(6, 6)
