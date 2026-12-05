@@ -1,0 +1,47 @@
+[gd_scene format=3 uid="uid://dpw003oacray0"]
+
+[ext_resource type="Shader" uid="uid://xc0bp5to2ocd" path="res://shaders/black_hole.gdshader" id="1_fhwcw"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ff1wj"]
+render_priority = 0
+shader = ExtResource("1_fhwcw")
+shader_parameter/space_color = Color(0.004, 0.004, 0.012, 1)
+shader_parameter/nebula_color_a = Color(0.35, 0.05, 0.45, 1)
+shader_parameter/nebula_color_b = Color(0.05, 0.25, 0.55, 1)
+shader_parameter/nebula_strength = 0.6
+shader_parameter/nebula_scale = 2.0
+shader_parameter/star_density = 150.0
+shader_parameter/star_amount = 0.06
+shader_parameter/star_brightness = 3.0
+shader_parameter/inner_radius = 0.58
+shader_parameter/outer_radius = 1.2
+shader_parameter/squareness = 1.0
+shader_parameter/hot_color = Color(1, 0.78, 0.5, 1)
+shader_parameter/cool_color = Color(0.75, 0.25, 0.06, 1)
+shader_parameter/brightness = 2.4
+shader_parameter/disk_opacity = 0.8
+shader_parameter/spin_speed = 0.6
+shader_parameter/streak_scale = 3.0
+shader_parameter/band_count = 13.0
+shader_parameter/band_amount = 0.3
+shader_parameter/gas_contrast = 1.5
+shader_parameter/volume_radius = 3.5
+shader_parameter/cube_half_size = 0.5
+shader_parameter/mass = 0.3
+shader_parameter/gravity_fade_start = 0.45
+shader_parameter/max_step = 0.12
+shader_parameter/disk_tilt_degrees = 15.0
+shader_parameter/doppler = 0.25
+shader_parameter/edge_color = Color(1, 0.55, 0.2, 1)
+shader_parameter/edge_width = 0.06
+shader_parameter/edge_intensity = 2.5
+
+[sub_resource type="SphereMesh" id="SphereMesh_53m36"]
+radius = 3.5
+height = 7.0
+radial_segments = 32
+rings = 16
+
+[node name="BlackHole" type="MeshInstance3D" unique_id=1799759829]
+material_override = SubResource("ShaderMaterial_ff1wj")
+mesh = SubResource("SphereMesh_53m36")

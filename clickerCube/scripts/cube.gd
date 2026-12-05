@@ -8,16 +8,13 @@ signal damaged(amount: float)
 #endregion
 
 #region - CONSTS
-const BLACK_HOLE_LENS_SCENE: PackedScene = preload("res://scenes/black_hole_lens.tscn")
-const ACCRETION_DISK_SCENE: PackedScene = preload("res://scenes/accretion_disk.tscn")
+const BLACK_HOLE_SCENE: PackedScene = preload("res://scenes/black_hole.tscn")
 #endregion
 
 #region - EXPORTS
 @export var max_hp: float = 10
 @export var gold_reward: float = 10
 @export var locked_material: Material
-@export var black_hole_material: Material
-@export var show_accretion_disk: bool = true
 #endregion
 
 #region - ONREADY
@@ -34,7 +31,6 @@ var layer: int = 0
 var grid_pos: Vector3i
 var cube_type: CubeTypeData
 var scale_tween: Tween
-var black_hole_effects: Array[Node3D] = []
 #endregion
 
 func _ready() -> void:
@@ -50,23 +46,14 @@ func set_locked(value: bool) -> void:
 	mesh.material_override = null
 	if value:
 		mesh.material_override = locked_material
-	elif is_black_hole:
-		mesh.material_override = black_hole_material
 	elif cube_type:
 		mesh.material_override = cube_type.material
 
 func become_black_hole() -> void:
-	#the core of every grid is drawn as a black hole that bends the light around it
+	#the core of every grid is drawn as a black hole; the effect draws the cube itself, so hide the normal mesh
 	is_black_hole = true
-	mesh.material_override = black_hole_material
-	add_black_hole_effect(BLACK_HOLE_LENS_SCENE)
-	if show_accretion_disk:
-		add_black_hole_effect(ACCRETION_DISK_SCENE)
-
-func add_black_hole_effect(scene: PackedScene) -> void:
-	var effect := scene.instantiate() as Node3D
-	add_child(effect)
-	black_hole_effects.append(effect)
+	mesh.visible = false
+	model.add_child(BLACK_HOLE_SCENE.instantiate())
 
 func take_damage(amount: float) -> bool:
 	#the cube takes damage unless it is already broken
@@ -102,6 +89,4 @@ func kill_cube() -> void:
 		scale_tween.kill()
 	scale_tween = create_tween()
 	scale_tween.tween_property(model, "scale", Vector3.ZERO, 0.15)
-	for effect in black_hole_effects:
-		scale_tween.parallel().tween_property(effect, "scale", Vector3.ZERO, 0.15)
 	scale_tween.tween_callback(queue_free)

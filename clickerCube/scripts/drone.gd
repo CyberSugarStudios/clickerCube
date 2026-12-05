@@ -13,7 +13,7 @@ class_name Drone
 @export var pulse_travel_time: float = 0.25
 #endregion
 
-@onready var tether: MeshInstance3D = $Tether
+@onready var tether: MeshInstance3D = %Tether
 
 var grid: CubeGrid
 var damage_numbers: DamageNumbers

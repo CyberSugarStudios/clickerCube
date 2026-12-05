@@ -18,3 +18,11 @@ func setup(amount: float, screen_pos: Vector2, is_crit: bool, color: Color = Col
 		add_theme_font_size_override("font_size", 16)
 		add_theme_constant_override("outline_size", 4)
 		rise_distance *= 0.5
+
+func _ready() -> void:
+	pivot_offset = custom_minimum_size / 2.0
+	var tween := create_tween()
+	tween.tween_property(self, "position:y", position.y - rise_distance, rise_time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_property(self, "scale", Vector2.ZERO, fade_time).set_ease(Tween.EASE_IN)
+	tween.parallel().tween_property(self, "modulate:a", 0.0, fade_time)
+	tween.tween_callback(queue_free)

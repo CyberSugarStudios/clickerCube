@@ -26,7 +26,8 @@ script = ExtResource("1_knnud")
 [node name="Model" parent="." unique_id=1997460696 instance=ExtResource("1_dil0n")]
 transform = Transform3D(0.2, 0, 0, 0, 0.2, 0, 0, 0, 0.2, 0, 0, 0)
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=440265049]
+[node name="Tether" type="MeshInstance3D" parent="." unique_id=440265049]
+unique_name_in_owner = true
 material_override = SubResource("ShaderMaterial_knnud")
 cast_shadow = 0
 mesh = SubResource("CylinderMesh_53m36")
