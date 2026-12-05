@@ -2,8 +2,9 @@ shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
 
 // Sizes are in the plane's own UV space: its edge is at radius 0.5.
-uniform float inner_radius : hint_range(0.0, 0.5) = 0.25;
+uniform float inner_radius : hint_range(0.0, 0.5) = 0.14;
 uniform float outer_radius : hint_range(0.0, 0.5) = 0.48;
+uniform float squareness : hint_range(0.0, 1.0) = 1.0;
 uniform vec4 hot_color : source_color = vec4(1.0, 0.92, 0.8, 1.0);
 uniform vec4 cool_color : source_color = vec4(0.9, 0.35, 0.08, 1.0);
 uniform float brightness : hint_range(0.0, 8.0) = 2.5;
@@ -37,11 +38,20 @@ float ring_noise(float angle, float t, float turn, float scale, float offset) {
 
 void fragment() {
 	vec2 p = UV - vec2(0.5);
-	float r = length(p);
-	if (r < inner_radius || r > outer_radius) {
+
+	// Round distance makes circles; square distance makes squares lined up with the cube's faces.
+	float round_dist = length(p);
+	float square_dist = max(abs(p.x), abs(p.y));
+
+	// Square near the cube, turning round towards the outer edge.
+	float outward = smoothstep(inner_radius, outer_radius, round_dist);
+	float shaped_dist = mix(square_dist, round_dist, outward);
+	float d = mix(round_dist, shaped_dist, squareness);
+
+	if (d < inner_radius || d > outer_radius) {
 		discard;
 	}
-	float t = (r - inner_radius) / (outer_radius - inner_radius);
+	float t = (d - inner_radius) / (outer_radius - inner_radius);
 	float angle = atan(p.y, p.x);
 
 	// Two layers of gas orbiting at different speeds give the disk depth.

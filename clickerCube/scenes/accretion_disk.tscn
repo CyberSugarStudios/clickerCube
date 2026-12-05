@@ -5,13 +5,14 @@
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_2lwwf"]
 render_priority = 2
 shader = ExtResource("1_rywnx")
-shader_parameter/inner_radius = 0.25
-shader_parameter/outer_radius = 0.48
+shader_parameter/inner_radius = 0.1150000054625
+shader_parameter/outer_radius = 0.4130000196175
+shader_parameter/squareness = 1.0
 shader_parameter/hot_color = Color(1, 0.92, 0.8, 1)
 shader_parameter/cool_color = Color(0.9, 0.35, 0.08, 1)
-shader_parameter/brightness = 2.5
+shader_parameter/brightness = 2.50000011875
 shader_parameter/spin_speed = 0.8
-shader_parameter/streak_scale = 6.0
+shader_parameter/streak_scale = 1.0
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_53m36"]
 size = Vector2(4, 4)
