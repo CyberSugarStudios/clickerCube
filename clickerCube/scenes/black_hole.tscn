@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://dpw003oacray0"]
 
 [ext_resource type="Shader" uid="uid://xc0bp5to2ocd" path="res://shaders/black_hole.gdshader" id="1_fhwcw"]
+[ext_resource type="Script" uid="uid://dlb0hjoir2wm7" path="res://scripts/black_hole.gd" id="2_ic33f"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_ff1wj"]
 render_priority = 0
@@ -35,6 +36,8 @@ shader_parameter/doppler = 0.25
 shader_parameter/edge_color = Color(1, 0.55, 0.2, 1)
 shader_parameter/edge_width = 0.06
 shader_parameter/edge_intensity = 2.5
+shader_parameter/cube_scale = 1.0
+shader_parameter/presence = 1.0
 
 [sub_resource type="SphereMesh" id="SphereMesh_53m36"]
 radius = 3.5
@@ -45,3 +48,4 @@ rings = 16
 [node name="BlackHole" type="MeshInstance3D" unique_id=1799759829]
 material_override = SubResource("ShaderMaterial_ff1wj")
 mesh = SubResource("SphereMesh_53m36")
+script = ExtResource("2_ic33f")

@@ -31,6 +31,7 @@ var layer: int = 0
 var grid_pos: Vector3i
 var cube_type: CubeTypeData
 var scale_tween: Tween
+var black_hole: BlackHole
 #endregion
 
 func _ready() -> void:
@@ -53,7 +54,10 @@ func become_black_hole() -> void:
 	#the core of every grid is drawn as a black hole; the effect draws the cube itself, so hide the normal mesh
 	is_black_hole = true
 	mesh.visible = false
-	model.add_child(BLACK_HOLE_SCENE.instantiate())
+	black_hole = BLACK_HOLE_SCENE.instantiate() as BlackHole
+	black_hole.follow_model = model
+	add_child(black_hole)
+	black_hole.fade_to(1.0, 0.5)
 
 func take_damage(amount: float) -> bool:
 	#the cube takes damage unless it is already broken
@@ -90,3 +94,5 @@ func kill_cube() -> void:
 	scale_tween = create_tween()
 	scale_tween.tween_property(model, "scale", Vector3.ZERO, 0.15)
 	scale_tween.tween_callback(queue_free)
+	if black_hole:
+		black_hole.fade_to(0.0, 0.15)

@@ -16,6 +16,11 @@ uniform vec4 edge_color : source_color = vec4(1.0, 0.55, 0.2, 1.0);
 uniform float edge_width : hint_range(0.0, 0.5) = 0.06;
 uniform float edge_intensity : hint_range(0.0, 10.0) = 2.5;
 
+// Set by black_hole.gd every frame.
+// cube_scale follows the cube's hit squash; presence fades the whole black hole in and out.
+uniform float cube_scale = 1.0;
+uniform float presence = 1.0;
+
 const int MAX_STEPS = 128;
 
 varying vec3 local_pos;
@@ -27,15 +32,15 @@ void vertex() {
 	camera_local = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
 }
 
-// Distance from p to the surface of the cube (negative inside).
-float box_distance(vec3 p) {
-	vec3 q = abs(p) - vec3(cube_half_size);
+// Distance from p to the surface of a cube of half-size `half_size` (negative inside).
+float box_distance(vec3 p, float half_size) {
+	vec3 q = abs(p) - vec3(half_size);
 	return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0);
 }
 
 // 1 on the cube's edges, 0 in the middle of its faces.
-float cube_edge(vec3 p) {
-	vec3 a = abs(p) / cube_half_size;
+float cube_edge(vec3 p, float half_size) {
+	vec3 a = abs(p) / half_size;
 	float second = a.x + a.y + a.z - max(a.x, max(a.y, a.z)) - min(a.x, min(a.y, a.z));
 	return smoothstep(1.0 - edge_width, 1.0, second);
 }
@@ -62,6 +67,8 @@ void fragment() {
 	float transmittance = 1.0;
 	bool absorbed = false;
 	float side = dot(pos, disk_normal);
+	float half_size = cube_half_size * cube_scale;
+	float strength = mass * presence;
 
 	for (int i = 0; i < MAX_STEPS; i++) {
 		float r = length(pos);
@@ -70,18 +77,21 @@ void fragment() {
 		}
 
 		// Hit the cube: the event horizon. Only its glowing edges give off light.
-		float to_cube = box_distance(pos);
-		if (to_cube < 0.002) {
-			color += transmittance * edge_color.rgb * cube_edge(pos) * edge_intensity;
-			absorbed = true;
-			break;
+		float step_size = max_step;
+		if (half_size > 0.001) {
+			float to_cube = box_distance(pos, half_size);
+			if (to_cube < 0.002) {
+				color += transmittance * edge_color.rgb * cube_edge(pos, half_size) * edge_intensity;
+				absorbed = true;
+				break;
+			}
+			step_size = clamp(to_cube, 0.004, max_step);
 		}
-		float step_size = clamp(to_cube, 0.004, max_step);
 
 		// Gravity bends the ray toward the centre, fading out at the sphere's edge.
 		vec3 h = cross(pos, dir);
 		float fade = 1.0 - smoothstep(volume_radius * gravity_fade_start, volume_radius, r);
-		vec3 pull = -1.5 * mass * dot(h, h) * pos / pow(r, 5.0) * fade;
+		vec3 pull = -1.5 * strength * dot(h, h) * pos / pow(max(r, 0.05), 5.0) * fade;
 		dir = normalize(dir + pull * step_size);
 		vec3 next = pos + dir * step_size;
 
@@ -95,8 +105,8 @@ void fragment() {
 				// Gas moving toward the camera looks brighter (Doppler beaming).
 				vec3 orbit = normalize(cross(disk_normal, hit));
 				float beaming = clamp(1.0 + doppler * dot(orbit, -dir) * sign(spin_speed), 0.2, 2.0);
-				color += transmittance * gas.rgb * beaming * beaming * beaming;
-				transmittance *= 1.0 - gas.a;
+				color += transmittance * gas.rgb * beaming * beaming * beaming * presence;
+				transmittance *= 1.0 - gas.a * presence;
 				if (transmittance < 0.01) {
 					absorbed = true;
 					break;

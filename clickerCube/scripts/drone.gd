@@ -1,20 +1,26 @@
 extends Node3D
 class_name Drone
 
-#region - VARS
 #region - EXPORTS
 @export var move_speed: float = 1.5
 @export var orbit_margin: float = 1.0
-@export var attack_angle: float = 0.15
+@export var attack_range: float = 0.45
+@export var settle_angle: float = 0.1
 @export var separation_angle: float = 0.35
-@export var separation_strength: float = 1.0
+@export var separation_strength: float = 0.6
 @export var radius_smoothing: float = 5.0
-@export var core_margin: float = 2.0
+@export var core_ring_radius: float = 1.4
+@export var core_ring_spacing: float = 0.25
+@export var core_ring_spin: float = 0.15
 @export var pulse_travel_time: float = 0.25
+@export var tether_grow_time: float = 0.2
 #endregion
 
+#region - ONREADY
 @onready var tether: MeshInstance3D = %Tether
+#endregion
 
+#region - VARS
 var grid: CubeGrid
 var damage_numbers: DamageNumbers
 
@@ -23,6 +29,8 @@ var dir: Vector3
 var radius: float = 3.0
 var click_timer: float = 0.0
 var tether_material: ShaderMaterial
+var tether_target: Cube
+var tether_reveal: float = 0.0
 #endregion
 
 func _ready() -> void:
@@ -31,39 +39,39 @@ func _ready() -> void:
 	tether.top_level = true
 	tether_material = tether.material_override.duplicate() as ShaderMaterial
 	tether.material_override = tether_material
+	tether_material.set_shader_parameter("seed", randf() * 100.0)
 	tether.visible = false
 
 func _process(delta: float) -> void:
 	if not has_valid_target():
 		pick_target()
 
-	var on_core := target != null and is_core(target)
-	radius = lerpf(radius, get_goal_radius(on_core), 1.0 - exp(-radius_smoothing * delta))
-
-	var arrived := on_core
-	if target and not on_core:
-		var hover := get_hover_dir(target)
-		move_toward_dir(hover, delta)
-		arrived = dir.angle_to(hover) < attack_angle
-
-	if not arrived:
+	var in_range := false
+	if target != null and is_core(target):
+		#on the core, every drone takes its own place on a ring around it, as seen from the camera
+		move_toward_dir(get_core_slot(), delta, 0.0)
+		radius = lerpf(radius, get_core_ring_radius(), 1.0 - exp(-radius_smoothing * delta))
+		in_range = true
+	else:
+		var goal_radius := grid.get_visible_size() * (sqrt(3) / 2) + orbit_margin
+		radius = lerpf(radius, goal_radius, 1.0 - exp(-radius_smoothing * delta))
+		if target:
+			var hover := get_hover_dir(target)
+			move_toward_dir(hover, delta, settle_angle)
+			in_range = dir.angle_to(hover) < attack_range
 		apply_separation(delta)
 
 	position = dir * radius
 	face(target.global_position if target else grid.global_position)
-	update_tether(target != null and arrived)
+	update_tether(in_range, delta)
 
-	if target and arrived:
+	#only attack once the tether has fully latched on
+	if in_range and tether_reveal >= 1.0:
 		tick_click(delta)
 
+#region - TARGETING
 func is_core(cube: Cube) -> bool:
 	return cube.position.length() < 0.01
-
-func get_goal_radius(on_core: bool) -> float:
-	if on_core:
-		var camera := get_viewport().get_camera_3d()
-		return camera.global_position.distance_to(grid.global_position) + core_margin
-	return grid.get_visible_size() * (sqrt(3) / 2) + orbit_margin
 
 func has_valid_target() -> bool:
 	return is_instance_valid(target) and not target.is_broken and not target.is_locked
@@ -97,10 +105,29 @@ func get_hover_dir(cube: Cube) -> Vector3:
 		return dir
 	return cube.position.normalized()
 
-func move_toward_dir(goal: Vector3, delta: float) -> void:
-	var angle := dir.angle_to(goal)
-	if angle > 0.001:
-		dir = dir.slerp(goal, minf(1.0, move_speed * delta / angle))
+func get_core_slot() -> Vector3:
+	#evenly spaced around a ring that faces the camera, so drones frame the core instead of blocking it
+	var camera := get_viewport().get_camera_3d()
+	var to_grid := grid.global_transform.basis.inverse()
+	var cam_right := (to_grid * camera.global_transform.basis.x).normalized()
+	var cam_up := (to_grid * camera.global_transform.basis.y).normalized()
+	var count := get_parent().get_child_count()
+	var angle := TAU * get_index() / count + Time.get_ticks_msec() / 1000.0 * core_ring_spin
+	return (cam_right * cos(angle) + cam_up * sin(angle)).normalized()
+
+func get_core_ring_radius() -> float:
+	#three rings at slightly different distances, so neighbouring drones don't line up
+	return core_ring_radius + (get_index() % 3) * core_ring_spacing
+#endregion
+
+#region - MOVEMENT
+func move_toward_dir(goal: Vector3, delta: float, settle: float) -> void:
+	#full speed when far away, easing to a stop `settle` radians from the goal
+	var gap := dir.angle_to(goal)
+	if gap <= settle:
+		return
+	var speed := move_speed * clampf((gap - settle) / maxf(settle, 0.05), 0.0, 1.0)
+	dir = dir.slerp(goal, minf(1.0, speed * delta / gap))
 
 func apply_separation(delta: float) -> void:
 	for child in get_parent().get_children():
@@ -117,11 +144,21 @@ func face(world_point: Vector3) -> void:
 	var look_dir := (world_point - global_position).normalized()
 	var up := Vector3.UP if absf(look_dir.dot(Vector3.UP)) < 0.98 else Vector3.RIGHT
 	look_at(world_point, up, true)
+#endregion
 
-func update_tether(active: bool) -> void:
+#region - TETHER & ATTACK
+func update_tether(active: bool, delta: float) -> void:
 	if not active:
+		tether_target = null
+		tether_reveal = 0.0
 		tether.visible = false
 		return
+	if target != tether_target:
+		#a new target: the beam grows out again from the drone
+		tether_target = target
+		tether_reveal = 0.0
+	tether_reveal = minf(tether_reveal + delta / tether_grow_time, 1.0)
+
 	var from := global_position
 	var span := target.global_position - from
 	var length := span.length()
@@ -138,10 +175,11 @@ func update_tether(active: bool) -> void:
 	side = side.normalized()
 	var forward := side.cross(along)
 	tether.global_transform = Transform3D(Basis(side, along * length, forward), from + span * 0.5)
+	tether_material.set_shader_parameter("reveal", tether_reveal)
 
 	# The pulse leaves the drone so it reaches the cube exactly when the click lands.
 	var travel := minf(pulse_travel_time, GameState.drone_click_interval * 0.8)
-	var pulse := 1.0 - click_timer / travel if click_timer <= travel else -1.0
+	var pulse := 1.0 - click_timer / travel if click_timer <= travel and tether_reveal >= 1.0 else -1.0
 	tether_material.set_shader_parameter("pulse", pulse)
 
 func tick_click(delta: float) -> void:
@@ -155,3 +193,4 @@ func tick_click(delta: float) -> void:
 	damage_numbers.spawn_drone_number(damage, target.global_position)
 	if GameState.has_skill(GameState.DRONE_SPLASH_SKILL):
 		grid.apply_splash(target.grid_pos, damage * GameState.splash_fraction)
+#endregion

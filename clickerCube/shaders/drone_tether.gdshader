@@ -7,18 +7,48 @@ uniform float intensity : hint_range(0.0, 5.0) = 1.5;
 uniform float pulse = -1.0;
 uniform float pulse_width : hint_range(0.01, 0.5) = 0.08;
 uniform float pulse_bulge : hint_range(0.0, 10.0) = 2.5;
+// How much of the beam is drawn, growing out from the drone: 0 = none, 1 = all the way to the cube.
+uniform float reveal : hint_range(0.0, 1.0) = 1.0;
+// Lightning: how far the beam jumps sideways, how many kinks it has, and how often it re-forms.
+uniform float jitter_amount : hint_range(0.0, 0.5) = 0.05;
+uniform float kinks : hint_range(1.0, 40.0) = 10.0;
+uniform float crackle_rate : hint_range(0.0, 60.0) = 18.0;
+// Set per drone, so every bolt has its own shape.
+uniform float seed = 0.0;
 
+varying float along;
 varying float bulge;
+
+float hash11(float n) {
+	return fract(sin(n * 12.9898) * 43758.5453);
+}
+
+// Random sideways offsets at each kink, joined by straight lines: a jagged, lightning-like path.
+float jagged(float x, float offset) {
+	float i = floor(x);
+	return mix(hash11(i + offset), hash11(i + 1.0 + offset), fract(x)) * 2.0 - 1.0;
+}
 
 void vertex() {
 	// The cylinder runs from y = -0.5 (drone end) to y = 0.5 (cube end).
-	float along = VERTEX.y + 0.5;
+	along = VERTEX.y + 0.5;
 	bulge = pulse < 0.0 ? 0.0 : exp(-pow((along - pulse) / pulse_width, 2.0));
 	VERTEX.xz *= 1.0 + bulge * pulse_bulge;
+
+	// A new random bolt shape several times a second. Both ends stay pinned to the drone and the cube.
+	float frame = floor(TIME * crackle_rate) + seed * 31.7;
+	float pin = sin(along * PI);
+	VERTEX.x += jagged(along * kinks, frame * 7.13) * jitter_amount * pin;
+	VERTEX.z += jagged(along * kinks, frame * 3.71 + 50.0) * jitter_amount * pin;
 }
 
 void fragment() {
-	// Brightest down the middle of the beam, softer at its sides.
+	// Only the part of the beam that has grown out so far, with a soft leading tip.
+	if (along > reveal) {
+		discard;
+	}
+	float tip = 1.0 - smoothstep(reveal - 0.05, reveal, along);
 	float core = abs(dot(NORMAL, VIEW));
-	ALBEDO = beam_color.rgb * intensity * (0.4 + 0.6 * core) * (1.0 + bulge * 2.0);
+	float flicker = 0.8 + 0.2 * hash11(floor(TIME * crackle_rate) + seed);
+	ALBEDO = beam_color.rgb * intensity * (0.4 + 0.6 * core) * (1.0 + bulge * 2.0) * flicker * tip;
 }
