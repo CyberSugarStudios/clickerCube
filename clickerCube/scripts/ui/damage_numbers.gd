@@ -5,10 +5,22 @@ const DAMAGE_NUMBER_SCENE: PackedScene = preload("res://scenes/ui/damage_number.
 
 @export var camera: Camera3D
 @export var max_numbers: int = 60
+@export var max_drone_numbers: int = 5
+
+var active_drone_numbers: int = 0
 
 func spawn(amount: float, world_pos: Vector3, is_crit: bool, color: Color = Color.WHITE) -> void:
 	if get_child_count() >= max_numbers:
 		return
 	var number := DAMAGE_NUMBER_SCENE.instantiate() as DamageNumber
 	number.setup(amount, camera.unproject_position(world_pos), is_crit, color)
+	add_child(number)
+
+func spawn_drone_number(amount: float, world_pos: Vector3) -> void:
+	if active_drone_numbers >= max_drone_numbers or get_child_count() >= max_numbers:
+		return
+	var number := DAMAGE_NUMBER_SCENE.instantiate() as DamageNumber
+	number.setup(amount, camera.unproject_position(world_pos), false, Color.CYAN, true)
+	active_drone_numbers += 1
+	number.tree_exited.connect(func(): active_drone_numbers -= 1)
 	add_child(number)

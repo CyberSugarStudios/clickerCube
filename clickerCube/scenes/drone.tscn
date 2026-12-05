@@ -2,9 +2,31 @@
 
 [ext_resource type="PackedScene" uid="uid://dtjr5ylrxp2kd" path="res://assets/models/clickerDrone.glb" id="1_dil0n"]
 [ext_resource type="Script" uid="uid://03qsiwhblwih" path="res://scripts/drone.gd" id="1_knnud"]
+[ext_resource type="Shader" uid="uid://dhep1rfuaqiyo" path="res://shaders/drone_tether.gdshader" id="3_1r4ts"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_knnud"]
+render_priority = 2
+shader = ExtResource("3_1r4ts")
+shader_parameter/beam_color = Color(0.2, 0.9, 1, 1)
+shader_parameter/intensity = 1.5
+shader_parameter/pulse = -1.0
+shader_parameter/pulse_width = 0.08
+shader_parameter/pulse_bulge = 2.5
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_53m36"]
+top_radius = 0.015
+bottom_radius = 0.015
+height = 1.0
+radial_segments = 8
+rings = 32
 
 [node name="Drone" type="Node3D" unique_id=651813055]
 script = ExtResource("1_knnud")
 
 [node name="Model" parent="." unique_id=1997460696 instance=ExtResource("1_dil0n")]
 transform = Transform3D(0.2, 0, 0, 0, 0.2, 0, 0, 0, 0.2, 0, 0, 0)
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=440265049]
+material_override = SubResource("ShaderMaterial_knnud")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_53m36")

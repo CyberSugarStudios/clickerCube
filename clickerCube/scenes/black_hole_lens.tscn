@@ -5,9 +5,9 @@
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_y64hh"]
 render_priority = 0
 shader = ExtResource("1_8oju7")
-shader_parameter/lens_strength = 0.06
-shader_parameter/twist = 0.03
-shader_parameter/lens_fade_start = 0.3
+shader_parameter/lens_strength = 0.02000000095
+shader_parameter/twist = 6.5197700016561555e-09
+shader_parameter/lens_fade_start = 0.250000011875
 shader_parameter/horizon_radius = 0.030000001425
 shader_parameter/shadow_softness = 0.050000002375
 

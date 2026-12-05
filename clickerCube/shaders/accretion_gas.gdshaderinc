@@ -2,14 +2,14 @@
 // Tune the disk here: these defaults apply to both halves.
 
 // Sizes are in the plane's own UV space: its edge is at radius 0.5.
-uniform float inner_radius : hint_range(0.0, 0.5) = 0.115;
-uniform float outer_radius : hint_range(0.0, 0.5) = 0.413;
+uniform float inner_radius : hint_range(0.0, 0.5) = 0.13;
+uniform float outer_radius : hint_range(0.0, 0.5) = 0.32;
 uniform float squareness : hint_range(0.0, 1.0) = 1.0;
-uniform vec4 hot_color : source_color = vec4(1.0, 0.92, 0.8, 1.0);
-uniform vec4 cool_color : source_color = vec4(0.9, 0.35, 0.08, 1.0);
-uniform float brightness : hint_range(0.0, 8.0) = 2.5;
-uniform float spin_speed : hint_range(-4.0, 4.0) = 0.8;
-uniform float streak_scale : hint_range(1.0, 20.0) = 1.0;
+uniform vec4 hot_color : source_color = vec4(1.0, 0.78, 0.5, 1.0);
+uniform vec4 cool_color : source_color = vec4(0.75, 0.25, 0.06, 1.0);
+uniform float brightness : hint_range(0.0, 8.0) = 1.3;
+uniform float spin_speed : hint_range(-4.0, 4.0) = 0.6;
+uniform float streak_scale : hint_range(1.0, 20.0) = 3.0;
 
 // A cheap pseudo-random number (0 to 1) for any 2D point.
 float hash12(vec2 p) {

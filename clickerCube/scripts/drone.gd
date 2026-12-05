@@ -10,7 +10,10 @@ class_name Drone
 @export var separation_strength: float = 1.0
 @export var radius_smoothing: float = 5.0
 @export var core_margin: float = 2.0
+@export var pulse_travel_time: float = 0.25
 #endregion
+
+@onready var tether: MeshInstance3D = $Tether
 
 var grid: CubeGrid
 var damage_numbers: DamageNumbers
@@ -19,11 +22,16 @@ var target: Cube
 var dir: Vector3
 var radius: float = 3.0
 var click_timer: float = 0.0
+var tether_material: ShaderMaterial
 #endregion
 
 func _ready() -> void:
 	dir = Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)).normalized()
 	click_timer = randf() * GameState.drone_click_interval
+	tether.top_level = true
+	tether_material = tether.material_override.duplicate() as ShaderMaterial
+	tether.material_override = tether_material
+	tether.visible = false
 
 func _process(delta: float) -> void:
 	if not has_valid_target():
@@ -43,6 +51,7 @@ func _process(delta: float) -> void:
 
 	position = dir * radius
 	face(target.global_position if target else grid.global_position)
+	update_tether(target != null and arrived)
 
 	if target and arrived:
 		tick_click(delta)
@@ -109,6 +118,32 @@ func face(world_point: Vector3) -> void:
 	var up := Vector3.UP if absf(look_dir.dot(Vector3.UP)) < 0.98 else Vector3.RIGHT
 	look_at(world_point, up, true)
 
+func update_tether(active: bool) -> void:
+	if not active:
+		tether.visible = false
+		return
+	var from := global_position
+	var span := target.global_position - from
+	var length := span.length()
+	if length < 0.01:
+		tether.visible = false
+		return
+	tether.visible = true
+
+	# Stretch the beam's local Y axis from the drone to the cube; X and Z stay 1 unit wide.
+	var along := span / length
+	var side := along.cross(Vector3.UP)
+	if side.length() < 0.01:
+		side = along.cross(Vector3.RIGHT)
+	side = side.normalized()
+	var forward := side.cross(along)
+	tether.global_transform = Transform3D(Basis(side, along * length, forward), from + span * 0.5)
+
+	# The pulse leaves the drone so it reaches the cube exactly when the click lands.
+	var travel := minf(pulse_travel_time, GameState.drone_click_interval * 0.8)
+	var pulse := 1.0 - click_timer / travel if click_timer <= travel else -1.0
+	tether_material.set_shader_parameter("pulse", pulse)
+
 func tick_click(delta: float) -> void:
 	click_timer -= delta
 	if click_timer > 0.0:
@@ -117,6 +152,6 @@ func tick_click(delta: float) -> void:
 	var damage := GameState.get_drone_damage()
 	if not target.take_damage(damage):
 		return
-	damage_numbers.spawn(damage, target.global_position, false, Color.CYAN)
+	damage_numbers.spawn_drone_number(damage, target.global_position)
 	if GameState.has_skill(GameState.DRONE_SPLASH_SKILL):
 		grid.apply_splash(target.grid_pos, damage * GameState.splash_fraction)
