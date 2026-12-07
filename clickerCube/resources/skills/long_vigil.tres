@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://doam01innpy45"]
+
+[ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_z5zky"]
+
+[resource]
+script = ExtResource("1_z5zky")
+id = &"long_vigil"
+display_name = "Long Vigil"
+description = "Offline time limit +2 hours and offline efficiency +10%."
+faction = 0
+tier = 2
+cost = 3
+metadata/_custom_type_script = "uid://cl8wswtdujur6"

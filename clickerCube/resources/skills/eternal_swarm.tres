@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://c5uyjfdrapvfj"]
+
+[ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_rquvq"]
+[ext_resource type="Resource" uid="uid://b3adompjf0v7b" path="res://resources/skills/clicker_drone.tres" id="2_uetyd"]
+[ext_resource type="Resource" uid="uid://doam01innpy45" path="res://resources/skills/long_vigil.tres" id="3_dejug"]
+
+[resource]
+script = ExtResource("1_rquvq")
+id = &"eternal_swarm"
+display_name = "Eternal Swarm"
+description = "Keep every drone you bought through a Collapse. They return as soon as you have Clicker Drones."
+faction = 1
+tier = 3
+cost = 4
+prereqs = Array[ExtResource("1_rquvq")]([ExtResource("2_uetyd"), ExtResource("3_dejug")])
+metadata/_custom_type_script = "uid://cl8wswtdujur6"

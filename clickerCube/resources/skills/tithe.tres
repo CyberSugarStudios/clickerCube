@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://c0irsqdggkgbo"]
+
+[ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_d4pbf"]
+[ext_resource type="Resource" uid="uid://doam01innpy45" path="res://resources/skills/long_vigil.tres" id="2_nib06"]
+
+[resource]
+script = ExtResource("1_d4pbf")
+id = &"tithe"
+display_name = "Tithe"
+description = "Keep 10% of your credits through a Collapse."
+faction = 0
+tier = 3
+cost = 5
+prereqs = Array[ExtResource("1_d4pbf")]([ExtResource("2_nib06")])
+metadata/_custom_type_script = "uid://cl8wswtdujur6"

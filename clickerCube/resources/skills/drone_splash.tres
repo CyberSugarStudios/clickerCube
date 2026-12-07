@@ -10,6 +10,7 @@ script = ExtResource("1_fc65n")
 id = &"drone_splash"
 display_name = "Explosive Drones"
 description = "Your Drones click rate is decreased, but they deal damage to all surrounding  blocks."
+tier = 4
 cost = 4
 prereqs = Array[ExtResource("1_fc65n")]([ExtResource("2_dx6dy"), ExtResource("3_s0dvn"), ExtResource("4_2one0")])
 metadata/_custom_type_script = "uid://cl8wswtdujur6"

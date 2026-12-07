@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://bgjjvttfbfuj8"]
+
+[ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_vlchp"]
+[ext_resource type="Resource" uid="uid://b3adompjf0v7b" path="res://resources/skills/clicker_drone.tres" id="2_s87q4"]
+
+[resource]
+script = ExtResource("1_vlchp")
+id = &"faithful_drones"
+display_name = "Faithful Drones"
+description = "After a Collapse, you start with Clicker Drones and one drone."
+faction = 1
+cost = 2
+prereqs = Array[ExtResource("1_vlchp")]([ExtResource("2_s87q4")])
+metadata/_custom_type_script = "uid://cl8wswtdujur6"

@@ -10,6 +10,8 @@ display_name = "Silver Cubes"
 description = "Adds a small chance that a Cube will spawn in as a Silver Cube.
 
 Silver Cubes are moderately harder to break, but reward more credits."
+faction = 4
+tier = 2
 cost = 2
 prereqs = Array[ExtResource("1_2uddk")]([ExtResource("2_c5e1s")])
 metadata/_custom_type_script = "uid://cl8wswtdujur6"
