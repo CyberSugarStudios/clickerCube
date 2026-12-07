@@ -116,7 +116,7 @@ func get_core_slot() -> Vector3:
 	return (cam_right * cos(angle) + cam_up * sin(angle)).normalized()
 
 func get_core_ring_radius() -> float:
-	#three rings at slightly different distances, so neighbouring drones don't line up
+	#three rings at slightly different distances, so neighboring drones don't line up
 	return core_ring_radius + (get_index() % 3) * core_ring_spacing
 #endregion
 
@@ -187,10 +187,11 @@ func tick_click(delta: float) -> void:
 	if click_timer > 0.0:
 		return
 	click_timer = GameState.drone_click_interval
-	var damage := GameState.get_drone_damage()
+	var is_crit := GameState.roll_drone_crit()
+	var damage := GameState.get_drone_damage(is_crit)
 	if not target.take_damage(damage):
 		return
-	damage_numbers.spawn_drone_number(damage, target.global_position)
+	damage_numbers.spawn_drone_number(damage, target.global_position, is_crit)
 	if GameState.has_skill(GameState.DRONE_SPLASH_SKILL):
 		grid.apply_splash(target.grid_pos, damage * GameState.splash_fraction)
 #endregion

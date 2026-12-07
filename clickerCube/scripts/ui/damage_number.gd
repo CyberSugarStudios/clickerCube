@@ -15,7 +15,8 @@ func setup(amount: float, screen_pos: Vector2, is_crit: bool, color: Color = Col
 	else:
 		add_theme_color_override("font_color", color)
 	if small:
-		add_theme_font_size_override("font_size", 16)
+		#drone numbers are small, but drone crits are a little bigger than normal drone hits
+		add_theme_font_size_override("font_size", 24 if is_crit else 16)
 		add_theme_constant_override("outline_size", 4)
 		rise_distance *= 0.5
 

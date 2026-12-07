@@ -13,6 +13,7 @@ signal collapsed
 
 #region - DEBUG
 const DEBUG_CREDITS_MULT: float = 1.0
+const DEBUG_SHARDS_MULT: int = 1
 #endregion
 
 #region - CONSTS: CLICKS
@@ -65,6 +66,25 @@ const EXPLOSIVE_DAMAGE_UPGRADE: UpgradeData = preload("res://resources/upgrades/
 const EXPLOSIVE_RADIUS_UPGRADE: UpgradeData = preload("res://resources/upgrades/explosive_radius.tres")
 #endregion
 
+#region - CONSTS: FACTION PERKS
+const SKILLS_DIR: String = "res://resources/skills/"
+const FAITHFUL_DRONES_SKILL: SkillNodeData = preload("res://resources/skills/faithful_drones.tres")
+const LONG_VIGIL_SKILL: SkillNodeData = preload("res://resources/skills/long_vigil.tres")
+const TITHE_SKILL: SkillNodeData = preload("res://resources/skills/tithe.tres")
+const RELIQUARY_SKILL: SkillNodeData = preload("res://resources/skills/reliquary.tres")
+const ETERNAL_SWARM_SKILL: SkillNodeData = preload("res://resources/skills/eternal_swarm.tres")
+const MERC_CONTRACTS_SKILL: SkillNodeData = preload("res://resources/skills/mercenary_contracts.tres")
+const GOLDEN_CORE_SKILL: SkillNodeData = preload("res://resources/skills/golden_core.tres")
+const BULK_DISCOUNT_SKILL: SkillNodeData = preload("res://resources/skills/bulk_discount.tres")
+const LONG_VIGIL_HOURS: float = 2.0
+const LONG_VIGIL_EFFICIENCY: float = 0.1
+const TITHE_KEEP_FRACTION: float = 0.1
+const RELIQUARY_MAX_TIER: int = 2
+const MERC_CRIT_SHARE: float = 0.5
+const MERC_MIN_CRIT_MULT: float = 2.0
+const BULK_DISCOUNT_MULT: float = 0.9
+#endregion
+
 #region - CONSTS: COLLAPSE & OFFLINE
 const COLLAPSE_BONUS_PER: float = 0.01
 const COLLAPSE_MIN_RUN: int = 10
@@ -93,6 +113,9 @@ var current_layer: int = -1
 var resume_pending: bool = false
 var offline_seconds: float = 0.0
 var credits_dirty: bool = false
+#every perk in SKILLS_DIR, loaded at startup, so adding a perk is just adding a resource
+var all_skills: Array[SkillNodeData] = []
+var skills_by_id: Dictionary[StringName, SkillNodeData] = {}
 #endregion
 
 #region - VARS: STATS (set by recalc_stats)
@@ -113,6 +136,9 @@ var offline_cap_hours: float = BASE_OFFLINE_HOURS
 func _ready() -> void:
 	if DEBUG_CREDITS_MULT > 1.0:
 		push_warning("DEBUG_CREDITS_MULT is %s" % DEBUG_CREDITS_MULT)
+	if DEBUG_SHARDS_MULT > 1:
+		push_warning("DEBUG_SHARDS_MULT is %s" % DEBUG_SHARDS_MULT)
+	load_skill_catalog()
 	recalc_stats()
 
 func _process(_delta: float) -> void:
@@ -140,12 +166,17 @@ func recalc_stats() -> void:
 	explosion_radius = BASE_EXPLOSION_RADIUS + int(get_level(EXPLOSIVE_RADIUS_UPGRADE) * EXPLOSIVE_RADIUS_UPGRADE.effect_per_level)
 
 	offline_cap_hours = BASE_OFFLINE_HOURS + get_level(OFFLINE_TIME_UPGRADE) * OFFLINE_TIME_UPGRADE.effect_per_level
+	if has_skill(LONG_VIGIL_SKILL):
+		offline_cap_hours += LONG_VIGIL_HOURS
 
 func get_collapse_mult() -> float:
 	return 1.0 + COLLAPSE_BONUS_PER * collapse_count
 
 func get_offline_efficiency() -> float:
-	return minf(BASE_OFFLINE_EFFICIENCY + COLLAPSE_BONUS_PER * collapse_count, 1.0)
+	var efficiency := BASE_OFFLINE_EFFICIENCY + COLLAPSE_BONUS_PER * collapse_count
+	if has_skill(LONG_VIGIL_SKILL):
+		efficiency += LONG_VIGIL_EFFICIENCY
+	return minf(efficiency, 1.0)
 #endregion
 
 #region - CREDITS & CLICKS
@@ -166,13 +197,19 @@ func get_click_damage(is_crit: bool) -> float:
 func get_level(upgrade: UpgradeData) -> int:
 	return upgrade_levels.get(upgrade.id, 0)
 
+func get_upgrade_cost(upgrade: UpgradeData) -> float:
+	var cost := upgrade.get_cost(get_level(upgrade))
+	if has_skill(BULK_DISCOUNT_SKILL):
+		cost *= BULK_DISCOUNT_MULT
+	return cost
+
 func try_buy(upgrade: UpgradeData) -> bool:
 	if upgrade.required_skill and not has_skill(upgrade.required_skill):
 		return false
 	var level := get_level(upgrade)
 	if upgrade.is_maxed(level):
 		return false
-	var cost := upgrade.get_cost(level)
+	var cost := get_upgrade_cost(upgrade)
 	if credits < cost:
 		return false
 	credits -= cost
@@ -184,6 +221,21 @@ func try_buy(upgrade: UpgradeData) -> bool:
 #endregion
 
 #region - SKILLS
+func load_skill_catalog() -> void:
+	all_skills.clear()
+	skills_by_id.clear()
+	for file_name in ResourceLoader.list_directory(SKILLS_DIR):
+		if not file_name.ends_with(".tres"):
+			continue
+		var skill := load(SKILLS_DIR + file_name) as SkillNodeData
+		if skill == null:
+			continue
+		if skills_by_id.has(skill.id):
+			push_warning("Two perks share the id %s, skipping %s" % [skill.id, file_name])
+			continue
+		all_skills.append(skill)
+		skills_by_id[skill.id] = skill
+
 func has_skill(skill: SkillNodeData) -> bool:
 	return skill.id in unlocked_skills
 
@@ -213,8 +265,24 @@ func get_drone_count() -> int:
 		return 0
 	return 1 + get_level(BUY_DRONE_UPGRADE)
 
-func get_drone_damage() -> float:
-	return click_damage * drone_damage_mult
+func get_drone_damage(is_crit: bool = false) -> float:
+	var damage := click_damage * drone_damage_mult
+	return damage * get_drone_crit_mult() if is_crit else damage
+
+func roll_drone_crit() -> bool:
+	#drones only crit with Mercenary Contracts, at half your crit chance
+	return has_skill(MERC_CONTRACTS_SKILL) and randf() < crit_chance * MERC_CRIT_SHARE
+
+func get_drone_crit_mult() -> float:
+	#half your crit multiplier, but never below x2
+	return maxf(crit_mult * MERC_CRIT_SHARE, MERC_MIN_CRIT_MULT)
+
+func get_drone_average_damage() -> float:
+	#the average hit including crits, for offline earnings
+	var damage := get_drone_damage()
+	if has_skill(MERC_CONTRACTS_SKILL):
+		damage *= 1.0 + crit_chance * MERC_CRIT_SHARE * (get_drone_crit_mult() - 1.0)
+	return damage
 #endregion
 
 #region - RUN LOOP
@@ -223,7 +291,7 @@ func get_max_grid_size() -> int:
 
 func complete_run() -> void:
 	run_waiting = true
-	var earned := run_number
+	var earned := run_number * DEBUG_SHARDS_MULT
 	core_shards += earned
 	cycle_shards_earned += earned
 	core_shards_changed.emit(core_shards)
@@ -253,17 +321,57 @@ func can_collapse() -> bool:
 func get_collapse_reward() -> int:
 	return floori(sqrt(float(cycle_shards_earned)))
 
-func collapse() -> void:
+func get_kept_perks() -> Array[SkillNodeData]:
+	#owned perks that survive a Collapse on their own (Religious and Religious + Militant bridges)
+	var kept: Array[SkillNodeData] = []
+	for skill in all_skills:
+		if skill.is_kept_through_collapse() and has_skill(skill):
+			kept.append(skill)
+	return kept
+
+func get_reliquary_options() -> Array[SkillNodeData]:
+	#owned tier 1-2 Militant or Economic perks that Reliquary could save
+	var options: Array[SkillNodeData] = []
+	if not has_skill(RELIQUARY_SKILL):
+		return options
+	for skill in all_skills:
+		if skill.tier > RELIQUARY_MAX_TIER or skill.is_bridge() or skill.is_kept_through_collapse():
+			continue
+		if not has_skill(skill):
+			continue
+		if skill == CLICKER_DRONE_SKILL and has_skill(FAITHFUL_DRONES_SKILL):
+			continue
+		options.append(skill)
+	return options
+
+func get_tithe_credits() -> float:
+	return credits * TITHE_KEEP_FRACTION if has_skill(TITHE_SKILL) else 0.0
+
+func collapse(reliquary_pick: StringName = &"") -> void:
 	if not can_collapse():
 		return
+	#work out everything that stays before anything is reset
+	var kept_skills: Array[StringName] = []
+	for skill in get_kept_perks():
+		kept_skills.append(skill.id)
+	if has_skill(FAITHFUL_DRONES_SKILL):
+		kept_skills.append(CLICKER_DRONE_SKILL.id)
+	for skill in get_reliquary_options():
+		if skill.id == reliquary_pick:
+			kept_skills.append(skill.id)
+	var kept_credits := get_tithe_credits()
+	var kept_drones := get_level(BUY_DRONE_UPGRADE) if has_skill(ETERNAL_SWARM_SKILL) else 0
+
 	radiation += get_collapse_reward()
 	collapse_count += 1
 
-	credits = 0.0
+	credits = kept_credits
 	core_shards = 0
 	cycle_shards_earned = 0
 	upgrade_levels.clear()
-	unlocked_skills.clear()
+	if kept_drones > 0:
+		upgrade_levels[BUY_DRONE_UPGRADE.id] = kept_drones
+	unlocked_skills = kept_skills
 	run_number = 1
 	run_waiting = false
 	run_abandoned = false

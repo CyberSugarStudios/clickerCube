@@ -24,7 +24,7 @@ func calculate_offline_credits(seconds: float) -> float:
 	var drones := GameState.get_drone_count()
 	if drones == 0:
 		return 0.0
-	var damage_per_second := drones * GameState.get_drone_damage() / GameState.drone_click_interval
+	var damage_per_second := drones * GameState.get_drone_average_damage() / GameState.drone_click_interval
 	return damage_per_second * seconds * grid.get_credits_per_hp() * GameState.get_offline_efficiency()
 
 func format_duration(seconds: float) -> String:

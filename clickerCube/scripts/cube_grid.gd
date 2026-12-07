@@ -136,7 +136,11 @@ func spawn_cube(grid_pos: Vector3i, cube_layer: int, depth: int) -> void:
 	cube.broken.connect(_on_cube_broken.bind(cube))
 	add_child(cube)
 	cells[grid_pos] = cube
-	roll_cube_type(cube)
+	if cube_layer == 0 and GameState.has_skill(GameState.GOLDEN_CORE_SKILL):
+		#Golden Core: the core counts as golden for HP and credits, but still looks like a black hole
+		apply_cube_type(cube, GameState.GOLDEN_TYPE)
+	else:
+		roll_cube_type(cube)
 	cube.set_locked(false)
 	if cube_layer == 0:
 		cube.become_black_hole()
@@ -208,13 +212,15 @@ func choose_cube_type() -> CubeTypeData:
 
 func roll_cube_type(cube: Cube) -> void:
 	var chosen := choose_cube_type()
-	if chosen == null:
-		return
+	if chosen:
+		apply_cube_type(cube, chosen)
+
+func apply_cube_type(cube: Cube, cube_type: CubeTypeData) -> void:
 	var old_max := cube.max_hp
-	cube.cube_type = chosen
-	cube.max_hp *= chosen.hp_mult
+	cube.cube_type = cube_type
+	cube.max_hp *= cube_type.hp_mult
 	cube.cur_hp = cube.max_hp
-	cube.credit_reward *= chosen.credit_mult
+	cube.credit_reward *= cube_type.credit_mult
 	var extra := cube.max_hp - old_max
 	total_hp += extra
 	total_max_hp += extra

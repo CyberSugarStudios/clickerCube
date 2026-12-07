@@ -19,7 +19,7 @@ func refresh() -> void:
 	var level_text := "Lv %d" % level
 	if upgrade.max_level > 0:
 		level_text = "Lv %d/%d" % [level, upgrade.max_level]
-	var cost := upgrade.get_cost(level)
+	var cost := GameState.get_upgrade_cost(upgrade)
 	text = "%s (%s)\nCost: %s" % [upgrade.display_name, level_text, NumFormat.short(cost)]
 	disabled = GameState.credits < cost
 
