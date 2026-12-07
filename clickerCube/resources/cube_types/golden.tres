@@ -7,6 +7,6 @@
 script = ExtResource("1_nixag")
 id = &"golden"
 hp_mult = 3.0
-gold_mult = 10.0
+credit_mult = 10.0
 material = ExtResource("1_owag4")
 metadata/_custom_type_script = "uid://cw20qndy85yp1"

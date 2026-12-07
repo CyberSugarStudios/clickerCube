@@ -9,7 +9,7 @@ id = &"gold_cubes"
 display_name = "Golden Cubes"
 description = "Adds a small chance that a Cube will spawn in as a Golden Cube.
 
-Golden Cubes are harder to break, but reward significantly more gold."
+Golden Cubes are harder to break, but reward significantly more credits."
 cost = 3
 prereqs = Array[ExtResource("1_7o6n8")]([ExtResource("2_s8yp5")])
 metadata/_custom_type_script = "uid://cl8wswtdujur6"

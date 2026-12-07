@@ -1,7 +1,7 @@
 extends Node
 
 #region - SIGNALS
-signal gold_changed(new_amount: float)
+signal credits_changed(new_amount: float)
 signal upgrades_changed
 signal core_shards_changed(new_amount: int)
 signal run_completed(shards_earned: int)
@@ -12,7 +12,7 @@ signal collapsed
 #endregion
 
 #region - DEBUG
-const DEBUG_GOLD_MULT: float = 1.0
+const DEBUG_CREDITS_MULT: float = 1.0
 #endregion
 
 #region - CONSTS: CLICKS
@@ -42,7 +42,7 @@ const DRONE_SPEED_UPGRADE: UpgradeData = preload("res://resources/upgrades/drone
 const BASE_COPPER_CHANCE: float = 0.08
 const BASE_SILVER_CHANCE: float = 0.04
 const BASE_GOLD_CUBE_CHANCE: float = 0.015
-const GOLDEN_BURST_GOLD_MULT: float = 1.5
+const GOLDEN_BURST_CREDITS_MULT: float = 1.5
 const COPPER_SKILL: SkillNodeData = preload("res://resources/skills/copper_cubes.tres")
 const SILVER_SKILL: SkillNodeData = preload("res://resources/skills/silver_cubes.tres")
 const GOLD_CUBE_SKILL: SkillNodeData = preload("res://resources/skills/gold_cubes.tres")
@@ -75,7 +75,7 @@ const OFFLINE_TIME_UPGRADE: UpgradeData = preload("res://resources/upgrades/offl
 #endregion
 
 #region - VARS: SAVED PROGRESS
-var gold: float = 0.0
+var credits: float = 0.0
 var core_shards: int = 0
 var run_number: int = 1
 var run_waiting: bool = false
@@ -92,7 +92,7 @@ var current_layer: int = -1
 #region - VARS: RUNTIME ONLY (not saved)
 var resume_pending: bool = false
 var offline_seconds: float = 0.0
-var gold_dirty: bool = false
+var credits_dirty: bool = false
 #endregion
 
 #region - VARS: STATS (set by recalc_stats)
@@ -111,14 +111,14 @@ var offline_cap_hours: float = BASE_OFFLINE_HOURS
 #endregion
 
 func _ready() -> void:
-	if DEBUG_GOLD_MULT > 1.0:
-		push_warning("DEBUG_GOLD_MULT is %s" % DEBUG_GOLD_MULT)
+	if DEBUG_CREDITS_MULT > 1.0:
+		push_warning("DEBUG_CREDITS_MULT is %s" % DEBUG_CREDITS_MULT)
 	recalc_stats()
 
 func _process(_delta: float) -> void:
-	if gold_dirty:
-		gold_dirty = false
-		gold_changed.emit(gold)
+	if credits_dirty:
+		credits_dirty = false
+		credits_changed.emit(credits)
 
 #region - STATS
 func recalc_stats() -> void:
@@ -148,11 +148,11 @@ func get_offline_efficiency() -> float:
 	return minf(BASE_OFFLINE_EFFICIENCY + COLLAPSE_BONUS_PER * collapse_count, 1.0)
 #endregion
 
-#region - GOLD & CLICKS
-func add_gold(amount: float) -> float:
-	var earned := amount * get_collapse_mult() * DEBUG_GOLD_MULT
-	gold += earned
-	gold_dirty = true
+#region - CREDITS & CLICKS
+func add_credits(amount: float) -> float:
+	var earned := amount * get_collapse_mult() * DEBUG_CREDITS_MULT
+	credits += earned
+	credits_dirty = true
 	return earned
 
 func roll_crit() -> bool:
@@ -173,12 +173,12 @@ func try_buy(upgrade: UpgradeData) -> bool:
 	if upgrade.is_maxed(level):
 		return false
 	var cost := upgrade.get_cost(level)
-	if gold < cost:
+	if credits < cost:
 		return false
-	gold -= cost
+	credits -= cost
 	upgrade_levels[upgrade.id] = level + 1
 	recalc_stats()
-	gold_changed.emit(gold)
+	credits_changed.emit(credits)
 	upgrades_changed.emit()
 	return true
 #endregion
@@ -259,7 +259,7 @@ func collapse() -> void:
 	radiation += get_collapse_reward()
 	collapse_count += 1
 
-	gold = 0.0
+	credits = 0.0
 	core_shards = 0
 	cycle_shards_earned = 0
 	upgrade_levels.clear()
@@ -271,7 +271,7 @@ func collapse() -> void:
 	current_layer = -1
 	recalc_stats()
 
-	gold_changed.emit(gold)
+	credits_changed.emit(credits)
 	core_shards_changed.emit(core_shards)
 	radiation_changed.emit(radiation)
 	upgrades_changed.emit()
@@ -283,7 +283,7 @@ func collapse() -> void:
 #region - SAVE DATA
 func to_save_data() -> Dictionary:
 	return {
-		"gold": gold,
+		"credits": credits,
 		"core_shards": core_shards,
 		"run_number": run_number,
 		"run_waiting": run_waiting,
@@ -298,7 +298,8 @@ func to_save_data() -> Dictionary:
 	}
 
 func load_save_data(data: Dictionary) -> void:
-	gold = float(data.get("gold", 0.0))
+	# Saves from before the Credits rename stored credits as "gold".
+	credits = float(data.get("credits", data.get("gold", 0.0)))
 	core_shards = int(data.get("core_shards", 0))
 	run_number = int(data.get("run_number", 1))
 	run_waiting = bool(data.get("run_waiting", false))

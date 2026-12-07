@@ -15,9 +15,9 @@ const CUBE_SPACING: float = 1.0
 @export var camera: Camera3D
 @export var damage_numbers: DamageNumbers
 @export var base_cube_hp: float = 10.0
-@export var base_cube_gold: float = 10.0
+@export var base_cube_credits: float = 10.0
 @export var hp_growth_per_depth: float = 3.0
-@export var gold_growth_per_depth: float = 2.5
+@export var credit_growth_per_depth: float = 2.5
 @export var explosion_delay: float = 0.12
 #endregion
 
@@ -131,7 +131,7 @@ func spawn_cube(grid_pos: Vector3i, cube_layer: int, depth: int) -> void:
 	cube.layer = cube_layer
 	cube.grid_pos = grid_pos
 	cube.max_hp = get_cube_hp(depth)
-	cube.gold_reward = get_cube_gold(depth)
+	cube.credit_reward = get_cube_credits(depth)
 	cube.damaged.connect(_on_cube_damaged.bind(cube))
 	cube.broken.connect(_on_cube_broken.bind(cube))
 	add_child(cube)
@@ -172,14 +172,14 @@ func zoom_camera_to(visible_size: int) -> void:
 func get_cube_hp(depth: int) -> float:
 	return base_cube_hp * pow(hp_growth_per_depth, depth)
 
-func get_cube_gold(depth: int) -> float:
-	return base_cube_gold * pow(gold_growth_per_depth, depth)
+func get_cube_credits(depth: int) -> float:
+	return base_cube_credits * pow(credit_growth_per_depth, depth)
 
-func get_gold_per_hp() -> float:
+func get_credits_per_hp() -> float:
 	if active_layer < 0:
 		return 0.0
 	var depth := grid_half - active_layer
-	return get_cube_gold(depth) / get_cube_hp(depth)
+	return get_cube_credits(depth) / get_cube_hp(depth)
 
 func get_layer_count(layer: int) -> int:
 	return 1 if layer == 0 else 24 * layer * layer + 2
@@ -214,7 +214,7 @@ func roll_cube_type(cube: Cube) -> void:
 	cube.cube_type = chosen
 	cube.max_hp *= chosen.hp_mult
 	cube.cur_hp = cube.max_hp
-	cube.gold_reward *= chosen.gold_mult
+	cube.credit_reward *= chosen.credit_mult
 	var extra := cube.max_hp - old_max
 	total_hp += extra
 	total_max_hp += extra
@@ -222,11 +222,11 @@ func roll_cube_type(cube: Cube) -> void:
 	layer_max_hp[cube.layer] += extra
 
 func get_cube_value(cube: Cube) -> float:
-	var value := cube.gold_reward
+	var value := cube.credit_reward
 	if cube.cube_type == GameState.GOLDEN_TYPE:
-		value *= 1.0 + GameState.gold_payout_bonus / GameState.GOLDEN_TYPE.gold_mult
+		value *= 1.0 + GameState.gold_payout_bonus / GameState.GOLDEN_TYPE.credit_mult
 		if GameState.has_skill(GameState.GOLDEN_BURST_SKILL):
-			value *= GameState.GOLDEN_BURST_GOLD_MULT
+			value *= GameState.GOLDEN_BURST_CREDITS_MULT
 	return value
 #endregion
 
@@ -235,9 +235,9 @@ func _on_cube_damaged(amount: float, cube: Cube) -> void:
 	total_hp -= amount
 	layer_hp[cube.layer] -= amount
 	hp_dirty = true
-	GameState.add_gold(get_cube_value(cube) * amount / cube.max_hp)
+	GameState.add_credits(get_cube_value(cube) * amount / cube.max_hp)
 
-func _on_cube_broken(_gold_reward: float, cube: Cube) -> void:
+func _on_cube_broken(_credit_reward: float, cube: Cube) -> void:
 	shells[cube.layer].erase(cube)
 	cells.erase(cube.grid_pos)
 	if cube_explodes(cube):

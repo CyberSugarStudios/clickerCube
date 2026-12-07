@@ -8,5 +8,5 @@ id = &"copper_cubes"
 display_name = "Copper Cubes"
 description = "Adds a small chance that a Cube will spawn in as a Copper Cube.
 
-Copper Cubes are slightly harder to break, but reward a little more gold."
+Copper Cubes are slightly harder to break, but reward a little more credits."
 metadata/_custom_type_script = "uid://cl8wswtdujur6"

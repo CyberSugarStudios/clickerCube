@@ -28,7 +28,7 @@ func refresh() -> void:
 	var currency := GameState.COLLAPSE_CURRENCY_NAME
 	var bonus_percent := roundi(GameState.COLLAPSE_BONUS_PER * GameState.collapse_count * 100.0)
 	var offline_percent := roundi(GameState.get_offline_efficiency() * 100.0)
-	info_label.text = "Core Shards: %d\n%s: %d\nCollapses: %d  (+%d%% damage & gold, %d%% offline efficiency)" % [
+	info_label.text = "Core Shards: %d\n%s: %d\nCollapses: %d  (+%d%% damage & credits, %d%% offline efficiency)" % [
 		GameState.core_shards, currency, GameState.radiation,
 		GameState.collapse_count, bonus_percent, offline_percent]
 
@@ -36,7 +36,7 @@ func refresh() -> void:
 		var reward := GameState.get_collapse_reward()
 		collapse_button.disabled = false
 		collapse_button.text = "Collapse (+%d %s)" % [reward, currency]
-		confirm_collapse.dialog_text = "Collapse into the black hole?\n\nYou gain %d %s and a permanent +1%% damage and gold.\nGold, upgrades, Core Shards, skills and your run all reset to the first cube." % [reward, currency]
+		confirm_collapse.dialog_text = "Collapse into the black hole?\n\nYou gain %d %s and a permanent +1%% damage and credits.\nCredits, upgrades, Core Shards, skills and your run all reset to the first cube." % [reward, currency]
 	else:
 		collapse_button.disabled = true
 		collapse_button.text = "Collapse (reach run %d)" % GameState.COLLAPSE_MIN_RUN

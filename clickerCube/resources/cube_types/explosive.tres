@@ -7,7 +7,7 @@
 script = ExtResource("1_wgef1")
 id = &"explosive"
 hp_mult = 0.5
-gold_mult = 2.0
+credit_mult = 2.0
 material = ExtResource("1_1lp0b")
 explodes = true
 metadata/_custom_type_script = "uid://cw20qndy85yp1"

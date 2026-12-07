@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("1_yvap2")
 id = &"gold_cube_payout"
-display_name = "Gold From Golden Cubes"
+display_name = "Golden Cube Payout"
 base_cost = 300.0
 cost_growth = 1.35
 required_skill = ExtResource("1_ci570")

@@ -1,9 +1,9 @@
 extends StaticBody3D
 class_name Cube
-#the base building block for the game, each cube has HP and a gold value for breaking it
+#the base building block for the game, each cube has HP and a credit value for breaking it
 
 #region - SIGNALS
-signal broken(gold_reward: float)
+signal broken(credit_reward: float)
 signal damaged(amount: float)
 #endregion
 
@@ -13,7 +13,7 @@ const BLACK_HOLE_SCENE: PackedScene = preload("res://scenes/black_hole.tscn")
 
 #region - EXPORTS
 @export var max_hp: float = 10
-@export var gold_reward: float = 10
+@export var credit_reward: float = 10
 @export var locked_material: Material
 #endregion
 
@@ -87,7 +87,7 @@ func kill_cube() -> void:
 	#after taking sufficient damage, the cube breaks, and plays it's animation
 	is_broken = true
 	$CollisionShape3D.set_deferred("disabled", true)
-	broken.emit(gold_reward)
+	broken.emit(credit_reward)
 	#play broken cube sound
 	if scale_tween:
 		scale_tween.kill()
