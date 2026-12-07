@@ -181,7 +181,6 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("7_choun")
-max_numbers = null
 camera = NodePath("../../Camera3D")
 
 [node name="GalaxyButton" type="Button" parent="UI" unique_id=389994211 node_paths=PackedStringArray("galaxy_screen")]
