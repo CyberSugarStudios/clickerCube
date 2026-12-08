@@ -30,6 +30,8 @@ const SPLASH_SKILL: SkillNodeData = preload("res://resources/skills/splash_damag
 
 #region - CONSTS: DRONES
 const BASE_DRONE_DAMAGE_MULT: float = 0.5
+#drones never hit harder than your clicks
+const MAX_DRONE_DAMAGE_MULT: float = 1.0
 const BASE_DRONE_CLICK_INTERVAL: float = 2.0
 const DRONE_SPLASH_INTERVAL_MULT: float = 1.5
 const CLICKER_DRONE_SKILL: SkillNodeData = preload("res://resources/skills/clicker_drone.tres")
@@ -86,7 +88,8 @@ const BULK_DISCOUNT_MULT: float = 0.9
 #endregion
 
 #region - CONSTS: COLLAPSE & OFFLINE
-const COLLAPSE_BONUS_PER: float = 0.01
+#every Radiation ever earned, even if it's spent, adds this much damage, credits and offline efficiency
+const RADIATION_BONUS_PER: float = 0.01
 const COLLAPSE_MIN_RUN: int = 10
 const COLLAPSE_CURRENCY_NAME: String = "Hawking Radiation"
 const BASE_OFFLINE_EFFICIENCY: float = 0.25
@@ -102,8 +105,11 @@ var run_waiting: bool = false
 var run_abandoned: bool = false
 var collapse_count: int = 0
 var radiation: int = 0
+var lifetime_radiation: int = 0
 var cycle_shards_earned: int = 0
 var upgrade_levels: Dictionary[StringName, int] = {}
+#how many times Radiation raised each upgrade's cap; survives Collapse
+var cap_raises: Dictionary[StringName, int] = {}
 var unlocked_skills: Array[StringName] = []
 var current_grid_size: int = 0
 var current_layer: int = -1
@@ -148,12 +154,12 @@ func _process(_delta: float) -> void:
 
 #region - STATS
 func recalc_stats() -> void:
-	click_damage = (BASE_CLICK_DAMAGE + get_level(CLICK_DAMAGE_UPGRADE) * CLICK_DAMAGE_UPGRADE.effect_per_level) * get_collapse_mult()
+	click_damage = (BASE_CLICK_DAMAGE + get_level(CLICK_DAMAGE_UPGRADE) * CLICK_DAMAGE_UPGRADE.effect_per_level) * get_radiation_mult()
 	crit_chance = BASE_CRIT_CHANCE + get_level(CRIT_CHANCE_UPGRADE) * CRIT_CHANCE_UPGRADE.effect_per_level
 	crit_mult = BASE_CRIT_MULT + get_level(CRIT_MULT_UPGRADE) * CRIT_MULT_UPGRADE.effect_per_level
 	splash_fraction = BASE_SPLASH_FRACTION + get_level(SPLASH_UPGRADE) * SPLASH_UPGRADE.effect_per_level
 
-	drone_damage_mult = BASE_DRONE_DAMAGE_MULT + get_level(DRONE_DAMAGE_UPGRADE) * DRONE_DAMAGE_UPGRADE.effect_per_level
+	drone_damage_mult = minf(BASE_DRONE_DAMAGE_MULT + get_level(DRONE_DAMAGE_UPGRADE) * DRONE_DAMAGE_UPGRADE.effect_per_level, MAX_DRONE_DAMAGE_MULT)
 	drone_click_interval = BASE_DRONE_CLICK_INTERVAL / (1.0 + get_level(DRONE_SPEED_UPGRADE) * DRONE_SPEED_UPGRADE.effect_per_level)
 	if has_skill(DRONE_SPLASH_SKILL):
 		drone_click_interval *= DRONE_SPLASH_INTERVAL_MULT
@@ -169,11 +175,15 @@ func recalc_stats() -> void:
 	if has_skill(LONG_VIGIL_SKILL):
 		offline_cap_hours += LONG_VIGIL_HOURS
 
-func get_collapse_mult() -> float:
-	return 1.0 + COLLAPSE_BONUS_PER * collapse_count
+func get_radiation_mult() -> float:
+	return 1.0 + RADIATION_BONUS_PER * lifetime_radiation
+
+func get_lifetime_bonus_percent(extra_radiation: int = 0) -> int:
+	#the +% damage and credits from lifetime Radiation, optionally after earning some more
+	return roundi(RADIATION_BONUS_PER * (lifetime_radiation + extra_radiation) * 100.0)
 
 func get_offline_efficiency() -> float:
-	var efficiency := BASE_OFFLINE_EFFICIENCY + COLLAPSE_BONUS_PER * collapse_count
+	var efficiency := BASE_OFFLINE_EFFICIENCY + RADIATION_BONUS_PER * lifetime_radiation
 	if has_skill(LONG_VIGIL_SKILL):
 		efficiency += LONG_VIGIL_EFFICIENCY
 	return minf(efficiency, 1.0)
@@ -181,7 +191,7 @@ func get_offline_efficiency() -> float:
 
 #region - CREDITS & CLICKS
 func add_credits(amount: float) -> float:
-	var earned := amount * get_collapse_mult() * DEBUG_CREDITS_MULT
+	var earned := amount * get_radiation_mult() * DEBUG_CREDITS_MULT
 	credits += earned
 	credits_dirty = true
 	return earned
@@ -195,7 +205,17 @@ func get_click_damage(is_crit: bool) -> float:
 
 #region - UPGRADES
 func get_level(upgrade: UpgradeData) -> int:
-	return upgrade_levels.get(upgrade.id, 0)
+	#levels above the current cap (old saves) don't count until the cap is raised again
+	var level: int = upgrade_levels.get(upgrade.id, 0)
+	var cap := get_max_level(upgrade)
+	return mini(level, cap) if cap >= 0 else level
+
+func get_max_level(upgrade: UpgradeData) -> int:
+	#-1 means there is no cap
+	return upgrade.get_max_level(get_cap_raises(upgrade))
+
+func is_upgrade_maxed(upgrade: UpgradeData) -> bool:
+	return upgrade.is_maxed(get_level(upgrade), get_cap_raises(upgrade))
 
 func get_upgrade_cost(upgrade: UpgradeData) -> float:
 	var cost := upgrade.get_cost(get_level(upgrade))
@@ -206,9 +226,9 @@ func get_upgrade_cost(upgrade: UpgradeData) -> float:
 func try_buy(upgrade: UpgradeData) -> bool:
 	if upgrade.required_skill and not has_skill(upgrade.required_skill):
 		return false
-	var level := get_level(upgrade)
-	if upgrade.is_maxed(level):
+	if is_upgrade_maxed(upgrade):
 		return false
+	var level := get_level(upgrade)
 	var cost := get_upgrade_cost(upgrade)
 	if credits < cost:
 		return false
@@ -216,6 +236,30 @@ func try_buy(upgrade: UpgradeData) -> bool:
 	upgrade_levels[upgrade.id] = level + 1
 	recalc_stats()
 	credits_changed.emit(credits)
+	upgrades_changed.emit()
+	return true
+#endregion
+
+#region - CAP RAISES (Radiation)
+func get_cap_raises(upgrade: UpgradeData) -> int:
+	return cap_raises.get(upgrade.id, 0)
+
+func is_cap_fully_raised(upgrade: UpgradeData) -> bool:
+	return get_cap_raises(upgrade) >= upgrade.get_raise_count()
+
+func get_cap_raise_cost(upgrade: UpgradeData) -> int:
+	return upgrade.get_raise_cost(get_cap_raises(upgrade))
+
+func can_raise_cap(upgrade: UpgradeData) -> bool:
+	return not is_cap_fully_raised(upgrade) and radiation >= get_cap_raise_cost(upgrade)
+
+func try_raise_cap(upgrade: UpgradeData) -> bool:
+	if not can_raise_cap(upgrade):
+		return false
+	radiation -= get_cap_raise_cost(upgrade)
+	cap_raises[upgrade.id] = get_cap_raises(upgrade) + 1
+	recalc_stats()
+	radiation_changed.emit(radiation)
 	upgrades_changed.emit()
 	return true
 #endregion
@@ -362,7 +406,9 @@ func collapse(reliquary_pick: StringName = &"") -> void:
 	var kept_credits := get_tithe_credits()
 	var kept_drones := get_level(BUY_DRONE_UPGRADE) if has_skill(ETERNAL_SWARM_SKILL) else 0
 
-	radiation += get_collapse_reward()
+	var reward := get_collapse_reward()
+	radiation += reward
+	lifetime_radiation += reward
 	collapse_count += 1
 
 	credits = kept_credits
@@ -398,8 +444,10 @@ func to_save_data() -> Dictionary:
 		"run_abandoned": run_abandoned,
 		"collapse_count": collapse_count,
 		"radiation": radiation,
+		"lifetime_radiation": lifetime_radiation,
 		"cycle_shards_earned": cycle_shards_earned,
 		"upgrade_levels": upgrade_levels,
+		"cap_raises": cap_raises,
 		"unlocked_skills": unlocked_skills,
 		"current_grid_size": current_grid_size,
 		"current_layer": current_layer,
@@ -414,6 +462,8 @@ func load_save_data(data: Dictionary) -> void:
 	run_abandoned = bool(data.get("run_abandoned", false))
 	collapse_count = int(data.get("collapse_count", 0))
 	radiation = int(data.get("radiation", 0))
+	# Saves from before Radiation could be spent: everything earned is still unspent.
+	lifetime_radiation = int(data.get("lifetime_radiation", radiation))
 	# Saves from before Collapse existed: assume every run so far paid its shards (1 + 2 + ... + run).
 	@warning_ignore("integer_division")
 	var shards_so_far := run_number * (run_number + 1) / 2
@@ -423,6 +473,11 @@ func load_save_data(data: Dictionary) -> void:
 	var levels: Dictionary = data.get("upgrade_levels", {})
 	for id in levels:
 		upgrade_levels[StringName(id)] = int(levels[id])
+
+	cap_raises.clear()
+	var raises: Dictionary = data.get("cap_raises", {})
+	for id in raises:
+		cap_raises[StringName(id)] = int(raises[id])
 
 	unlocked_skills.clear()
 	for id in data.get("unlocked_skills", []):

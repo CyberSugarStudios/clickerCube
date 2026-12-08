@@ -1,0 +1,173 @@
+[gd_scene format=3 uid="uid://w4ysmy0ap5t0"]
+
+[ext_resource type="Script" path="res://scripts/ui/black_hole_panel.gd" id="1_bhpsc"]
+[ext_resource type="Script" uid="uid://bq12hl8w5hnj5" path="res://scripts/data/upgrade_data.gd" id="2_updat"]
+[ext_resource type="Resource" uid="uid://ckyvyfos60h24" path="res://resources/upgrades/crit_chance.tres" id="3_crits"]
+[ext_resource type="Resource" uid="uid://b4vo6h271txj3" path="res://resources/upgrades/splash_strength.tres" id="4_splsh"]
+[ext_resource type="Resource" uid="uid://bpei2jadp3t3q" path="res://resources/upgrades/explosive_radius.tres" id="5_radus"]
+[ext_resource type="Resource" uid="uid://cpcrju7i7fhtw" path="res://resources/upgrades/offline_time.tres" id="6_offln"]
+[ext_resource type="Resource" uid="uid://2pk2y0cw5cc8" path="res://resources/upgrades/gold_cube_chance.tres" id="7_goldc"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bhpnl"]
+bg_color = Color(0.03, 0, 0.07, 0.96)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.55, 0.3, 0.9, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+shadow_color = Color(0.45, 0.1, 0.8, 0.35)
+shadow_size = 24
+
+[node name="BlackHolePanel" type="Control" unique_id=1390959994]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_bhpsc")
+raise_cap_upgrades = Array[ExtResource("2_updat")]([ExtResource("3_crits"), ExtResource("4_splsh"), ExtResource("5_radus"), ExtResource("6_offln"), ExtResource("7_goldc")])
+
+[node name="Dim" type="ColorRect" parent="." unique_id=767296761]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.8)
+
+[node name="Panel" type="PanelContainer" parent="." unique_id=1467911185]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -320.0
+offset_top = -290.0
+offset_right = 320.0
+offset_bottom = 290.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_bhpnl")
+
+[node name="Margin" type="MarginContainer" parent="Panel" unique_id=898414914]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 20
+
+[node name="Layout" type="VBoxContainer" parent="Panel/Margin" unique_id=985681498]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="Panel/Margin/Layout" unique_id=366742248]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.78, 0.6, 1, 1)
+theme_override_font_sizes/font_size = 32
+text = "The Black Hole"
+horizontal_alignment = 1
+
+[node name="WhisperLabel" type="Label" parent="Panel/Margin/Layout" unique_id=1321200731]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.45, 0.7, 1)
+theme_override_font_sizes/font_size = 14
+text = "It remembers everything that falls in."
+horizontal_alignment = 1
+
+[node name="RadiationLabel" type="Label" parent="Panel/Margin/Layout" unique_id=1905676692]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Hawking Radiation: 0"
+
+[node name="BonusLabel" type="Label" parent="Panel/Margin/Layout" unique_id=638663443]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.8, 0.75, 0.9, 1)
+text = "Lifetime bonus: +0% damage, +0% credits, 25% offline efficiency"
+autowrap_mode = 3
+
+[node name="CollapseSeparator" type="HSeparator" parent="Panel/Margin/Layout" unique_id=916972839]
+layout_mode = 2
+
+[node name="CollapseLabel" type="Label" parent="Panel/Margin/Layout" unique_id=1633511463]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Collapse opens after run 10."
+autowrap_mode = 3
+
+[node name="CollapseButton" type="Button" parent="Panel/Margin/Layout" unique_id=959642842]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+disabled = true
+text = "Collapse"
+
+[node name="CapsSeparator" type="HSeparator" parent="Panel/Margin/Layout" unique_id=1301315835]
+layout_mode = 2
+
+[node name="CapsTitle" type="Label" parent="Panel/Margin/Layout" unique_id=603798531]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.78, 0.6, 1, 1)
+theme_override_font_sizes/font_size = 20
+text = "Raise Caps"
+
+[node name="CapsScroll" type="ScrollContainer" parent="Panel/Margin/Layout" unique_id=255845097]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="CapsList" type="VBoxContainer" parent="Panel/Margin/Layout/CapsScroll" unique_id=876665174]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="BottomSeparator" type="HSeparator" parent="Panel/Margin/Layout" unique_id=101487307]
+layout_mode = 2
+
+[node name="BottomRow" type="HBoxContainer" parent="Panel/Margin/Layout" unique_id=355458853]
+layout_mode = 2
+
+[node name="BigBangButton" type="Button" parent="Panel/Margin/Layout/BottomRow" unique_id=1240297056]
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "Big Bang and Trials arrive in a later update."
+disabled = true
+text = "Big Bang & Trials (coming later)"
+
+[node name="CloseButton" type="Button" parent="Panel/Margin/Layout/BottomRow" unique_id=879098805]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+text = "Close"
+
+[node name="ConfirmCollapse" type="ConfirmationDialog" parent="." unique_id=572288469]
+title = "Collapse?"
+ok_button_text = "Collapse"
+
+[node name="Content" type="VBoxContainer" parent="ConfirmCollapse" unique_id=1321234466]
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="CollapseText" type="Label" parent="ConfirmCollapse/Content" unique_id=1428237999]
+layout_mode = 2
+
+[node name="ReliquaryRow" type="HBoxContainer" parent="ConfirmCollapse/Content" unique_id=1089504248]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="ConfirmCollapse/Content/ReliquaryRow" unique_id=1409294718]
+layout_mode = 2
+text = "Reliquary Keeps:"
+
+[node name="ReliquaryChoice" type="OptionButton" parent="ConfirmCollapse/Content/ReliquaryRow" unique_id=1440521985]
+layout_mode = 2
+size_flags_horizontal = 3

@@ -22,6 +22,8 @@ func _ready() -> void:
 	GameState.run_completed.connect(save_game.unbind(1))
 	GameState.skills_changed.connect(save_game)
 	GameState.collapsed.connect(save_game)
+	#Radiation is only spent on cap raises, so save right away
+	GameState.radiation_changed.connect(save_game.unbind(1))
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_FOCUS_OUT:

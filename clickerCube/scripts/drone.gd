@@ -9,9 +9,13 @@ class_name Drone
 @export var separation_angle: float = 0.35
 @export var separation_strength: float = 0.6
 @export var radius_smoothing: float = 5.0
-@export var core_ring_radius: float = 1.4
+@export var core_ring_radius: float = 2.2
 @export var core_ring_spacing: float = 0.25
 @export var core_ring_spin: float = 0.15
+##how far (in world units) beams to the black hole core curve sideways; negative curves the other way
+@export var core_tether_bend: float = 0.6
+##beams to the core stop this far from its center, at the edge of the black hole's shadow
+@export var core_tether_end_radius: float = 0.9
 @export var pulse_travel_time: float = 0.25
 @export var tether_grow_time: float = 0.2
 #endregion
@@ -159,8 +163,10 @@ func update_tether(active: bool, delta: float) -> void:
 		tether_reveal = 0.0
 	tether_reveal = minf(tether_reveal + delta / tether_grow_time, 1.0)
 
+	var on_core := is_core(target)
 	var from := global_position
-	var span := target.global_position - from
+	var to := get_tether_end(on_core)
+	var span := to - from
 	var length := span.length()
 	if length < 0.01:
 		tether.visible = false
@@ -169,18 +175,37 @@ func update_tether(active: bool, delta: float) -> void:
 
 	# Stretch the beam's local Y axis from the drone to the cube; X and Z stay 1 unit wide.
 	var along := span / length
-	var side := along.cross(Vector3.UP)
-	if side.length() < 0.01:
-		side = along.cross(Vector3.RIGHT)
-	side = side.normalized()
+	var side := get_tether_side(along, to, on_core)
 	var forward := side.cross(along)
 	tether.global_transform = Transform3D(Basis(side, along * length, forward), from + span * 0.5)
 	tether_material.set_shader_parameter("reveal", tether_reveal)
+	# The shader pushes the beam along its local X axis (side), so beams into the core curve around it.
+	tether_material.set_shader_parameter("bend", core_tether_bend if on_core else 0.0)
 
 	# The pulse leaves the drone so it reaches the cube exactly when the click lands.
 	var travel := minf(pulse_travel_time, GameState.drone_click_interval * 0.8)
 	var pulse := 1.0 - click_timer / travel if click_timer <= travel and tether_reveal >= 1.0 else -1.0
 	tether_material.set_shader_parameter("pulse", pulse)
+
+func get_tether_end(on_core: bool) -> Vector3:
+	var center := target.global_position
+	if not on_core:
+		return center
+	#the beam disappears into the black hole's shadow instead of crossing it to the center
+	var outward := global_position - center
+	if outward.length() <= core_tether_end_radius:
+		return center
+	return center + outward.normalized() * core_tether_end_radius
+
+func get_tether_side(along: Vector3, to: Vector3, on_core: bool) -> Vector3:
+	var side := along.cross(Vector3.UP)
+	if on_core:
+		#sideways as seen from the camera, so every beam into the core curves the same way around it
+		var camera := get_viewport().get_camera_3d()
+		side = (to - camera.global_position).normalized().cross(along)
+	if side.length() < 0.01:
+		side = along.cross(Vector3.RIGHT)
+	return side.normalized()
 
 func tick_click(delta: float) -> void:
 	click_timer -= delta

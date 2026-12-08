@@ -15,11 +15,14 @@ const BLACK_HOLE_SCENE: PackedScene = preload("res://scenes/black_hole.tscn")
 @export var max_hp: float = 10
 @export var credit_reward: float = 10
 @export var locked_material: Material
+##the lensing makes the black hole core look bigger than a cube, so it gets a round hitbox about the size of its shadow
+@export var black_hole_click_radius: float = 1.0
 #endregion
 
 #region - ONREADY
 @onready var model: Node3D = $Model
 @onready var mesh: MeshInstance3D = $Model/Cube
+@onready var collision_shape: CollisionShape3D = $CollisionShape3D
 #endregion
 
 #region - VARS
@@ -58,6 +61,10 @@ func become_black_hole() -> void:
 	black_hole.follow_model = model
 	add_child(black_hole)
 	black_hole.fade_to(1.0, 0.5)
+	#a new shape just for this cube; the box in the scene is shared by every cube
+	var click_area := SphereShape3D.new()
+	click_area.radius = black_hole_click_radius
+	collision_shape.shape = click_area
 
 func take_damage(amount: float) -> bool:
 	#the cube takes damage unless it is already broken
@@ -86,7 +93,7 @@ func play_hit_squash() -> void:
 func kill_cube() -> void:
 	#after taking sufficient damage, the cube breaks, and plays it's animation
 	is_broken = true
-	$CollisionShape3D.set_deferred("disabled", true)
+	collision_shape.set_deferred("disabled", true)
 	broken.emit(credit_reward)
 	#play broken cube sound
 	if scale_tween:

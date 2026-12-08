@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://kjo0fr48as43" path="res://scripts/ui/galaxy_screen.gd" id="1_np6nu"]
 [ext_resource type="Script" uid="uid://bxac4o5y03s1k" path="res://scripts/ui/skill_tree.gd" id="2_y8wt7"]
+[ext_resource type="PackedScene" uid="uid://w4ysmyy9p5t0" path="res://scenes/ui/black_hole_panel.tscn" id="3_bhpnl"]
 
 [node name="GalaxyScreen" type="Control" unique_id=1617890461]
 layout_mode = 3
@@ -45,10 +46,12 @@ offset_right = 60.0
 offset_bottom = -16.0
 grow_horizontal = 2
 grow_vertical = 0
+tooltip_text = "The Black Hole"
 theme_override_font_sizes/font_size = 64
 text = "◼"
 
-[node name="Choices" type="VBoxContainer" parent="." unique_id=1927813468]
+[node name="ContinueButton" type="Button" parent="." unique_id=1286122179]
+custom_minimum_size = Vector2(160, 44)
 layout_mode = 1
 anchors_preset = 7
 anchor_left = 0.5
@@ -56,20 +59,13 @@ anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
 offset_left = 80.0
-offset_top = -109.0
-offset_right = 266.0
-offset_bottom = -43.0
+offset_top = -98.0
+offset_right = 240.0
+offset_bottom = -54.0
 grow_horizontal = 2
 grow_vertical = 0
-
-[node name="ContinueButton" type="Button" parent="Choices" unique_id=1286122179]
-layout_mode = 2
+theme_override_font_sizes/font_size = 20
 text = "Continue"
-
-[node name="CollapseButton" type="Button" parent="Choices" unique_id=655158759]
-layout_mode = 2
-disabled = true
-text = "Collapse (coming soon)"
 
 [node name="InfoLabel" type="Label" parent="." unique_id=224480482]
 layout_mode = 1
@@ -81,24 +77,5 @@ grow_horizontal = 2
 theme_override_font_sizes/font_size = 20
 horizontal_alignment = 1
 
-[node name="ConfirmCollapse" type="ConfirmationDialog" parent="." unique_id=572288469]
-title = "Collapse?"
-ok_button_text = "Collapse"
-
-[node name="Content" type="VBoxContainer" parent="ConfirmCollapse" unique_id=1321234466]
-offset_right = 40.0
-offset_bottom = 40.0
-
-[node name="CollapseText" type="Label" parent="ConfirmCollapse/Content" unique_id=1428237999]
-layout_mode = 2
-
-[node name="ReliquaryRow" type="HBoxContainer" parent="ConfirmCollapse/Content" unique_id=1089504248]
-layout_mode = 2
-
-[node name="Label" type="Label" parent="ConfirmCollapse/Content/ReliquaryRow" unique_id=1409294718]
-layout_mode = 2
-text = "Reliquary Keeps:"
-
-[node name="ReliquaryChoice" type="OptionButton" parent="ConfirmCollapse/Content/ReliquaryRow" unique_id=1440521985]
-layout_mode = 2
-size_flags_horizontal = 3
+[node name="BlackHolePanel" parent="." unique_id=1633004817 instance=ExtResource("3_bhpnl")]
+layout_mode = 1

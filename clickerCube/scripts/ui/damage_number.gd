@@ -4,6 +4,8 @@ class_name DamageNumber
 @export var rise_distance: float = 40.0
 @export var rise_time: float = 0.4
 @export var fade_time: float = 0.2
+@export var crit_color: Color = Color.RED
+@export var drone_crit_color: Color = Color(0.75, 0.4, 1.0)
 
 func setup(amount: float, screen_pos: Vector2, is_crit: bool, color: Color = Color.WHITE, small: bool = false) -> void:
 	text = NumFormat.short(amount)
@@ -11,11 +13,11 @@ func setup(amount: float, screen_pos: Vector2, is_crit: bool, color: Color = Col
 	position = screen_pos - custom_minimum_size / 2.0 + jitter
 	if is_crit:
 		add_theme_font_size_override("font_size", 40)
-		add_theme_color_override("font_color", Color.RED)
+		add_theme_color_override("font_color", drone_crit_color if small else crit_color)
 	else:
 		add_theme_color_override("font_color", color)
 	if small:
-		#drone numbers are small, but drone crits are a little bigger than normal drone hits
+		#drone numbers are small cyan, and drone crits are a little bigger and purple
 		add_theme_font_size_override("font_size", 24 if is_crit else 16)
 		add_theme_constant_override("outline_size", 4)
 		rise_distance *= 0.5

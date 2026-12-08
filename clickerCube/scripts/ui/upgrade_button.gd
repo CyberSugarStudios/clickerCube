@@ -10,15 +10,16 @@ func _ready() -> void:
 	refresh()
 
 func refresh() -> void:
-	#hidden until its skill is unlocked, and hidden again once it's maxed
-	var level := GameState.get_level(upgrade)
+	#hidden until its skill is unlocked, and hidden again once it reaches its current cap
 	var unlocked := upgrade.required_skill == null or GameState.has_skill(upgrade.required_skill)
-	visible = unlocked and not upgrade.is_maxed(level)
+	visible = unlocked and not GameState.is_upgrade_maxed(upgrade)
 	if not visible:
 		return
+	var level := GameState.get_level(upgrade)
+	var max_level := GameState.get_max_level(upgrade)
 	var level_text := "Lv %d" % level
-	if upgrade.max_level > 0:
-		level_text = "Lv %d/%d" % [level, upgrade.max_level]
+	if max_level >= 0:
+		level_text = "Lv %d/%d" % [level, max_level]
 	var cost := GameState.get_upgrade_cost(upgrade)
 	text = "%s (%s)\nCost: %s" % [upgrade.display_name, level_text, NumFormat.short(cost)]
 	disabled = GameState.credits < cost
