@@ -31,6 +31,8 @@ class_name BlackHolePanel
 @onready var collapse_text: Label = $ConfirmCollapse/Content/CollapseText
 @onready var reliquary_row: HBoxContainer = $ConfirmCollapse/Content/ReliquaryRow
 @onready var reliquary_choice: OptionButton = $ConfirmCollapse/Content/ReliquaryRow/ReliquaryChoice
+@onready var reliquary_row_2: HBoxContainer = $ConfirmCollapse/Content/ReliquaryRow2
+@onready var reliquary_choice_2: OptionButton = $ConfirmCollapse/Content/ReliquaryRow2/ReliquaryChoice2
 #endregion
 
 #region - VARS
@@ -47,6 +49,8 @@ func _ready() -> void:
 	close_button.pressed.connect(close)
 	collapse_button.pressed.connect(_on_collapse_pressed)
 	confirm_collapse.confirmed.connect(_on_collapse_confirmed)
+	reliquary_choice.item_selected.connect(_on_reliquary_selected.bind(reliquary_choice))
+	reliquary_choice_2.item_selected.connect(_on_reliquary_selected.bind(reliquary_choice_2))
 	GameState.radiation_changed.connect(refresh.unbind(1))
 	GameState.upgrades_changed.connect(refresh)
 	GameState.run_completed.connect(refresh.unbind(1))
@@ -169,29 +173,52 @@ func get_kept_lines() -> PackedStringArray:
 		lines.append(", ".join(perk_names))
 	if GameState.has_skill(GameState.FAITHFUL_DRONES_SKILL):
 		lines.append("Clicker Drones (Faithful Drones)")
-	if GameState.has_skill(GameState.ETERNAL_SWARM_SKILL):
-		var bought := GameState.get_level(GameState.BUY_DRONE_UPGRADE)
-		if bought > 0:
-			lines.append("%d bought drones (Eternal Swarm)" % bought)
-	if GameState.has_skill(GameState.TITHE_SKILL):
-		lines.append("%s credits (Tithe)" % NumFormat.short(GameState.get_tithe_credits()))
+	var kept_drones := GameState.get_kept_drone_count()
+	if kept_drones > 0:
+		var swarm: SkillNodeData = GameState.CRUSADING_SWARM_SKILL
+		if GameState.has_skill(GameState.ETERNAL_SWARM_SKILL):
+			swarm = GameState.ETERNAL_SWARM_SKILL
+		lines.append("%d of %d bought drones (%s)" % [
+			kept_drones, GameState.get_level(GameState.BUY_DRONE_UPGRADE), swarm.display_name])
+	if GameState.get_tithe_credits() > 0.0:
+		var tithe: SkillNodeData = GameState.TITHE_SKILL
+		if GameState.has_skill(GameState.TITHE_II_SKILL):
+			tithe = GameState.TITHE_II_SKILL
+		lines.append("%s credits (%s)" % [NumFormat.short(GameState.get_tithe_credits()), tithe.display_name])
 	return lines
 
 func fill_reliquary_choices() -> void:
-	#only shown when you own Reliquary and have a tier 1-2 Militant or Economic perk it can keep
-	reliquary_choice.clear()
+	#shown when you own Reliquary and have a low-tier Militant or Economic perk it can keep;
+	#Reliquary II adds a second row when there are two or more to choose from
 	var options := GameState.get_reliquary_options()
+	for choice: OptionButton in [reliquary_choice, reliquary_choice_2]:
+		choice.clear()
+		for skill in options:
+			choice.add_item(skill.display_name)
+			choice.set_item_metadata(choice.item_count - 1, skill.id)
 	reliquary_row.visible = not options.is_empty()
-	for skill in options:
-		reliquary_choice.add_item(skill.display_name)
-		reliquary_choice.set_item_metadata(reliquary_choice.item_count - 1, skill.id)
+	reliquary_row_2.visible = GameState.get_reliquary_pick_count() >= 2 and options.size() >= 2
+	if reliquary_row_2.visible:
+		reliquary_choice_2.select(1)
 
-func get_reliquary_pick() -> StringName:
-	if not reliquary_row.visible or reliquary_choice.selected < 0:
-		return &""
-	return reliquary_choice.get_item_metadata(reliquary_choice.selected)
+func _on_reliquary_selected(_index: int, changed: OptionButton) -> void:
+	#both rows can't keep the same perk, so the other row moves on to the next one
+	if not reliquary_row_2.visible or reliquary_choice.selected != reliquary_choice_2.selected:
+		return
+	var other := reliquary_choice_2 if changed == reliquary_choice else reliquary_choice
+	other.select((other.selected + 1) % other.item_count)
+
+func get_reliquary_picks() -> Array[StringName]:
+	var picks: Array[StringName] = []
+	add_reliquary_pick(picks, reliquary_row, reliquary_choice)
+	add_reliquary_pick(picks, reliquary_row_2, reliquary_choice_2)
+	return picks
+
+func add_reliquary_pick(picks: Array[StringName], row: HBoxContainer, choice: OptionButton) -> void:
+	if row.visible and choice.selected >= 0:
+		picks.append(choice.get_item_metadata(choice.selected))
 
 func _on_collapse_confirmed() -> void:
 	hide()
-	GameState.collapse(get_reliquary_pick())
+	GameState.collapse(get_reliquary_picks())
 #endregion

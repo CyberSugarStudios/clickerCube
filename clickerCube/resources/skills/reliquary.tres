@@ -1,15 +1,15 @@
 [gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://ch6ay0ekf65la"]
 
 [ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_xpwul"]
-[ext_resource type="Resource" uid="uid://c0irsqdggkgbo" path="res://resources/skills/tithe.tres" id="2_g7vcw"]
+[ext_resource type="Resource" uid="uid://520psyrhjddl" path="res://resources/skills/tithe_ii.tres" id="2_tthii"]
 
 [resource]
 script = ExtResource("1_xpwul")
 id = &"reliquary"
 display_name = "Reliquary"
-description = "When you Collapse, choose one tier 1 or 2 Militant or Economic perk to keep."
+description = "When you Collapse, choose one Militant or Economic perk from tier 3 or lower to keep."
 faction = 0
-tier = 4
+tier = 7
 cost = 6
-prereqs = Array[ExtResource("1_xpwul")]([ExtResource("2_g7vcw")])
+prereqs = Array[ExtResource("1_xpwul")]([ExtResource("2_tthii")])
 metadata/_custom_type_script = "uid://cl8wswtdujur6"

@@ -8,7 +8,7 @@ id = &"explosive_cubes"
 display_name = "Explosive Cubes"
 description = "Adds a small chance that a Cube will spawn in as an Explosive Cube.
 
-Explosive Cubes deal damage to all surounding Cubes, and can cause chain reactions on other Explosive Cubes."
-tier = 2
+Explosive Cubes deal damage to all surrounding Cubes, and can cause chain reactions on other Explosive Cubes."
+tier = 3
 cost = 2
 metadata/_custom_type_script = "uid://cl8wswtdujur6"

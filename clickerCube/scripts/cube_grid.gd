@@ -20,7 +20,7 @@ const CUBE_SPACING: float = 1.0
 @export var credit_growth_per_depth: float = 2.5
 @export var explosion_delay: float = 0.12
 ##how far the camera pulls back on the black hole core when drones are out, so their ring fits on screen
-@export var core_camera_distance: float = 5.0
+@export var core_camera_distance: float = 5.5
 #endregion
 
 #region - ONREADY
@@ -235,8 +235,8 @@ func get_cube_value(cube: Cube) -> float:
 	var value := cube.credit_reward
 	if cube.cube_type == GameState.GOLDEN_TYPE:
 		value *= 1.0 + GameState.gold_payout_bonus / GameState.GOLDEN_TYPE.credit_mult
-		if GameState.has_skill(GameState.GOLDEN_BURST_SKILL):
-			value *= GameState.GOLDEN_BURST_CREDITS_MULT
+	if cube.cube_type and GameState.has_burst_for(cube.cube_type):
+		value *= GameState.BURST_CREDITS_MULT
 	return value
 #endregion
 
@@ -297,7 +297,8 @@ func cube_explodes(cube: Cube) -> bool:
 		return false
 	if cube.cube_type.explodes:
 		return true
-	return cube.cube_type == GameState.GOLDEN_TYPE and GameState.has_skill(GameState.GOLDEN_BURST_SKILL)
+	#Copper, Silver and Gold Bursts
+	return GameState.has_burst_for(cube.cube_type)
 
 func explode_after_delay(center: Vector3i, generation: int, layer: int) -> void:
 	await get_tree().create_timer(explosion_delay).timeout

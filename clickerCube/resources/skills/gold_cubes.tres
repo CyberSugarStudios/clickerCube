@@ -11,7 +11,7 @@ description = "Adds a small chance that a Cube will spawn in as a Golden Cube.
 
 Golden Cubes are harder to break, but reward significantly more credits."
 faction = 4
-tier = 3
+tier = 5
 cost = 3
 prereqs = Array[ExtResource("1_7o6n8")]([ExtResource("2_s8yp5")])
 metadata/_custom_type_script = "uid://cl8wswtdujur6"

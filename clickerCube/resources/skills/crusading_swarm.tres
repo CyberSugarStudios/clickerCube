@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://o2wqrocjlprr"]
+
+[ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_crswm"]
+[ext_resource type="Resource" uid="uid://bgjjvttfbfuj8" path="res://resources/skills/faithful_drones.tres" id="2_fthdr"]
+[ext_resource type="Resource" uid="uid://doam01innpy45" path="res://resources/skills/long_vigil.tres" id="3_lngvg"]
+
+[resource]
+script = ExtResource("1_crswm")
+id = &"crusading_swarm"
+display_name = "Crusading Swarm"
+description = "Keep half of the drones you bought (rounded up) through a Collapse."
+faction = 1
+tier = 4
+cost = 3
+prereqs = Array[ExtResource("1_crswm")]([ExtResource("2_fthdr"), ExtResource("3_lngvg")])
+metadata/_custom_type_script = "uid://cl8wswtdujur6"

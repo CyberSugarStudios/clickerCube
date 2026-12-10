@@ -15,10 +15,8 @@ uniform float kinks : hint_range(1.0, 40.0) = 10.0;
 uniform float crackle_rate : hint_range(0.0, 60.0) = 18.0;
 // Set per drone, so every bolt has its own shape.
 uniform float seed = 0.0;
-// Curves the beam sideways (local x) by this many world units, as if the black hole bends it. 0 = straight.
-uniform float bend = 0.0;
-// Where along the beam the curve is widest: 0 = at the drone, 1 = at the cube.
-uniform float bend_peak : hint_range(0.05, 0.95) = 0.6;
+// How much of the beam's far end fades out: 0 = none. Beams into the black hole use this to vanish into its shadow.
+uniform float end_fade : hint_range(0.0, 1.0) = 0.0;
 
 varying float along;
 varying float bulge;
@@ -39,10 +37,6 @@ void vertex() {
 	bulge = pulse < 0.0 ? 0.0 : exp(-pow((along - pulse) / pulse_width, 2.0));
 	VERTEX.xz *= 1.0 + bulge * pulse_bulge;
 
-	// One smooth arc, pinned at both ends, widest at bend_peak.
-	float bent_along = pow(clamp(along, 0.0, 1.0), log(0.5) / log(bend_peak));
-	VERTEX.x += bend * sin(PI * bent_along);
-
 	// A new random bolt shape several times a second. Both ends stay pinned to the drone and the cube.
 	float frame = floor(TIME * crackle_rate) + seed * 31.7;
 	float pin = sin(along * PI);
@@ -58,5 +52,6 @@ void fragment() {
 	float tip = 1.0 - smoothstep(reveal - 0.05, reveal, along);
 	float core = abs(dot(NORMAL, VIEW));
 	float flicker = 0.8 + 0.2 * hash11(floor(TIME * crackle_rate) + seed);
-	ALBEDO = beam_color.rgb * intensity * (0.4 + 0.6 * core) * (1.0 + bulge * 2.0) * flicker * tip;
+	float fade_out = end_fade > 0.0 ? 1.0 - smoothstep(1.0 - end_fade, 1.0, along) : 1.0;
+	ALBEDO = beam_color.rgb * intensity * (0.4 + 0.6 * core) * (1.0 + bulge * 2.0) * flicker * tip * fade_out;
 }

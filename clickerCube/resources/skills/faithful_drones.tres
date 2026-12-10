@@ -9,6 +9,7 @@ id = &"faithful_drones"
 display_name = "Faithful Drones"
 description = "After a Collapse, you start with Clicker Drones and one drone."
 faction = 1
+tier = 2
 cost = 2
 prereqs = Array[ExtResource("1_vlchp")]([ExtResource("2_s87q4")])
 metadata/_custom_type_script = "uid://cl8wswtdujur6"

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://lmyw4tx4xhap"]
+
+[ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_dltth"]
+[ext_resource type="Resource" uid="uid://rwd6pyq1ha73" path="res://resources/skills/drone_splash.tres" id="2_drspl"]
+
+[resource]
+script = ExtResource("1_dltth")
+id = &"dual_tethers"
+display_name = "Dual Tethers"
+description = "Each drone fires a second tether at a cube touching its target. With no touching cube, both tethers hit the target."
+tier = 10
+cost = 5
+prereqs = Array[ExtResource("1_dltth")]([ExtResource("2_drspl")])
+metadata/_custom_type_script = "uid://cl8wswtdujur6"

@@ -7,10 +7,10 @@
 [resource]
 script = ExtResource("1_uvg34")
 id = &"gold_explode"
-display_name = "Golden Bursts"
-description = "Golden Blocks can now also be chained with Explosive Blocks, granting increased credits on breaks."
+display_name = "Gold Bursts"
+description = "Golden Cubes explode like Explosive Cubes, and pay 50% more credits."
 faction = 3
-tier = 4
-cost = 5
+tier = 6
+cost = 3
 prereqs = Array[ExtResource("1_uvg34")]([ExtResource("2_vty4o"), ExtResource("3_xuu1w")])
 metadata/_custom_type_script = "uid://cl8wswtdujur6"

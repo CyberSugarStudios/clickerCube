@@ -11,7 +11,4 @@ base_cost = 500.0
 cost_growth = 1.5
 effect_per_level = 0.5
 required_skill = ExtResource("1_g28ix")
-level_caps = Array[int]([6, 14, 22, 30, 38, 46])
-raise_costs = Array[int]([3, 5, 8, 12, 16])
-cap_labels = Array[String](["4 hours", "8 hours", "12 hours", "16 hours", "20 hours", "24 hours"])
 metadata/_custom_type_script = "uid://bq12hl8w5hnj5"

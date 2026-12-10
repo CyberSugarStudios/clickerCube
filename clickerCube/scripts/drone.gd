@@ -1,6 +1,11 @@
 extends Node3D
 class_name Drone
 
+#region - CONSTS
+#once a drone is this close to its place around the core (radians), it locks there and stops moving
+const CORE_LOCK_ANGLE: float = 0.03
+#endregion
+
 #region - EXPORTS
 @export var move_speed: float = 1.5
 @export var orbit_margin: float = 1.0
@@ -9,18 +14,26 @@ class_name Drone
 @export var separation_angle: float = 0.35
 @export var separation_strength: float = 0.6
 @export var radius_smoothing: float = 5.0
-@export var core_ring_radius: float = 2.2
-@export var core_ring_spacing: float = 0.25
-@export var core_ring_spin: float = 0.15
-##how far (in world units) beams to the black hole core curve sideways; negative curves the other way
-@export var core_tether_bend: float = 0.6
-##beams to the core stop this far from its center, at the edge of the black hole's shadow
-@export var core_tether_end_radius: float = 0.9
 @export var pulse_travel_time: float = 0.25
 @export var tether_grow_time: float = 0.2
+
+@export_group("On the Core")
+##the innermost ring around the black hole, outside the strongest lensing
+@export var core_ring_radius: float = 2.5
+##the gap between rings when there are too many drones for one
+@export var core_ring_spacing: float = 0.3
+@export var core_drones_per_ring: int = 12
+@export var core_max_rings: int = 3
+##drone size on the core, compared to its normal size
+@export var core_drone_scale: float = 0.6
+##beams to the core stop this far from its center, inside the black hole's shadow
+@export var core_tether_end_radius: float = 0.75
+##how much of a beam to the core fades out at its end, so it vanishes into the shadow
+@export var core_tether_fade: float = 0.35
 #endregion
 
 #region - ONREADY
+@onready var model: Node3D = $Model
 @onready var tether: MeshInstance3D = %Tether
 #endregion
 
@@ -29,10 +42,16 @@ var grid: CubeGrid
 var damage_numbers: DamageNumbers
 
 var target: Cube
+var second_target: Cube
 var dir: Vector3
 var radius: float = 3.0
 var click_timer: float = 0.0
+var base_model_scale: Vector3
+var locked_on_core: bool = false
+var core_slot_key: Vector2i = Vector2i(-1, -1)
+var tether_2: MeshInstance3D
 var tether_material: ShaderMaterial
+var tether_2_material: ShaderMaterial
 var tether_target: Cube
 var tether_reveal: float = 0.0
 #endregion
@@ -40,23 +59,29 @@ var tether_reveal: float = 0.0
 func _ready() -> void:
 	dir = Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)).normalized()
 	click_timer = randf() * GameState.drone_click_interval
+	base_model_scale = model.scale
 	tether.top_level = true
-	tether_material = tether.material_override.duplicate() as ShaderMaterial
-	tether.material_override = tether_material
-	tether_material.set_shader_parameter("seed", randf() * 100.0)
+	tether_material = give_own_material(tether)
+	#Dual Tethers: a copy of the beam for the second target
+	tether_2 = tether.duplicate() as MeshInstance3D
+	tether_2.unique_name_in_owner = false
+	add_child(tether_2)
+	tether_2.top_level = true
+	tether_2_material = give_own_material(tether_2)
 	tether.visible = false
+	tether_2.visible = false
 
 func _process(delta: float) -> void:
-	if not has_valid_target():
+	if not is_valid_cube(target):
 		pick_target()
 
 	var in_range := false
-	if target != null and is_core(target):
-		#on the core, every drone takes its own place on a ring around it, as seen from the camera
-		move_toward_dir(get_core_slot(), delta, 0.0)
-		radius = lerpf(radius, get_core_ring_radius(), 1.0 - exp(-radius_smoothing * delta))
+	var on_core := target != null and is_core(target)
+	if on_core:
+		hold_core_slot(delta)
 		in_range = true
 	else:
+		locked_on_core = false
 		var goal_radius := grid.get_visible_size() * (sqrt(3) / 2) + orbit_margin
 		radius = lerpf(radius, goal_radius, 1.0 - exp(-radius_smoothing * delta))
 		if target:
@@ -65,9 +90,11 @@ func _process(delta: float) -> void:
 			in_range = dir.angle_to(hover) < attack_range
 		apply_separation(delta)
 
+	var goal_scale := base_model_scale * (core_drone_scale if on_core else 1.0)
+	model.scale = model.scale.lerp(goal_scale, 1.0 - exp(-radius_smoothing * delta))
 	position = dir * radius
 	face(target.global_position if target else grid.global_position)
-	update_tether(in_range, delta)
+	update_tethers(in_range, delta)
 
 	#only attack once the tether has fully latched on
 	if in_range and tether_reveal >= 1.0:
@@ -77,8 +104,8 @@ func _process(delta: float) -> void:
 func is_core(cube: Cube) -> bool:
 	return cube.position.length() < 0.01
 
-func has_valid_target() -> bool:
-	return is_instance_valid(target) and not target.is_broken and not target.is_locked
+func is_valid_cube(cube: Cube) -> bool:
+	return is_instance_valid(cube) and not cube.is_broken and not cube.is_locked
 
 func pick_target() -> void:
 	var claimed := get_claimed_targets()
@@ -96,6 +123,19 @@ func pick_target() -> void:
 			best_free = cube
 	target = best_free if best_free else best_any
 
+func pick_second_target() -> Cube:
+	#Dual Tethers: the touching cube in the same layer nearest this drone; with none, both beams share the target
+	var best: Cube = target
+	var best_distance := INF
+	for cube in grid.get_cubes_in_radius(target.grid_pos, 1):
+		if cube.layer != target.layer or not is_valid_cube(cube):
+			continue
+		var distance := global_position.distance_squared_to(cube.global_position)
+		if distance < best_distance:
+			best_distance = distance
+			best = cube
+	return best
+
 func get_claimed_targets() -> Dictionary[Cube, bool]:
 	var claimed: Dictionary[Cube, bool] = {}
 	for child in get_parent().get_children():
@@ -108,20 +148,46 @@ func get_hover_dir(cube: Cube) -> Vector3:
 	if is_core(cube):
 		return dir
 	return cube.position.normalized()
+#endregion
+
+#region - CORE RINGS
+func hold_core_slot(delta: float) -> void:
+	#fly to a fixed place around the black hole, then stay there, even while the grid is turned
+	var key := Vector2i(get_index(), get_parent().get_child_count())
+	if key != core_slot_key:
+		#a drone was added or removed: fly to the new place instead of jumping there
+		core_slot_key = key
+		locked_on_core = false
+	var slot := get_core_slot()
+	if locked_on_core or dir.angle_to(slot) < CORE_LOCK_ANGLE:
+		locked_on_core = true
+		dir = slot
+	else:
+		move_toward_dir(slot, delta, 0.0)
+	radius = lerpf(radius, get_core_ring_radius(), 1.0 - exp(-radius_smoothing * delta))
+
+func get_core_ring_count() -> int:
+	var count := get_parent().get_child_count()
+	return clampi(ceili(count / float(core_drones_per_ring)), 1, core_max_rings)
 
 func get_core_slot() -> Vector3:
-	#evenly spaced around a ring that faces the camera, so drones frame the core instead of blocking it
+	#evenly spaced on rings that face the camera; each ring is turned half a gap so drones don't line up
 	var camera := get_viewport().get_camera_3d()
 	var to_grid := grid.global_transform.basis.inverse()
 	var cam_right := (to_grid * camera.global_transform.basis.x).normalized()
 	var cam_up := (to_grid * camera.global_transform.basis.y).normalized()
-	var count := get_parent().get_child_count()
-	var angle := TAU * get_index() / count + Time.get_ticks_msec() / 1000.0 * core_ring_spin
+	var rings := get_core_ring_count()
+	var ring := get_index() % rings
+	@warning_ignore("integer_division")
+	var place := get_index() / rings
+	@warning_ignore("integer_division")
+	var in_ring := (get_parent().get_child_count() - ring + rings - 1) / rings
+	var gap := TAU / in_ring
+	var angle := PI / 2.0 + place * gap + gap * ring / rings
 	return (cam_right * cos(angle) + cam_up * sin(angle)).normalized()
 
 func get_core_ring_radius() -> float:
-	#three rings at slightly different distances, so neighboring drones don't line up
-	return core_ring_radius + (get_index() % 3) * core_ring_spacing
+	return core_ring_radius + (get_index() % get_core_ring_count()) * core_ring_spacing
 #endregion
 
 #region - MOVEMENT
@@ -150,73 +216,86 @@ func face(world_point: Vector3) -> void:
 	look_at(world_point, up, true)
 #endregion
 
-#region - TETHER & ATTACK
-func update_tether(active: bool, delta: float) -> void:
+#region - TETHERS & ATTACK
+func give_own_material(beam: MeshInstance3D) -> ShaderMaterial:
+	#each beam gets its own copy of the material and its own lightning shape
+	var material := beam.material_override.duplicate() as ShaderMaterial
+	beam.material_override = material
+	material.set_shader_parameter("seed", randf() * 100.0)
+	return material
+
+func update_tethers(active: bool, delta: float) -> void:
 	if not active:
 		tether_target = null
 		tether_reveal = 0.0
 		tether.visible = false
+		tether_2.visible = false
 		return
 	if target != tether_target:
-		#a new target: the beam grows out again from the drone
+		#a new target: the beams grow out again from the drone
 		tether_target = target
 		tether_reveal = 0.0
+		second_target = pick_second_target()
+	elif not is_valid_cube(second_target):
+		second_target = pick_second_target()
 	tether_reveal = minf(tether_reveal + delta / tether_grow_time, 1.0)
-
-	var on_core := is_core(target)
-	var from := global_position
-	var to := get_tether_end(on_core)
-	var span := to - from
-	var length := span.length()
-	if length < 0.01:
-		tether.visible = false
-		return
-	tether.visible = true
-
-	# Stretch the beam's local Y axis from the drone to the cube; X and Z stay 1 unit wide.
-	var along := span / length
-	var side := get_tether_side(along, to, on_core)
-	var forward := side.cross(along)
-	tether.global_transform = Transform3D(Basis(side, along * length, forward), from + span * 0.5)
-	tether_material.set_shader_parameter("reveal", tether_reveal)
-	# The shader pushes the beam along its local X axis (side), so beams into the core curve around it.
-	tether_material.set_shader_parameter("bend", core_tether_bend if on_core else 0.0)
 
 	# The pulse leaves the drone so it reaches the cube exactly when the click lands.
 	var travel := minf(pulse_travel_time, GameState.drone_click_interval * 0.8)
 	var pulse := 1.0 - click_timer / travel if click_timer <= travel and tether_reveal >= 1.0 else -1.0
-	tether_material.set_shader_parameter("pulse", pulse)
+	draw_beam(tether, tether_material, target, pulse)
+	if GameState.has_skill(GameState.DUAL_TETHERS_SKILL):
+		draw_beam(tether_2, tether_2_material, second_target, pulse)
+	else:
+		tether_2.visible = false
 
-func get_tether_end(on_core: bool) -> Vector3:
-	var center := target.global_position
-	if not on_core:
+func draw_beam(beam: MeshInstance3D, material: ShaderMaterial, cube: Cube, pulse: float) -> void:
+	var from := global_position
+	var span := get_beam_end(cube) - from
+	var length := span.length()
+	if length < 0.01:
+		beam.visible = false
+		return
+	beam.visible = true
+
+	# Stretch the beam's local Y axis from the drone to the cube; X and Z stay 1 unit wide.
+	var along := span / length
+	var side := along.cross(Vector3.UP)
+	if side.length() < 0.01:
+		side = along.cross(Vector3.RIGHT)
+	side = side.normalized()
+	var forward := side.cross(along)
+	beam.global_transform = Transform3D(Basis(side, along * length, forward), from + span * 0.5)
+	material.set_shader_parameter("reveal", tether_reveal)
+	material.set_shader_parameter("end_fade", core_tether_fade if is_core(cube) else 0.0)
+	material.set_shader_parameter("pulse", pulse)
+
+func get_beam_end(cube: Cube) -> Vector3:
+	#beams to the core stop inside the black hole's shadow instead of crossing it to the center
+	var center := cube.global_position
+	if not is_core(cube):
 		return center
-	#the beam disappears into the black hole's shadow instead of crossing it to the center
 	var outward := global_position - center
 	if outward.length() <= core_tether_end_radius:
 		return center
 	return center + outward.normalized() * core_tether_end_radius
-
-func get_tether_side(along: Vector3, to: Vector3, on_core: bool) -> Vector3:
-	var side := along.cross(Vector3.UP)
-	if on_core:
-		#sideways as seen from the camera, so every beam into the core curves the same way around it
-		var camera := get_viewport().get_camera_3d()
-		side = (to - camera.global_position).normalized().cross(along)
-	if side.length() < 0.01:
-		side = along.cross(Vector3.RIGHT)
-	return side.normalized()
 
 func tick_click(delta: float) -> void:
 	click_timer -= delta
 	if click_timer > 0.0:
 		return
 	click_timer = GameState.drone_click_interval
+	hit(target)
+	if GameState.has_skill(GameState.DUAL_TETHERS_SKILL) and is_valid_cube(second_target):
+		hit(second_target)
+
+func hit(cube: Cube) -> void:
 	var is_crit := GameState.roll_drone_crit()
 	var damage := GameState.get_drone_damage(is_crit)
-	if not target.take_damage(damage):
+	if not cube.take_damage(damage):
 		return
-	damage_numbers.spawn_drone_number(damage, target.global_position, is_crit)
+	#on the core, numbers pop where each beam meets the black hole, so they don't stack in the middle
+	damage_numbers.spawn_drone_number(damage, get_beam_end(cube), is_crit)
 	if GameState.has_skill(GameState.DRONE_SPLASH_SKILL):
-		grid.apply_splash(target.grid_pos, damage * GameState.splash_fraction)
+		grid.apply_splash(cube.grid_pos, damage * GameState.splash_fraction)
 #endregion

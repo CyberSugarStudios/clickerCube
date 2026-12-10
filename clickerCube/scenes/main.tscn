@@ -75,11 +75,6 @@ script = ExtResource("2_2wyq8")
 grid = NodePath("../CubeGrid")
 
 [node name="CubeGrid" parent="." unique_id=849150432 node_paths=PackedStringArray("camera") instance=ExtResource("1_o5qli")]
-base_cube_hp = null
-base_cube_credits = null
-hp_growth_per_depth = null
-credit_growth_per_depth = null
-explosion_delay = null
 camera = NodePath("../Camera3D")
 
 [node name="Drones" type="Node3D" parent="CubeGrid" unique_id=1804837596 node_paths=PackedStringArray("grid", "damage_numbers")]

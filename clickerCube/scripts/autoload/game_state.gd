@@ -39,16 +39,20 @@ const DRONE_SPLASH_SKILL: SkillNodeData = preload("res://resources/skills/drone_
 const BUY_DRONE_UPGRADE: UpgradeData = preload("res://resources/upgrades/buy_new_drone.tres")
 const DRONE_DAMAGE_UPGRADE: UpgradeData = preload("res://resources/upgrades/drone_damage.tres")
 const DRONE_SPEED_UPGRADE: UpgradeData = preload("res://resources/upgrades/drone_speed.tres")
+const DUAL_TETHERS_SKILL: SkillNodeData = preload("res://resources/skills/dual_tethers.tres")
 #endregion
 
 #region - CONSTS: METAL CUBES
 const BASE_COPPER_CHANCE: float = 0.08
 const BASE_SILVER_CHANCE: float = 0.04
 const BASE_GOLD_CUBE_CHANCE: float = 0.015
-const GOLDEN_BURST_CREDITS_MULT: float = 1.5
+#Copper, Silver and Gold Bursts: those cubes explode like Explosive Cubes and pay this much more
+const BURST_CREDITS_MULT: float = 1.5
 const COPPER_SKILL: SkillNodeData = preload("res://resources/skills/copper_cubes.tres")
 const SILVER_SKILL: SkillNodeData = preload("res://resources/skills/silver_cubes.tres")
 const GOLD_CUBE_SKILL: SkillNodeData = preload("res://resources/skills/gold_cubes.tres")
+const COPPER_BURST_SKILL: SkillNodeData = preload("res://resources/skills/copper_bursts.tres")
+const SILVER_BURST_SKILL: SkillNodeData = preload("res://resources/skills/silver_bursts.tres")
 const GOLDEN_BURST_SKILL: SkillNodeData = preload("res://resources/skills/gold_explode.tres")
 const COPPER_TYPE: CubeTypeData = preload("res://resources/cube_types/copper.tres")
 const SILVER_TYPE: CubeTypeData = preload("res://resources/cube_types/silver.tres")
@@ -73,7 +77,10 @@ const SKILLS_DIR: String = "res://resources/skills/"
 const FAITHFUL_DRONES_SKILL: SkillNodeData = preload("res://resources/skills/faithful_drones.tres")
 const LONG_VIGIL_SKILL: SkillNodeData = preload("res://resources/skills/long_vigil.tres")
 const TITHE_SKILL: SkillNodeData = preload("res://resources/skills/tithe.tres")
+const TITHE_II_SKILL: SkillNodeData = preload("res://resources/skills/tithe_ii.tres")
 const RELIQUARY_SKILL: SkillNodeData = preload("res://resources/skills/reliquary.tres")
+const RELIQUARY_II_SKILL: SkillNodeData = preload("res://resources/skills/reliquary_ii.tres")
+const CRUSADING_SWARM_SKILL: SkillNodeData = preload("res://resources/skills/crusading_swarm.tres")
 const ETERNAL_SWARM_SKILL: SkillNodeData = preload("res://resources/skills/eternal_swarm.tres")
 const MERC_CONTRACTS_SKILL: SkillNodeData = preload("res://resources/skills/mercenary_contracts.tres")
 const GOLDEN_CORE_SKILL: SkillNodeData = preload("res://resources/skills/golden_core.tres")
@@ -81,7 +88,9 @@ const BULK_DISCOUNT_SKILL: SkillNodeData = preload("res://resources/skills/bulk_
 const LONG_VIGIL_HOURS: float = 2.0
 const LONG_VIGIL_EFFICIENCY: float = 0.1
 const TITHE_KEEP_FRACTION: float = 0.1
-const RELIQUARY_MAX_TIER: int = 2
+const TITHE_II_KEEP_FRACTION: float = 0.3
+#Reliquary can keep Militant or Economic perks up to this tier (Clicker Drone, Explosive, Copper and Silver Cubes)
+const RELIQUARY_MAX_TIER: int = 3
 const MERC_CRIT_SHARE: float = 0.5
 const MERC_MIN_CRIT_MULT: float = 2.0
 const BULK_DISCOUNT_MULT: float = 0.9
@@ -304,6 +313,10 @@ func try_buy_skill(skill: SkillNodeData) -> bool:
 #endregion
 
 #region - DRONES
+func get_drone_tether_count() -> int:
+	#Dual Tethers: every drone click hits twice
+	return 2 if has_skill(DUAL_TETHERS_SKILL) else 1
+
 func get_drone_count() -> int:
 	if not has_skill(CLICKER_DRONE_SKILL):
 		return 0
@@ -322,11 +335,23 @@ func get_drone_crit_mult() -> float:
 	return maxf(crit_mult * MERC_CRIT_SHARE, MERC_MIN_CRIT_MULT)
 
 func get_drone_average_damage() -> float:
-	#the average hit including crits, for offline earnings
+	#the average damage of one drone click including crits and both tethers, for offline earnings
 	var damage := get_drone_damage()
 	if has_skill(MERC_CONTRACTS_SKILL):
 		damage *= 1.0 + crit_chance * MERC_CRIT_SHARE * (get_drone_crit_mult() - 1.0)
-	return damage
+	return damage * get_drone_tether_count()
+#endregion
+
+#region - METAL CUBES
+func has_burst_for(cube_type: CubeTypeData) -> bool:
+	#Copper, Silver and Gold Bursts make those cubes explode like Explosive Cubes
+	if cube_type == COPPER_TYPE:
+		return has_skill(COPPER_BURST_SKILL)
+	if cube_type == SILVER_TYPE:
+		return has_skill(SILVER_BURST_SKILL)
+	if cube_type == GOLDEN_TYPE:
+		return has_skill(GOLDEN_BURST_SKILL)
+	return false
 #endregion
 
 #region - RUN LOOP
@@ -373,8 +398,14 @@ func get_kept_perks() -> Array[SkillNodeData]:
 			kept.append(skill)
 	return kept
 
+func get_reliquary_pick_count() -> int:
+	#Reliquary keeps one perk, Reliquary II a second one
+	if not has_skill(RELIQUARY_SKILL):
+		return 0
+	return 2 if has_skill(RELIQUARY_II_SKILL) else 1
+
 func get_reliquary_options() -> Array[SkillNodeData]:
-	#owned tier 1-2 Militant or Economic perks that Reliquary could save
+	#owned low-tier Militant or Economic perks that Reliquary could save
 	var options: Array[SkillNodeData] = []
 	if not has_skill(RELIQUARY_SKILL):
 		return options
@@ -389,9 +420,20 @@ func get_reliquary_options() -> Array[SkillNodeData]:
 	return options
 
 func get_tithe_credits() -> float:
+	if has_skill(TITHE_II_SKILL):
+		return credits * TITHE_II_KEEP_FRACTION
 	return credits * TITHE_KEEP_FRACTION if has_skill(TITHE_SKILL) else 0.0
 
-func collapse(reliquary_pick: StringName = &"") -> void:
+func get_kept_drone_count() -> int:
+	#Eternal Swarm keeps every drone bought, Crusading Swarm keeps half (rounded up)
+	var bought := get_level(BUY_DRONE_UPGRADE)
+	if has_skill(ETERNAL_SWARM_SKILL):
+		return bought
+	if has_skill(CRUSADING_SWARM_SKILL):
+		return ceili(bought / 2.0)
+	return 0
+
+func collapse(reliquary_picks: Array[StringName] = []) -> void:
 	if not can_collapse():
 		return
 	#work out everything that stays before anything is reset
@@ -400,11 +442,13 @@ func collapse(reliquary_pick: StringName = &"") -> void:
 		kept_skills.append(skill.id)
 	if has_skill(FAITHFUL_DRONES_SKILL):
 		kept_skills.append(CLICKER_DRONE_SKILL.id)
+	var picks_left := get_reliquary_pick_count()
 	for skill in get_reliquary_options():
-		if skill.id == reliquary_pick:
+		if picks_left > 0 and skill.id in reliquary_picks:
 			kept_skills.append(skill.id)
+			picks_left -= 1
 	var kept_credits := get_tithe_credits()
-	var kept_drones := get_level(BUY_DRONE_UPGRADE) if has_skill(ETERNAL_SWARM_SKILL) else 0
+	var kept_drones := get_kept_drone_count()
 
 	var reward := get_collapse_reward()
 	radiation += reward
@@ -482,6 +526,9 @@ func load_save_data(data: Dictionary) -> void:
 	unlocked_skills.clear()
 	for id in data.get("unlocked_skills", []):
 		unlocked_skills.append(StringName(id))
+	# Saves from before Crusading Swarm: the old Eternal Swarm now sits on top of it, so grant it too.
+	if has_skill(ETERNAL_SWARM_SKILL) and not has_skill(CRUSADING_SWARM_SKILL):
+		unlocked_skills.append(CRUSADING_SWARM_SKILL.id)
 
 	current_grid_size = int(data.get("current_grid_size", 0))
 	current_layer = int(data.get("current_layer", -1))
