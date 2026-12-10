@@ -110,7 +110,11 @@ func refresh_collapse() -> void:
 #region - RAISE CAPS
 func build_cap_rows() -> void:
 	for upgrade in raise_cap_upgrades:
-		if upgrade == null or upgrade.get_raise_count() == 0:
+		if upgrade == null:
+			continue
+		if upgrade.get_raise_count() == 0:
+			#a listed upgrade without Cap Stages is a data mistake, so say so instead of quietly hiding its row
+			push_warning("%s is in Raise Caps but has no Cap Stages. Check its Level Caps in the Inspector." % upgrade.display_name)
 			continue
 		var row := HBoxContainer.new()
 		var name_label := Label.new()

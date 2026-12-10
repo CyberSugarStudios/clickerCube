@@ -154,6 +154,8 @@ func _ready() -> void:
 	if DEBUG_SHARDS_MULT > 1:
 		push_warning("DEBUG_SHARDS_MULT is %s" % DEBUG_SHARDS_MULT)
 	load_skill_catalog()
+	if OS.is_debug_build():
+		warn_extra_prereqs()
 	recalc_stats()
 
 func _process(_delta: float) -> void:
@@ -288,6 +290,21 @@ func load_skill_catalog() -> void:
 			continue
 		all_skills.append(skill)
 		skills_by_id[skill.id] = skill
+
+func warn_extra_prereqs() -> void:
+	#every prereq draws a line in the galaxy tree, so a perk only lists what another of its prereqs doesn't already need
+	for skill in all_skills:
+		for required: SkillNodeData in skill.prereqs:
+			for other: SkillNodeData in skill.prereqs:
+				if other.id != required.id and needs_skill(other, required):
+					push_warning("%s doesn't need to list %s: %s already requires it" % [skill.id, required.id, other.id])
+
+func needs_skill(skill: SkillNodeData, required: SkillNodeData) -> bool:
+	#true if `required` is anywhere below `skill` in the tree
+	for prereq: SkillNodeData in skill.prereqs:
+		if prereq.id == required.id or needs_skill(prereq, required):
+			return true
+	return false
 
 func has_skill(skill: SkillNodeData) -> bool:
 	return skill.id in unlocked_skills
