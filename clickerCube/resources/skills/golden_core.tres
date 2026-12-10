@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://e4g0ib4gbowi"]
 
 [ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_t5ggh"]
-[ext_resource type="Resource" uid="uid://doijw3beoxenx" path="res://resources/skills/gold_cubes.tres" id="2_wtexx"]
+[ext_resource type="Resource" uid="uid://cengusrl203t" path="res://resources/skills/smelting.tres" id="2_smelt"]
 
 [resource]
 script = ExtResource("1_t5ggh")
@@ -11,5 +11,5 @@ description = "Every black hole core counts as a Golden Cube: tougher to break, 
 faction = 4
 tier = 7
 cost = 4
-prereqs = Array[ExtResource("1_t5ggh")]([ExtResource("2_wtexx")])
+prereqs = Array[ExtResource("1_t5ggh")]([ExtResource("2_smelt")])
 metadata/_custom_type_script = "uid://cl8wswtdujur6"

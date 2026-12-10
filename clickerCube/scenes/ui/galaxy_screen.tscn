@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://kjo0fr48as43" path="res://scripts/ui/galaxy_screen.gd" id="1_np6nu"]
 [ext_resource type="Script" uid="uid://bxac4o5y03s1k" path="res://scripts/ui/skill_tree.gd" id="2_y8wt7"]
-[ext_resource type="PackedScene" uid="uid://w4ysmyy9p5t0" path="res://scenes/ui/black_hole_panel.tscn" id="3_bhpnl"]
+[ext_resource type="PackedScene" uid="uid://w4ysmy0ap5t0" path="res://scenes/ui/black_hole_panel.tscn" id="3_bhpnl"]
 
 [node name="GalaxyScreen" type="Control" unique_id=1617890461]
 layout_mode = 3
@@ -33,21 +33,21 @@ mouse_filter = 2
 script = ExtResource("2_y8wt7")
 
 [node name="BlackHoleButton" type="Button" parent="." unique_id=1529861869]
-custom_minimum_size = Vector2(120, 120)
+custom_minimum_size = Vector2(96, 96)
 layout_mode = 1
 anchors_preset = 7
 anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -60.0
-offset_top = -136.0
-offset_right = 60.0
+offset_left = -48.0
+offset_top = -112.0
+offset_right = 48.0
 offset_bottom = -16.0
 grow_horizontal = 2
 grow_vertical = 0
 tooltip_text = "The Black Hole"
-theme_override_font_sizes/font_size = 64
+theme_override_font_sizes/font_size = 52
 text = "◼"
 
 [node name="ContinueButton" type="Button" parent="." unique_id=1286122179]

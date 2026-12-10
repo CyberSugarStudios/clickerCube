@@ -24,7 +24,8 @@ func open() -> void:
 	show()
 
 func refresh() -> void:
-	info_label.text = "Core Shards: %d\n%s: %d   (lifetime bonus +%d%%)" % [
+	#one line, so the perk tree can use the rest of the screen
+	info_label.text = "Core Shards: %d      %s: %d   (lifetime bonus +%d%%)" % [
 		GameState.core_shards, GameState.COLLAPSE_CURRENCY_NAME, GameState.radiation,
 		GameState.get_lifetime_bonus_percent()]
 	#the black hole hints when a Collapse is ready

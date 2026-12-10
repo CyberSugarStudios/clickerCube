@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://nuwjesink1le"]
+
+[ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_pilgr"]
+[ext_resource type="Resource" uid="uid://520psyrhjddl" path="res://resources/skills/tithe_ii.tres" id="2_tithe"]
+
+[resource]
+script = ExtResource("1_pilgr")
+id = &"pilgrimage"
+display_name = "Pilgrimage"
+description = "After a Collapse, start on run 3 with the Core Shards runs 1 and 2 would have paid."
+faction = 0
+tier = 6
+cost = 5
+prereqs = Array[ExtResource("1_pilgr")]([ExtResource("2_tithe")])
+metadata/_custom_type_script = "uid://cl8wswtdujur6"

@@ -6,7 +6,7 @@
 script = ExtResource("1_d4pbf")
 id = &"tithe"
 display_name = "Tithe"
-description = "Keep 10% of your credits through a Collapse."
+description = "Keep 5% of your credits through a Collapse."
 faction = 0
 cost = 2
 metadata/_custom_type_script = "uid://cl8wswtdujur6"

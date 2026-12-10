@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://dhlcuhcy2nrb"]
+
+[ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_hallo"]
+[ext_resource type="Resource" uid="uid://yd3ilm8cpkda" path="res://resources/skills/reliquary_ii.tres" id="2_reliq"]
+
+[resource]
+script = ExtResource("1_hallo")
+id = &"hallowed_radiation"
+display_name = "Hallowed Radiation"
+description = "Collapse pays 25% more Hawking Radiation."
+faction = 0
+tier = 8
+cost = 8
+prereqs = Array[ExtResource("1_hallo")]([ExtResource("2_reliq")])
+metadata/_custom_type_script = "uid://cl8wswtdujur6"

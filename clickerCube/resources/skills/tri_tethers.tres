@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://s0twdixoybq6"]
+
+[ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_trite"]
+[ext_resource type="Resource" uid="uid://fxign3wmxdpn" path="res://resources/skills/fiery_explosions.tres" id="2_fiery"]
+
+[resource]
+script = ExtResource("1_trite")
+id = &"tri_tethers"
+display_name = "Tri-Tethers"
+description = "Each drone fires a third tether at another cube touching its target."
+tier = 8
+cost = 5
+prereqs = Array[ExtResource("1_trite")]([ExtResource("2_fiery")])
+metadata/_custom_type_script = "uid://cl8wswtdujur6"

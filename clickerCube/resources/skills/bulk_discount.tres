@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://c7vwbrx0jy2dc"]
 
 [ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_kitd1"]
-[ext_resource type="Resource" uid="uid://e4g0ib4gbowi" path="res://resources/skills/golden_core.tres" id="2_u4g4p"]
+[ext_resource type="Resource" uid="uid://o6dcy37rl2x1" path="res://resources/skills/gold_plating.tres" id="2_goldp"]
 
 [resource]
 script = ExtResource("1_kitd1")
@@ -10,6 +10,6 @@ display_name = "Bulk Discount"
 description = "Shop upgrades cost 10% less."
 faction = 4
 tier = 10
-cost = 5
-prereqs = Array[ExtResource("1_kitd1")]([ExtResource("2_u4g4p")])
+cost = 7
+prereqs = Array[ExtResource("1_kitd1")]([ExtResource("2_goldp")])
 metadata/_custom_type_script = "uid://cl8wswtdujur6"

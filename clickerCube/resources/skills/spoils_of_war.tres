@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://xgkxas8ikeky"]
+
+[ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_spoil"]
+[ext_resource type="Resource" uid="uid://ce0siiyh4c3lu" path="res://resources/skills/mercenary_contracts.tres" id="2_merce"]
+
+[resource]
+script = ExtResource("1_spoil")
+id = &"spoils_of_war"
+display_name = "Spoils of War"
+description = "+2% credits for every drone you own."
+faction = 3
+tier = 10
+cost = 7
+prereqs = Array[ExtResource("1_spoil")]([ExtResource("2_merce")])
+metadata/_custom_type_script = "uid://cl8wswtdujur6"

@@ -86,6 +86,8 @@ func hit_cube_at(screen_pos: Vector2) -> void:
 	damage_numbers.spawn(damage, result.position, is_crit)
 	if GameState.has_skill(GameState.SPLASH_SKILL):
 		grid.apply_splash(cube.grid_pos, damage * GameState.splash_fraction)
+	if GameState.has_skill(GameState.INCENDIARY_CLICKS_SKILL):
+		grid.ignite(cube, damage * GameState.BURN_DPS_FRACTION, GameState.BURN_SPREAD_CHANCE)
 
 func queue_tap(screen_pos: Vector2) -> void:
 	pending_tap = true

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://x0t86fimq64c"]
+
+[ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_zealo"]
+[ext_resource type="Resource" uid="uid://o2wqrocjlprr" path="res://resources/skills/crusading_swarm.tres" id="2_crusa"]
+
+[resource]
+script = ExtResource("1_zealo")
+id = &"zealotry"
+display_name = "Zealotry"
+description = "+2% click and drone damage for every Collapse you've made, up to +40%."
+faction = 1
+tier = 6
+cost = 5
+prereqs = Array[ExtResource("1_zealo")]([ExtResource("2_crusa")])
+metadata/_custom_type_script = "uid://cl8wswtdujur6"

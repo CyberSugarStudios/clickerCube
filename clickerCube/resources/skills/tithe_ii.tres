@@ -1,15 +1,15 @@
 [gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://520psyrhjddl"]
 
 [ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_tthii"]
-[ext_resource type="Resource" uid="uid://c0irsqdggkgbo" path="res://resources/skills/tithe.tres" id="2_tithe"]
+[ext_resource type="Resource" uid="uid://ch6ay0ekf65la" path="res://resources/skills/reliquary.tres" id="2_reliq"]
 
 [resource]
 script = ExtResource("1_tthii")
 id = &"tithe_ii"
 display_name = "Tithe II"
-description = "Keep 30% of your credits through a Collapse, instead of 10%."
+description = "Keep 25% of your credits through a Collapse, instead of 5%."
 faction = 0
 tier = 5
 cost = 5
-prereqs = Array[ExtResource("1_tthii")]([ExtResource("2_tithe")])
+prereqs = Array[ExtResource("1_tthii")]([ExtResource("2_reliq")])
 metadata/_custom_type_script = "uid://cl8wswtdujur6"

@@ -11,17 +11,24 @@ const BAND_INSET: float = 6.0
 const BAND_ALPHA: float = 0.06
 const HEADER_SYMBOL_RADIUS: float = 8.0
 const HEADER_SYMBOL_GAP: float = 8.0
-const LINE_UNOWNED := Color(0.5, 0.5, 0.6, 0.5)
-const LINE_OWNED_ALPHA: float = 0.9
-const LINE_WIDTH: float = 3.0
+const HEADER_FONT_SIZE: int = 13
+#prereq lines are thin and faint, and stop at the pips' edges instead of running under them
+const LINE_UNOWNED := Color(0.55, 0.6, 0.75, 0.22)
+const LINE_OWNED_ALPHA: float = 0.6
+const LINE_WIDTH: float = 1.5
+#pip text scales with the row height, within these limits
+const PIP_FONT_SCALE: float = 0.36
+const PIP_FONT_MIN: int = 9
+const PIP_FONT_MAX: int = 13
 #endregion
 
 #region - EXPORTS
 #room above the headers for the info text, and below the tree for the black hole
-@export var top_margin: float = 96.0
-@export var header_height: float = 34.0
-@export var bottom_margin: float = 150.0
-@export var pip_size: Vector2 = Vector2(180.0, 48.0)
+@export var top_margin: float = 40.0
+@export var header_height: float = 26.0
+@export var bottom_margin: float = 118.0
+#the largest a pip gets; rows shrink them to fit every tier on screen
+@export var pip_size: Vector2 = Vector2(180.0, 40.0)
 #endregion
 
 #region - VARS
@@ -57,13 +64,14 @@ func place_cell(group: Array, rect: Rect2) -> void:
 	#perks that share a column and tier sit side by side, shrinking to fit
 	var count := group.size()
 	var width := minf(pip_size.x, (rect.size.x - PIP_GAP * (count + 1)) / count)
-	var cell_pip_size := Vector2(width, pip_size.y)
+	var height := clampf(rect.size.y - PIP_GAP, 1.0, pip_size.y)
+	var cell_pip_size := Vector2(width, height)
+	var font_size := clampi(roundi(height * PIP_FONT_SCALE), PIP_FONT_MIN, PIP_FONT_MAX)
 	var row_width := width * count + PIP_GAP * (count - 1)
 	var start := rect.get_center() - Vector2(row_width, cell_pip_size.y) / 2.0
 	for i in count:
 		var pip: SkillPip = group[i]
-		pip.custom_minimum_size = cell_pip_size
-		pip.size = cell_pip_size
+		pip.set_pip_size(cell_pip_size, font_size)
 		pip.position = start + Vector2(i * (width + PIP_GAP), 0.0)
 
 func get_column_width() -> float:
@@ -87,9 +95,9 @@ func _draw() -> void:
 	draw_prereq_lines()
 
 func draw_columns() -> void:
-	#a faint band in each faction's color, with its symbol and name on top
-	var font := get_theme_default_font()
-	var font_size := get_theme_default_font_size()
+	#a faint band in each faction's color, with its symbol and name on top, in the buttons' font
+	var font := get_theme_font(&"font", &"Button")
+	var font_size := HEADER_FONT_SIZE
 	var column_width := get_column_width()
 	var header_middle := top_margin + header_height / 2.0
 	for column in COLUMN_COUNT:
@@ -107,12 +115,15 @@ func draw_columns() -> void:
 		draw_string(font, Vector2(x + symbol_width + HEADER_SYMBOL_GAP, baseline), title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
 func draw_prereq_lines() -> void:
-	#lines are drawn before the pips, so they sit behind them
+	#each line runs between the facing edges of the two pips, so none of it hides behind a button
 	for pip in pips:
 		for required: SkillNodeData in pip.skill.prereqs:
 			var other := find_pip(required)
-			if other:
-				draw_line(get_pip_center(other), get_pip_center(pip), line_color(pip.skill), LINE_WIDTH)
+			if other == null:
+				continue
+			var from := get_edge_point(other.get_rect(), get_pip_center(pip))
+			var to := get_edge_point(pip.get_rect(), get_pip_center(other))
+			draw_line(from, to, line_color(pip.skill), LINE_WIDTH, true)
 
 func find_pip(skill: SkillNodeData) -> SkillPip:
 	for pip in pips:
@@ -122,6 +133,20 @@ func find_pip(skill: SkillNodeData) -> SkillPip:
 
 func get_pip_center(pip: SkillPip) -> Vector2:
 	return pip.position + pip.size / 2.0
+
+func get_edge_point(rect: Rect2, toward: Vector2) -> Vector2:
+	#where a line from the rect's center toward a point leaves the rect
+	var center := rect.get_center()
+	var direction := toward - center
+	var half := rect.size / 2.0
+	var reach := INF
+	if not is_zero_approx(direction.x):
+		reach = half.x / absf(direction.x)
+	if not is_zero_approx(direction.y):
+		reach = minf(reach, half.y / absf(direction.y))
+	if is_inf(reach):
+		return center
+	return center + direction * minf(reach, 1.0)
 
 func line_color(skill: SkillNodeData) -> Color:
 	if GameState.has_skill(skill):

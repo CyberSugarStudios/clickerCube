@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://pgusohnlhkhr"]
+
+[ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_tithe"]
+[ext_resource type="Resource" uid="uid://dhlcuhcy2nrb" path="res://resources/skills/hallowed_radiation.tres" id="2_hallo"]
+
+[resource]
+script = ExtResource("1_tithe")
+id = &"tithe_iii"
+display_name = "Tithe III"
+description = "Keep 50% of your credits through a Collapse, instead of 25%."
+faction = 0
+tier = 9
+cost = 9
+prereqs = Array[ExtResource("1_tithe")]([ExtResource("2_hallo")])
+metadata/_custom_type_script = "uid://cl8wswtdujur6"

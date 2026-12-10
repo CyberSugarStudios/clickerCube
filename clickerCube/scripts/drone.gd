@@ -4,6 +4,8 @@ class_name Drone
 #region - CONSTS
 #once a drone is this close to its place around the core (radians), it locks there and stops moving
 const CORE_LOCK_ANGLE: float = 0.03
+#Dual, Tri and Quad-Tethers: the most beams one drone can have
+const MAX_TETHERS: int = 4
 #endregion
 
 #region - EXPORTS
@@ -42,16 +44,16 @@ var grid: CubeGrid
 var damage_numbers: DamageNumbers
 
 var target: Cube
-var second_target: Cube
 var dir: Vector3
 var radius: float = 3.0
 var click_timer: float = 0.0
 var base_model_scale: Vector3
 var locked_on_core: bool = false
 var core_slot_key: Vector2i = Vector2i(-1, -1)
-var tether_2: MeshInstance3D
-var tether_material: ShaderMaterial
-var tether_2_material: ShaderMaterial
+#beam 0 is the main tether to the target; the rest come from Dual, Tri and Quad-Tethers
+var beams: Array[MeshInstance3D] = []
+var beam_materials: Array[ShaderMaterial] = []
+var beam_targets: Array[Cube] = []
 var tether_target: Cube
 var tether_reveal: float = 0.0
 #endregion
@@ -61,15 +63,17 @@ func _ready() -> void:
 	click_timer = randf() * GameState.drone_click_interval
 	base_model_scale = model.scale
 	tether.top_level = true
-	tether_material = give_own_material(tether)
-	#Dual Tethers: a copy of the beam for the second target
-	tether_2 = tether.duplicate() as MeshInstance3D
-	tether_2.unique_name_in_owner = false
-	add_child(tether_2)
-	tether_2.top_level = true
-	tether_2_material = give_own_material(tether_2)
-	tether.visible = false
-	tether_2.visible = false
+	beams.append(tether)
+	beam_materials.append(give_own_material(tether))
+	#copies of the beam for Dual, Tri and Quad-Tethers
+	for i in MAX_TETHERS - 1:
+		var beam := tether.duplicate() as MeshInstance3D
+		beam.unique_name_in_owner = false
+		add_child(beam)
+		beam.top_level = true
+		beams.append(beam)
+		beam_materials.append(give_own_material(beam))
+	hide_beams()
 
 func _process(delta: float) -> void:
 	if not is_valid_cube(target):
@@ -123,18 +127,25 @@ func pick_target() -> void:
 			best_free = cube
 	target = best_free if best_free else best_any
 
-func pick_second_target() -> Cube:
-	#Dual Tethers: the touching cube in the same layer nearest this drone; with none, both beams share the target
-	var best: Cube = target
-	var best_distance := INF
+func pick_beam_targets(count: int) -> Array[Cube]:
+	#the first beam hits the target; extra beams go to the touching cubes in its layer nearest this drone,
+	#and double up on the target when there aren't enough of them
+	var targets: Array[Cube] = [target]
+	var touching: Array[Cube] = []
 	for cube in grid.get_cubes_in_radius(target.grid_pos, 1):
-		if cube.layer != target.layer or not is_valid_cube(cube):
-			continue
-		var distance := global_position.distance_squared_to(cube.global_position)
-		if distance < best_distance:
-			best_distance = distance
-			best = cube
-	return best
+		if cube.layer == target.layer and is_valid_cube(cube):
+			touching.append(cube)
+	touching.sort_custom(func(a: Cube, b: Cube) -> bool:
+		return global_position.distance_squared_to(a.global_position) < global_position.distance_squared_to(b.global_position))
+	for i in range(1, count):
+		targets.append(touching[i - 1] if i - 1 < touching.size() else target)
+	return targets
+
+func has_invalid_beam_target() -> bool:
+	for cube in beam_targets:
+		if not is_valid_cube(cube):
+			return true
+	return false
 
 func get_claimed_targets() -> Dictionary[Cube, bool]:
 	var claimed: Dictionary[Cube, bool] = {}
@@ -224,30 +235,35 @@ func give_own_material(beam: MeshInstance3D) -> ShaderMaterial:
 	material.set_shader_parameter("seed", randf() * 100.0)
 	return material
 
+func hide_beams() -> void:
+	for beam in beams:
+		beam.visible = false
+
 func update_tethers(active: bool, delta: float) -> void:
 	if not active:
 		tether_target = null
 		tether_reveal = 0.0
-		tether.visible = false
-		tether_2.visible = false
+		beam_targets.clear()
+		hide_beams()
 		return
+	var count := GameState.get_drone_tether_count()
 	if target != tether_target:
 		#a new target: the beams grow out again from the drone
 		tether_target = target
 		tether_reveal = 0.0
-		second_target = pick_second_target()
-	elif not is_valid_cube(second_target):
-		second_target = pick_second_target()
+		beam_targets = pick_beam_targets(count)
+	elif beam_targets.size() != count or has_invalid_beam_target():
+		beam_targets = pick_beam_targets(count)
 	tether_reveal = minf(tether_reveal + delta / tether_grow_time, 1.0)
 
 	# The pulse leaves the drone so it reaches the cube exactly when the click lands.
 	var travel := minf(pulse_travel_time, GameState.drone_click_interval * 0.8)
 	var pulse := 1.0 - click_timer / travel if click_timer <= travel and tether_reveal >= 1.0 else -1.0
-	draw_beam(tether, tether_material, target, pulse)
-	if GameState.has_skill(GameState.DUAL_TETHERS_SKILL):
-		draw_beam(tether_2, tether_2_material, second_target, pulse)
-	else:
-		tether_2.visible = false
+	for i in beams.size():
+		if i < beam_targets.size():
+			draw_beam(beams[i], beam_materials[i], beam_targets[i], pulse)
+		else:
+			beams[i].visible = false
 
 func draw_beam(beam: MeshInstance3D, material: ShaderMaterial, cube: Cube, pulse: float) -> void:
 	var from := global_position
@@ -285,9 +301,10 @@ func tick_click(delta: float) -> void:
 	if click_timer > 0.0:
 		return
 	click_timer = GameState.drone_click_interval
-	hit(target)
-	if GameState.has_skill(GameState.DUAL_TETHERS_SKILL) and is_valid_cube(second_target):
-		hit(second_target)
+	#every beam hits its own cube; beams that doubled up on the target hit it again
+	for cube in beam_targets:
+		if is_valid_cube(cube):
+			hit(cube)
 
 func hit(cube: Cube) -> void:
 	var is_crit := GameState.roll_drone_crit()
@@ -298,4 +315,7 @@ func hit(cube: Cube) -> void:
 	damage_numbers.spawn_drone_number(damage, get_beam_end(cube), is_crit)
 	if GameState.has_skill(GameState.DRONE_SPLASH_SKILL):
 		grid.apply_splash(cube.grid_pos, damage * GameState.splash_fraction)
+	if GameState.has_skill(GameState.INCENDIARY_DRONES_SKILL):
+		var burn_mult := GameState.DRONE_BURN_MULT
+		grid.ignite(cube, damage * GameState.BURN_DPS_FRACTION * burn_mult, GameState.BURN_SPREAD_CHANCE * burn_mult)
 #endregion

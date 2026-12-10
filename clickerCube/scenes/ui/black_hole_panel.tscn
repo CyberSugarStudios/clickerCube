@@ -161,26 +161,5 @@ offset_bottom = 40.0
 [node name="CollapseText" type="Label" parent="ConfirmCollapse/Content" unique_id=1428237999]
 layout_mode = 2
 
-[node name="ReliquaryRow" type="HBoxContainer" parent="ConfirmCollapse/Content" unique_id=1089504248]
+[node name="ReliquaryRows" type="VBoxContainer" parent="ConfirmCollapse/Content" unique_id=1089504248]
 layout_mode = 2
-
-[node name="Label" type="Label" parent="ConfirmCollapse/Content/ReliquaryRow" unique_id=1409294718]
-custom_minimum_size = Vector2(160, 0)
-layout_mode = 2
-text = "Reliquary Keeps:"
-
-[node name="ReliquaryChoice" type="OptionButton" parent="ConfirmCollapse/Content/ReliquaryRow" unique_id=1440521985]
-layout_mode = 2
-size_flags_horizontal = 3
-
-[node name="ReliquaryRow2" type="HBoxContainer" parent="ConfirmCollapse/Content" unique_id=933638276]
-layout_mode = 2
-
-[node name="Label" type="Label" parent="ConfirmCollapse/Content/ReliquaryRow2" unique_id=432590909]
-custom_minimum_size = Vector2(160, 0)
-layout_mode = 2
-text = "Reliquary II Keeps:"
-
-[node name="ReliquaryChoice2" type="OptionButton" parent="ConfirmCollapse/Content/ReliquaryRow2" unique_id=821693397]
-layout_mode = 2
-size_flags_horizontal = 3

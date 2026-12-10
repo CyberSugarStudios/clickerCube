@@ -1,33 +1,102 @@
 extends Button
 class_name SkillPip
-#one perk on the galaxy tree; owned perks take their faction's color
+#one perk on the galaxy tree; owned perks glow in their faction's color, and every pip is opaque
+#so the prerequisite lines never show through it
 
-const COLOR_AVAILABLE := Color.WHITE
-const COLOR_TOO_EXPENSIVE := Color(0.6, 0.6, 0.6)
-const COLOR_LOCKED := Color(0.3, 0.3, 0.35)
+#region - CONSTS
+const FILL := Color(0.03, 0.05, 0.1)
+const ACCENT_AVAILABLE := Color(0.3, 0.85, 1.0)
+const ACCENT_TOO_EXPENSIVE := Color(0.4, 0.5, 0.65)
+const ACCENT_LOCKED := Color(0.25, 0.28, 0.36)
+const TEXT_AVAILABLE := Color(0.9, 0.97, 1.0)
+const TEXT_TOO_EXPENSIVE := Color(0.55, 0.62, 0.72)
+const TEXT_LOCKED := Color(0.4, 0.43, 0.5)
+#locked pips are darkened, never faded, so they stay opaque
+const LOCKED_DIM := Color(0.6, 0.6, 0.65)
+#how much of the accent color tints the fill, normally and while hovered or pressed
+const FILL_TINT: float = 0.08
+const OWNED_FILL_TINT: float = 0.3
+const HOVER_FILL_TINT: float = 0.2
+const PRESSED_FILL_TINT: float = 0.35
+const HOVER_GLOW_SIZE: int = 5
 const SYMBOL_RADIUS: float = 6.0
+const MARGIN_X: float = 8.0
+const MARGIN_Y: float = 2.0
+const FONT_COLORS: Array[StringName] = [&"font_color", &"font_hover_color", &"font_pressed_color",
+	&"font_hover_pressed_color", &"font_focus_color", &"font_disabled_color"]
+#endregion
 
+#region - VARS
 @export var skill: SkillNodeData
+#the theme's button style, copied for each state so the pips match the other buttons
+var base_style: StyleBoxFlat
+#endregion
 
 func _ready() -> void:
 	text = skill.display_name
 	autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	base_style = get_theme_stylebox(&"normal") as StyleBoxFlat
+	if base_style == null:
+		base_style = StyleBoxFlat.new()
 	pressed.connect(_on_pressed)
 	GameState.skills_changed.connect(refresh)
 	GameState.core_shards_changed.connect(refresh.unbind(1))
 	refresh()
 
+#region - STATE
 func refresh() -> void:
 	tooltip_text = build_tooltip()
+	self_modulate = Color.WHITE
 	if GameState.has_skill(skill):
-		modulate = Factions.get_color(skill.faction)
+		var color := Factions.get_color(skill.faction)
+		apply_style(color, OWNED_FILL_TINT, color.lightened(0.5))
 		disabled = true
 	elif not GameState.prereqs_met(skill):
-		modulate = COLOR_LOCKED
+		apply_style(ACCENT_LOCKED, FILL_TINT, TEXT_LOCKED)
+		self_modulate = LOCKED_DIM
 		disabled = true
+	elif GameState.can_buy_skill(skill):
+		apply_style(ACCENT_AVAILABLE, FILL_TINT, TEXT_AVAILABLE)
+		disabled = false
 	else:
-		modulate = COLOR_AVAILABLE if GameState.can_buy_skill(skill) else COLOR_TOO_EXPENSIVE
-		disabled = not GameState.can_buy_skill(skill)
+		apply_style(ACCENT_TOO_EXPENSIVE, FILL_TINT, TEXT_TOO_EXPENSIVE)
+		disabled = true
+
+func apply_style(accent: Color, tint: float, text_color: Color) -> void:
+	var normal := make_style(accent, tint, 0)
+	add_theme_stylebox_override(&"normal", normal)
+	add_theme_stylebox_override(&"disabled", normal)
+	add_theme_stylebox_override(&"hover", make_style(accent.lightened(0.3), HOVER_FILL_TINT, HOVER_GLOW_SIZE))
+	var pressed_style := make_style(accent.lightened(0.4), PRESSED_FILL_TINT, HOVER_GLOW_SIZE)
+	add_theme_stylebox_override(&"pressed", pressed_style)
+	add_theme_stylebox_override(&"hover_pressed", pressed_style)
+	var focus := make_style(accent.lightened(0.5), 0.0, 0)
+	focus.draw_center = false
+	add_theme_stylebox_override(&"focus", focus)
+	for font_color in FONT_COLORS:
+		add_theme_color_override(font_color, text_color)
+
+func make_style(accent: Color, tint: float, glow_size: int) -> StyleBoxFlat:
+	#an opaque copy of the theme's button, with this pip's accent on the border and a hint of it in the fill
+	var style := base_style.duplicate() as StyleBoxFlat
+	style.bg_color = FILL.lerp(accent, tint)
+	style.border_color = accent
+	style.content_margin_left = MARGIN_X
+	style.content_margin_right = MARGIN_X
+	style.content_margin_top = MARGIN_Y
+	style.content_margin_bottom = MARGIN_Y
+	style.shadow_color = Color(accent, 0.35)
+	style.shadow_size = glow_size
+	return style
+#endregion
+
+#region - LAYOUT
+func set_pip_size(pip_size: Vector2, font_size: int) -> void:
+	#called by the tree, which shrinks the pips and their text to fit the window
+	add_theme_font_size_override(&"font_size", font_size)
+	custom_minimum_size = pip_size
+	size = pip_size
+#endregion
 
 func build_tooltip() -> String:
 	var info := "%s\n%s\n\n%s, Tier %d\nCost: %d Core Shards" % [

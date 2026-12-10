@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://fxign3wmxdpn"]
+
+[ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_fiery"]
+[ext_resource type="Resource" uid="uid://lmyw4tx4xhap" path="res://resources/skills/dual_tethers.tres" id="2_dualt"]
+
+[resource]
+script = ExtResource("1_fiery")
+id = &"fiery_explosions"
+display_name = "Fiery Explosions"
+description = "Every cube hit by an explosion catches fire."
+tier = 7
+cost = 4
+prereqs = Array[ExtResource("1_fiery")]([ExtResource("2_dualt")])
+metadata/_custom_type_script = "uid://cl8wswtdujur6"

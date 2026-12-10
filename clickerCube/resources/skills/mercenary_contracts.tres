@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://ce0siiyh4c3lu"]
 
 [ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_e2g0e"]
-[ext_resource type="Resource" uid="uid://b3adompjf0v7b" path="res://resources/skills/clicker_drone.tres" id="2_y08v3"]
+[ext_resource type="Resource" uid="uid://b3adompjf0v7b" path="res://resources/skills/clicker_drone.tres" id="2_click"]
 
 [resource]
 script = ExtResource("1_e2g0e")
@@ -10,6 +10,6 @@ display_name = "Mercenary Contracts"
 description = "Drones can crit at half your crit chance, for half your crit multiplier (at least x2)."
 faction = 3
 tier = 8
-cost = 4
-prereqs = Array[ExtResource("1_e2g0e")]([ExtResource("2_y08v3")])
+cost = 5
+prereqs = Array[ExtResource("1_e2g0e")]([ExtResource("2_click")])
 metadata/_custom_type_script = "uid://cl8wswtdujur6"

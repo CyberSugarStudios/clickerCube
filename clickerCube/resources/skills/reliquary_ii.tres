@@ -1,15 +1,15 @@
 [gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://yd3ilm8cpkda"]
 
 [ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_rlqii"]
-[ext_resource type="Resource" uid="uid://ch6ay0ekf65la" path="res://resources/skills/reliquary.tres" id="2_rlqry"]
+[ext_resource type="Resource" uid="uid://nuwjesink1le" path="res://resources/skills/pilgrimage.tres" id="2_pilgr"]
 
 [resource]
 script = ExtResource("1_rlqii")
 id = &"reliquary_ii"
 display_name = "Reliquary II"
-description = "When you Collapse, Reliquary keeps a second perk."
+description = "When you Collapse, also keep one tier 3-5 Militant or Economic perk of your choice."
 faction = 0
-tier = 10
-cost = 8
-prereqs = Array[ExtResource("1_rlqii")]([ExtResource("2_rlqry")])
+tier = 7
+cost = 6
+prereqs = Array[ExtResource("1_rlqii")]([ExtResource("2_pilgr")])
 metadata/_custom_type_script = "uid://cl8wswtdujur6"

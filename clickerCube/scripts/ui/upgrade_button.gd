@@ -3,6 +3,8 @@ extends Button
 @export var upgrade: UpgradeData
 
 func _ready() -> void:
+	#the sci-fi font runs wide, so long names wrap instead of stretching the shop
+	autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	pressed.connect(_on_pressed)
 	GameState.credits_changed.connect(refresh.unbind(1))
 	GameState.upgrades_changed.connect(refresh)

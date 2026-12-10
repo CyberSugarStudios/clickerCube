@@ -40,6 +40,25 @@ const BUY_DRONE_UPGRADE: UpgradeData = preload("res://resources/upgrades/buy_new
 const DRONE_DAMAGE_UPGRADE: UpgradeData = preload("res://resources/upgrades/drone_damage.tres")
 const DRONE_SPEED_UPGRADE: UpgradeData = preload("res://resources/upgrades/drone_speed.tres")
 const DUAL_TETHERS_SKILL: SkillNodeData = preload("res://resources/skills/dual_tethers.tres")
+const TRI_TETHERS_SKILL: SkillNodeData = preload("res://resources/skills/tri_tethers.tres")
+const QUAD_TETHERS_SKILL: SkillNodeData = preload("res://resources/skills/quad_tethers.tres")
+#endregion
+
+#region - CONSTS: INCENDIARY
+const INCENDIARY_CLICKS_SKILL: SkillNodeData = preload("res://resources/skills/incendiary_clicks.tres")
+const INCENDIARY_DRONES_SKILL: SkillNodeData = preload("res://resources/skills/incendiary_drones.tres")
+const FIERY_EXPLOSIONS_SKILL: SkillNodeData = preload("res://resources/skills/fiery_explosions.tres")
+const SCORCHED_EARTH_SKILL: SkillNodeData = preload("res://resources/skills/scorched_earth.tres")
+#a burning cube takes this share of the igniting hit's damage every second
+const BURN_DPS_FRACTION: float = 0.25
+const BURN_DURATION: float = 3.0
+const BURN_TICK: float = 0.5
+#chance on each burn tick to set one touching cube on fire
+const BURN_SPREAD_CHANCE: float = 0.08
+#Incendiary Drones burn at this share of a click burn's damage and spread chance
+const DRONE_BURN_MULT: float = 0.5
+#Scorched Earth: burning cubes pay this much more
+const SCORCHED_EARTH_MULT: float = 1.25
 #endregion
 
 #region - CONSTS: METAL CUBES
@@ -54,6 +73,18 @@ const GOLD_CUBE_SKILL: SkillNodeData = preload("res://resources/skills/gold_cube
 const COPPER_BURST_SKILL: SkillNodeData = preload("res://resources/skills/copper_bursts.tres")
 const SILVER_BURST_SKILL: SkillNodeData = preload("res://resources/skills/silver_bursts.tres")
 const GOLDEN_BURST_SKILL: SkillNodeData = preload("res://resources/skills/gold_explode.tres")
+const PROSPECTING_SKILL: SkillNodeData = preload("res://resources/skills/prospecting.tres")
+const BOUNTY_SKILL: SkillNodeData = preload("res://resources/skills/bounty.tres")
+const SMELTING_SKILL: SkillNodeData = preload("res://resources/skills/smelting.tres")
+const APPRAISAL_SKILL: SkillNodeData = preload("res://resources/skills/appraisal.tres")
+const GOLD_PLATING_SKILL: SkillNodeData = preload("res://resources/skills/gold_plating.tres")
+const SPOILS_OF_WAR_SKILL: SkillNodeData = preload("res://resources/skills/spoils_of_war.tres")
+const PROSPECTING_MULT: float = 1.5
+const BOUNTY_MULT: float = 5.0
+const SMELTING_HP_MULT: float = 0.7
+const APPRAISAL_MULT: float = 1.25
+const GOLD_PLATING_CHANCE: float = 0.5
+const SPOILS_PER_DRONE: float = 0.02
 const COPPER_TYPE: CubeTypeData = preload("res://resources/cube_types/copper.tres")
 const SILVER_TYPE: CubeTypeData = preload("res://resources/cube_types/silver.tres")
 const GOLDEN_TYPE: CubeTypeData = preload("res://resources/cube_types/golden.tres")
@@ -78,8 +109,14 @@ const FAITHFUL_DRONES_SKILL: SkillNodeData = preload("res://resources/skills/fai
 const LONG_VIGIL_SKILL: SkillNodeData = preload("res://resources/skills/long_vigil.tres")
 const TITHE_SKILL: SkillNodeData = preload("res://resources/skills/tithe.tres")
 const TITHE_II_SKILL: SkillNodeData = preload("res://resources/skills/tithe_ii.tres")
+const TITHE_III_SKILL: SkillNodeData = preload("res://resources/skills/tithe_iii.tres")
 const RELIQUARY_SKILL: SkillNodeData = preload("res://resources/skills/reliquary.tres")
 const RELIQUARY_II_SKILL: SkillNodeData = preload("res://resources/skills/reliquary_ii.tres")
+const RELIQUARY_III_SKILL: SkillNodeData = preload("res://resources/skills/reliquary_iii.tres")
+const OFFERING_SKILL: SkillNodeData = preload("res://resources/skills/offering.tres")
+const PILGRIMAGE_SKILL: SkillNodeData = preload("res://resources/skills/pilgrimage.tres")
+const HALLOWED_RADIATION_SKILL: SkillNodeData = preload("res://resources/skills/hallowed_radiation.tres")
+const ZEALOTRY_SKILL: SkillNodeData = preload("res://resources/skills/zealotry.tres")
 const CRUSADING_SWARM_SKILL: SkillNodeData = preload("res://resources/skills/crusading_swarm.tres")
 const ETERNAL_SWARM_SKILL: SkillNodeData = preload("res://resources/skills/eternal_swarm.tres")
 const MERC_CONTRACTS_SKILL: SkillNodeData = preload("res://resources/skills/mercenary_contracts.tres")
@@ -87,10 +124,17 @@ const GOLDEN_CORE_SKILL: SkillNodeData = preload("res://resources/skills/golden_
 const BULK_DISCOUNT_SKILL: SkillNodeData = preload("res://resources/skills/bulk_discount.tres")
 const LONG_VIGIL_HOURS: float = 2.0
 const LONG_VIGIL_EFFICIENCY: float = 0.1
-const TITHE_KEEP_FRACTION: float = 0.1
-const TITHE_II_KEEP_FRACTION: float = 0.3
-#Reliquary can keep Militant or Economic perks up to this tier (Clicker Drone, Explosive, Copper and Silver Cubes)
-const RELIQUARY_MAX_TIER: int = 3
+#each Tithe keeps this share of your credits through a Collapse; the highest one you own counts
+const TITHE_SKILLS: Array[SkillNodeData] = [TITHE_SKILL, TITHE_II_SKILL, TITHE_III_SKILL]
+const TITHE_FRACTIONS: Array[float] = [0.05, 0.25, 0.5]
+#each Reliquary keeps one Militant or Economic perk from its own range of tiers (min, max)
+const RELIQUARY_SKILLS: Array[SkillNodeData] = [RELIQUARY_SKILL, RELIQUARY_II_SKILL, RELIQUARY_III_SKILL]
+const RELIQUARY_TIERS: Array[Vector2i] = [Vector2i(1, 2), Vector2i(3, 5), Vector2i(6, 9)]
+const OFFERING_SHARDS: int = 1
+const PILGRIMAGE_START_RUN: int = 3
+const HALLOWED_RADIATION_MULT: float = 1.25
+const ZEALOTRY_PER_COLLAPSE: float = 0.02
+const ZEALOTRY_MAX: float = 0.4
 const MERC_CRIT_SHARE: float = 0.5
 const MERC_MIN_CRIT_MULT: float = 2.0
 const BULK_DISCOUNT_MULT: float = 0.9
@@ -165,7 +209,7 @@ func _process(_delta: float) -> void:
 
 #region - STATS
 func recalc_stats() -> void:
-	click_damage = (BASE_CLICK_DAMAGE + get_level(CLICK_DAMAGE_UPGRADE) * CLICK_DAMAGE_UPGRADE.effect_per_level) * get_radiation_mult()
+	click_damage = (BASE_CLICK_DAMAGE + get_level(CLICK_DAMAGE_UPGRADE) * CLICK_DAMAGE_UPGRADE.effect_per_level) * get_radiation_mult() * get_zealotry_mult()
 	crit_chance = BASE_CRIT_CHANCE + get_level(CRIT_CHANCE_UPGRADE) * CRIT_CHANCE_UPGRADE.effect_per_level
 	crit_mult = BASE_CRIT_MULT + get_level(CRIT_MULT_UPGRADE) * CRIT_MULT_UPGRADE.effect_per_level
 	splash_fraction = BASE_SPLASH_FRACTION + get_level(SPLASH_UPGRADE) * SPLASH_UPGRADE.effect_per_level
@@ -189,6 +233,21 @@ func recalc_stats() -> void:
 func get_radiation_mult() -> float:
 	return 1.0 + RADIATION_BONUS_PER * lifetime_radiation
 
+func get_zealotry_mult() -> float:
+	#Zealotry: more click and drone damage for every Collapse, up to a cap
+	if not has_skill(ZEALOTRY_SKILL):
+		return 1.0
+	return 1.0 + minf(collapse_count * ZEALOTRY_PER_COLLAPSE, ZEALOTRY_MAX)
+
+func get_credit_mult() -> float:
+	#everything that scales all credits earned, offline included
+	var mult := get_radiation_mult()
+	if has_skill(APPRAISAL_SKILL):
+		mult *= APPRAISAL_MULT
+	if has_skill(SPOILS_OF_WAR_SKILL):
+		mult *= 1.0 + SPOILS_PER_DRONE * get_drone_count()
+	return mult
+
 func get_lifetime_bonus_percent(extra_radiation: int = 0) -> int:
 	#the +% damage and credits from lifetime Radiation, optionally after earning some more
 	return roundi(RADIATION_BONUS_PER * (lifetime_radiation + extra_radiation) * 100.0)
@@ -202,7 +261,7 @@ func get_offline_efficiency() -> float:
 
 #region - CREDITS & CLICKS
 func add_credits(amount: float) -> float:
-	var earned := amount * get_radiation_mult() * DEBUG_CREDITS_MULT
+	var earned := amount * get_credit_mult() * DEBUG_CREDITS_MULT
 	credits += earned
 	credits_dirty = true
 	return earned
@@ -331,7 +390,11 @@ func try_buy_skill(skill: SkillNodeData) -> bool:
 
 #region - DRONES
 func get_drone_tether_count() -> int:
-	#Dual Tethers: every drone click hits twice
+	#Dual, Tri and Quad-Tethers: one more beam (and hit) per drone click each
+	if has_skill(QUAD_TETHERS_SKILL):
+		return 4
+	if has_skill(TRI_TETHERS_SKILL):
+		return 3
 	return 2 if has_skill(DUAL_TETHERS_SKILL) else 1
 
 func get_drone_count() -> int:
@@ -352,7 +415,7 @@ func get_drone_crit_mult() -> float:
 	return maxf(crit_mult * MERC_CRIT_SHARE, MERC_MIN_CRIT_MULT)
 
 func get_drone_average_damage() -> float:
-	#the average damage of one drone click including crits and both tethers, for offline earnings
+	#the average damage of one drone click including crits and every tether, for offline earnings
 	var damage := get_drone_damage()
 	if has_skill(MERC_CONTRACTS_SKILL):
 		damage *= 1.0 + crit_chance * MERC_CRIT_SHARE * (get_drone_crit_mult() - 1.0)
@@ -360,6 +423,19 @@ func get_drone_average_damage() -> float:
 #endregion
 
 #region - METAL CUBES
+func is_metal(cube_type: CubeTypeData) -> bool:
+	return cube_type == COPPER_TYPE or cube_type == SILVER_TYPE or cube_type == GOLDEN_TYPE
+
+func get_metal_chance_mult() -> float:
+	#Prospecting: Copper, Silver and Golden Cubes show up more often
+	return PROSPECTING_MULT if has_skill(PROSPECTING_SKILL) else 1.0
+
+func get_type_hp_mult(cube_type: CubeTypeData) -> float:
+	#Smelting: metal cubes are easier to break
+	if is_metal(cube_type) and has_skill(SMELTING_SKILL):
+		return cube_type.hp_mult * SMELTING_HP_MULT
+	return cube_type.hp_mult
+
 func has_burst_for(cube_type: CubeTypeData) -> bool:
 	#Copper, Silver and Gold Bursts make those cubes explode like Explosive Cubes
 	if cube_type == COPPER_TYPE:
@@ -375,9 +451,16 @@ func has_burst_for(cube_type: CubeTypeData) -> bool:
 func get_max_grid_size() -> int:
 	return run_number * 2 + 1
 
+func get_run_shards(run: int) -> int:
+	#a finished run pays its number in Core Shards, plus Offering's bonus
+	var shards := run
+	if has_skill(OFFERING_SKILL):
+		shards += OFFERING_SHARDS
+	return shards * DEBUG_SHARDS_MULT
+
 func complete_run() -> void:
 	run_waiting = true
-	var earned := run_number * DEBUG_SHARDS_MULT
+	var earned := get_run_shards(run_number)
 	core_shards += earned
 	cycle_shards_earned += earned
 	core_shards_changed.emit(core_shards)
@@ -405,7 +488,10 @@ func can_collapse() -> bool:
 	return run_waiting and run_number >= COLLAPSE_MIN_RUN
 
 func get_collapse_reward() -> int:
-	return floori(sqrt(float(cycle_shards_earned)))
+	var reward := sqrt(float(cycle_shards_earned))
+	if has_skill(HALLOWED_RADIATION_SKILL):
+		reward *= HALLOWED_RADIATION_MULT
+	return floori(reward)
 
 func get_kept_perks() -> Array[SkillNodeData]:
 	#owned perks that survive a Collapse on their own (Religious and Religious + Militant bridges)
@@ -415,31 +501,39 @@ func get_kept_perks() -> Array[SkillNodeData]:
 			kept.append(skill)
 	return kept
 
-func get_reliquary_pick_count() -> int:
-	#Reliquary keeps one perk, Reliquary II a second one
-	if not has_skill(RELIQUARY_SKILL):
-		return 0
-	return 2 if has_skill(RELIQUARY_II_SKILL) else 1
+func get_reliquary_slots() -> Array[Vector2i]:
+	#each Reliquary you own keeps one perk from its own range of tiers (min, max)
+	var slots: Array[Vector2i] = []
+	for i in RELIQUARY_SKILLS.size():
+		if has_skill(RELIQUARY_SKILLS[i]):
+			slots.append(RELIQUARY_TIERS[i])
+	return slots
 
-func get_reliquary_options() -> Array[SkillNodeData]:
-	#owned low-tier Militant or Economic perks that Reliquary could save
+func get_reliquary_options(tiers: Vector2i) -> Array[SkillNodeData]:
+	#owned Militant or Economic perks in that tier range that a Reliquary could save
 	var options: Array[SkillNodeData] = []
-	if not has_skill(RELIQUARY_SKILL):
-		return options
 	for skill in all_skills:
-		if skill.tier > RELIQUARY_MAX_TIER or skill.is_bridge() or skill.is_kept_through_collapse():
+		if skill.tier < tiers.x or skill.tier > tiers.y:
 			continue
-		if not has_skill(skill):
+		if skill.is_bridge() or skill.is_kept_through_collapse() or not has_skill(skill):
 			continue
 		if skill == CLICKER_DRONE_SKILL and has_skill(FAITHFUL_DRONES_SKILL):
 			continue
 		options.append(skill)
 	return options
 
+func get_tithe_skill() -> SkillNodeData:
+	#the highest Tithe you own, or null
+	for i in range(TITHE_SKILLS.size() - 1, -1, -1):
+		if has_skill(TITHE_SKILLS[i]):
+			return TITHE_SKILLS[i]
+	return null
+
 func get_tithe_credits() -> float:
-	if has_skill(TITHE_II_SKILL):
-		return credits * TITHE_II_KEEP_FRACTION
-	return credits * TITHE_KEEP_FRACTION if has_skill(TITHE_SKILL) else 0.0
+	var tithe := get_tithe_skill()
+	if tithe == null:
+		return 0.0
+	return credits * TITHE_FRACTIONS[TITHE_SKILLS.find(tithe)]
 
 func get_kept_drone_count() -> int:
 	#Eternal Swarm keeps every drone bought, Crusading Swarm keeps half (rounded up)
@@ -459,11 +553,12 @@ func collapse(reliquary_picks: Array[StringName] = []) -> void:
 		kept_skills.append(skill.id)
 	if has_skill(FAITHFUL_DRONES_SKILL):
 		kept_skills.append(CLICKER_DRONE_SKILL.id)
-	var picks_left := get_reliquary_pick_count()
-	for skill in get_reliquary_options():
-		if picks_left > 0 and skill.id in reliquary_picks:
-			kept_skills.append(skill.id)
-			picks_left -= 1
+	#each Reliquary keeps at most one of the picks, from its own tier range
+	for slot in get_reliquary_slots():
+		for skill in get_reliquary_options(slot):
+			if skill.id in reliquary_picks:
+				kept_skills.append(skill.id)
+				break
 	var kept_credits := get_tithe_credits()
 	var kept_drones := get_kept_drone_count()
 
@@ -480,6 +575,12 @@ func collapse(reliquary_picks: Array[StringName] = []) -> void:
 		upgrade_levels[BUY_DRONE_UPGRADE.id] = kept_drones
 	unlocked_skills = kept_skills
 	run_number = 1
+	if has_skill(PILGRIMAGE_SKILL):
+		#Pilgrimage skips the first runs, but still pays their Core Shards
+		for run in range(1, PILGRIMAGE_START_RUN):
+			core_shards += get_run_shards(run)
+		cycle_shards_earned = core_shards
+		run_number = PILGRIMAGE_START_RUN
 	run_waiting = false
 	run_abandoned = false
 	current_grid_size = 0

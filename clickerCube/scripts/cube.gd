@@ -9,6 +9,12 @@ signal damaged(amount: float)
 
 #region - CONSTS
 const BLACK_HOLE_SCENE: PackedScene = preload("res://scenes/black_hole.tscn")
+const BURN_GLOW_COLOR := Color(1.0, 0.35, 0.05, 0.45)
+#endregion
+
+#region - STATIC
+#one glow shared by every burning cube, drawn over its normal material
+static var burn_overlay: StandardMaterial3D
 #endregion
 
 #region - EXPORTS
@@ -65,6 +71,19 @@ func become_black_hole() -> void:
 	var click_area := SphereShape3D.new()
 	click_area.radius = black_hole_click_radius
 	collision_shape.shape = click_area
+
+func set_burning(value: bool) -> void:
+	#burning cubes glow orange on top of their own material
+	mesh.material_overlay = get_burn_overlay() if value else null
+
+static func get_burn_overlay() -> StandardMaterial3D:
+	if burn_overlay == null:
+		burn_overlay = StandardMaterial3D.new()
+		burn_overlay.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		burn_overlay.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		burn_overlay.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		burn_overlay.albedo_color = BURN_GLOW_COLOR
+	return burn_overlay
 
 func take_damage(amount: float) -> bool:
 	#the cube takes damage unless it is already broken

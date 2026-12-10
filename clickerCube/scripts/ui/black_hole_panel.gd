@@ -16,6 +16,9 @@ class_name BlackHolePanel
 @export var fade_in_time: float = 0.25
 @export var cap_label_width: float = 190.0
 @export var raise_button_width: float = 190.0
+##the Collapse dialog's text wraps at this width
+@export var collapse_text_width: float = 480.0
+@export var reliquary_label_width: float = 220.0
 #endregion
 
 #region - ONREADY
@@ -29,28 +32,27 @@ class_name BlackHolePanel
 @onready var close_button: Button = %CloseButton
 @onready var confirm_collapse: ConfirmationDialog = $ConfirmCollapse
 @onready var collapse_text: Label = $ConfirmCollapse/Content/CollapseText
-@onready var reliquary_row: HBoxContainer = $ConfirmCollapse/Content/ReliquaryRow
-@onready var reliquary_choice: OptionButton = $ConfirmCollapse/Content/ReliquaryRow/ReliquaryChoice
-@onready var reliquary_row_2: HBoxContainer = $ConfirmCollapse/Content/ReliquaryRow2
-@onready var reliquary_choice_2: OptionButton = $ConfirmCollapse/Content/ReliquaryRow2/ReliquaryChoice2
+@onready var reliquary_rows: VBoxContainer = $ConfirmCollapse/Content/ReliquaryRows
 #endregion
 
 #region - VARS
 var cap_labels: Dictionary[UpgradeData, Label] = {}
 var raise_buttons: Dictionary[UpgradeData, Button] = {}
 var fade_tween: Tween
+#one choice per Reliquary you own, filled each time the Collapse dialog opens
+var reliquary_choices: Array[OptionButton] = []
 #endregion
 
 func _ready() -> void:
 	hide()
 	#the dialog's own text would sit on top of the Content node, so CollapseText is used instead
 	confirm_collapse.dialog_text = ""
+	collapse_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	collapse_text.custom_minimum_size.x = collapse_text_width
 	dim.gui_input.connect(_on_dim_input)
 	close_button.pressed.connect(close)
 	collapse_button.pressed.connect(_on_collapse_pressed)
 	confirm_collapse.confirmed.connect(_on_collapse_confirmed)
-	reliquary_choice.item_selected.connect(_on_reliquary_selected.bind(reliquary_choice))
-	reliquary_choice_2.item_selected.connect(_on_reliquary_selected.bind(reliquary_choice_2))
 	GameState.radiation_changed.connect(refresh.unbind(1))
 	GameState.upgrades_changed.connect(refresh)
 	GameState.run_completed.connect(refresh.unbind(1))
@@ -177,6 +179,8 @@ func get_kept_lines() -> PackedStringArray:
 		lines.append(", ".join(perk_names))
 	if GameState.has_skill(GameState.FAITHFUL_DRONES_SKILL):
 		lines.append("Clicker Drones (Faithful Drones)")
+	if GameState.has_skill(GameState.PILGRIMAGE_SKILL):
+		lines.append("You start on run %d (Pilgrimage)" % GameState.PILGRIMAGE_START_RUN)
 	var kept_drones := GameState.get_kept_drone_count()
 	if kept_drones > 0:
 		var swarm: SkillNodeData = GameState.CRUSADING_SWARM_SKILL
@@ -185,42 +189,41 @@ func get_kept_lines() -> PackedStringArray:
 		lines.append("%d of %d bought drones (%s)" % [
 			kept_drones, GameState.get_level(GameState.BUY_DRONE_UPGRADE), swarm.display_name])
 	if GameState.get_tithe_credits() > 0.0:
-		var tithe: SkillNodeData = GameState.TITHE_SKILL
-		if GameState.has_skill(GameState.TITHE_II_SKILL):
-			tithe = GameState.TITHE_II_SKILL
-		lines.append("%s credits (%s)" % [NumFormat.short(GameState.get_tithe_credits()), tithe.display_name])
+		lines.append("%s credits (%s)" % [NumFormat.short(GameState.get_tithe_credits()), GameState.get_tithe_skill().display_name])
 	return lines
 
 func fill_reliquary_choices() -> void:
-	#shown when you own Reliquary and have a low-tier Militant or Economic perk it can keep;
-	#Reliquary II adds a second row when there are two or more to choose from
-	var options := GameState.get_reliquary_options()
-	for choice: OptionButton in [reliquary_choice, reliquary_choice_2]:
-		choice.clear()
+	#one row per Reliquary you own that has an owned Militant or Economic perk in its tier range
+	for row in reliquary_rows.get_children():
+		#removed right away, so the dialog sizes itself without the old rows
+		reliquary_rows.remove_child(row)
+		row.queue_free()
+	reliquary_choices.clear()
+	var slots := GameState.get_reliquary_slots()
+	for i in slots.size():
+		var options := GameState.get_reliquary_options(slots[i])
+		if options.is_empty():
+			continue
+		var choice := OptionButton.new()
+		choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		for skill in options:
 			choice.add_item(skill.display_name)
 			choice.set_item_metadata(choice.item_count - 1, skill.id)
-	reliquary_row.visible = not options.is_empty()
-	reliquary_row_2.visible = GameState.get_reliquary_pick_count() >= 2 and options.size() >= 2
-	if reliquary_row_2.visible:
-		reliquary_choice_2.select(1)
-
-func _on_reliquary_selected(_index: int, changed: OptionButton) -> void:
-	#both rows can't keep the same perk, so the other row moves on to the next one
-	if not reliquary_row_2.visible or reliquary_choice.selected != reliquary_choice_2.selected:
-		return
-	var other := reliquary_choice_2 if changed == reliquary_choice else reliquary_choice
-	other.select((other.selected + 1) % other.item_count)
+		var label := Label.new()
+		label.custom_minimum_size.x = reliquary_label_width
+		label.text = "%s keeps (tier %d-%d):" % [GameState.RELIQUARY_SKILLS[i].display_name, slots[i].x, slots[i].y]
+		var row := HBoxContainer.new()
+		row.add_child(label)
+		row.add_child(choice)
+		reliquary_rows.add_child(row)
+		reliquary_choices.append(choice)
 
 func get_reliquary_picks() -> Array[StringName]:
 	var picks: Array[StringName] = []
-	add_reliquary_pick(picks, reliquary_row, reliquary_choice)
-	add_reliquary_pick(picks, reliquary_row_2, reliquary_choice_2)
+	for choice in reliquary_choices:
+		if choice.selected >= 0:
+			picks.append(choice.get_item_metadata(choice.selected))
 	return picks
-
-func add_reliquary_pick(picks: Array[StringName], row: HBoxContainer, choice: OptionButton) -> void:
-	if row.visible and choice.selected >= 0:
-		picks.append(choice.get_item_metadata(choice.selected))
 
 func _on_collapse_confirmed() -> void:
 	hide()

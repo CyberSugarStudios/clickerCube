@@ -1,15 +1,14 @@
 [gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://rwd6pyq1ha73"]
 
 [ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_fc65n"]
-[ext_resource type="Resource" uid="uid://do8u4u2c6frx0" path="res://resources/skills/splash_damage.tres" id="3_s0dvn"]
-[ext_resource type="Resource" uid="uid://b3adompjf0v7b" path="res://resources/skills/clicker_drone.tres" id="4_2one0"]
+[ext_resource type="Resource" uid="uid://s0twdixoybq6" path="res://resources/skills/tri_tethers.tres" id="2_trite"]
 
 [resource]
 script = ExtResource("1_fc65n")
 id = &"drone_splash"
 display_name = "Explosive Drones"
 description = "Your drones click more slowly, but each hit also damages all surrounding blocks."
-tier = 7
-cost = 4
-prereqs = Array[ExtResource("1_fc65n")]([ExtResource("3_s0dvn"), ExtResource("4_2one0")])
+tier = 9
+cost = 6
+prereqs = Array[ExtResource("1_fc65n")]([ExtResource("2_trite")])
 metadata/_custom_type_script = "uid://cl8wswtdujur6"
