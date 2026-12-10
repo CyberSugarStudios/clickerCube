@@ -17,7 +17,10 @@ class_name BlackHolePanel
 @export var cap_label_width: float = 190.0
 @export var raise_button_width: float = 190.0
 ##the Collapse dialog's text wraps at this width
-@export var collapse_text_width: float = 480.0
+@export var collapse_text_width: float = 720.0
+##room for the Collapse dialog's title bar, buttons and a gap at the screen edges;
+##past that, its text scrolls instead of pushing the dialog off the screen
+@export var collapse_dialog_margin: float = 170.0
 @export var reliquary_label_width: float = 220.0
 #endregion
 
@@ -31,8 +34,10 @@ class_name BlackHolePanel
 @onready var caps_list: VBoxContainer = %CapsList
 @onready var close_button: Button = %CloseButton
 @onready var confirm_collapse: ConfirmationDialog = $ConfirmCollapse
-@onready var collapse_text: Label = $ConfirmCollapse/Content/CollapseText
-@onready var reliquary_rows: VBoxContainer = $ConfirmCollapse/Content/ReliquaryRows
+@onready var collapse_scroll: ScrollContainer = $ConfirmCollapse/Content
+@onready var collapse_layout: VBoxContainer = $ConfirmCollapse/Content/Layout
+@onready var collapse_text: Label = $ConfirmCollapse/Content/Layout/CollapseText
+@onready var reliquary_rows: VBoxContainer = $ConfirmCollapse/Content/Layout/ReliquaryRows
 #endregion
 
 #region - VARS
@@ -157,8 +162,18 @@ func _on_collapse_pressed() -> void:
 	#filled in as it opens, so it always matches what you own right now
 	collapse_text.text = get_collapse_text()
 	fill_reliquary_choices()
+	fit_collapse_dialog()
 	confirm_collapse.reset_size()
 	confirm_collapse.popup_centered()
+
+func fit_collapse_dialog() -> void:
+	#measure the wrapped text at its real width, then let the dialog grow only as tall as the screen allows
+	collapse_text.size = Vector2(collapse_text_width, collapse_text.size.y)
+	collapse_text.update_minimum_size()
+	var content_height := collapse_layout.get_combined_minimum_size().y
+	var max_height := get_viewport_rect().size.y - collapse_dialog_margin
+	collapse_scroll.custom_minimum_size.y = clampf(content_height, 0.0, max_height)
+	collapse_scroll.scroll_vertical = 0
 
 func get_collapse_text() -> String:
 	var currency := GameState.COLLAPSE_CURRENCY_NAME

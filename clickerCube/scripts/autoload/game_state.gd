@@ -370,9 +370,17 @@ func has_skill(skill: SkillNodeData) -> bool:
 
 func prereqs_met(skill: SkillNodeData) -> bool:
 	for required: SkillNodeData in skill.prereqs:
-		if not has_skill(required):
+		if not counts_as_prereq(required):
 			return false
 	return true
+
+func counts_as_prereq(skill: SkillNodeData) -> bool:
+	#an owned perk only unlocks the next one if its own chain is complete, so a perk kept by Reliquary
+	#(or a Clicker Drone kept by Faithful Drones) doesn't open the rest of its tree on its own.
+	#Religious and Religious + Militant perks always count, since a Collapse never takes them away.
+	if not has_skill(skill):
+		return false
+	return skill.is_kept_through_collapse() or prereqs_met(skill)
 
 func can_buy_skill(skill: SkillNodeData) -> bool:
 	return not has_skill(skill) and prereqs_met(skill) and core_shards >= skill.cost

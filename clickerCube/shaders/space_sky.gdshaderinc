@@ -1,11 +1,18 @@
 // Shared by space_sky (the background) and black_hole (which shows the same sky, bent).
 // Tune the sky here, so the background and the black hole always match.
 
-// Colours
+// Colors
 uniform vec3 space_color : source_color = vec3(0.004, 0.004, 0.012);
-uniform vec3 nebula_color_a : source_color = vec3(0.35, 0.05, 0.45);
-uniform vec3 nebula_color_b : source_color = vec3(0.05, 0.25, 0.55);
 uniform float nebula_strength : hint_range(0.0, 2.0) = 0.6;
+// The nebula uses every color: big regions of the sky each take a different hue,
+// and the whole color wheel turns very slowly over time.
+uniform float nebula_brightness : hint_range(0.0, 1.0) = 0.2;
+uniform float nebula_saturation : hint_range(0.0, 1.0) = 0.85;
+// How much of the color wheel the sky shows at once (1 is every color, more repeats them).
+uniform float hue_spread : hint_range(0.0, 3.0) = 1.0;
+// Seconds for the colors to turn once around the wheel. Use a number that divides 3600 evenly
+// (120, 240, 300, 600...): Godot's clock restarts every hour, and other numbers make the colors jump then.
+uniform float hue_cycle_seconds : hint_range(60.0, 1200.0) = 300.0;
 uniform float nebula_scale : hint_range(0.5, 8.0) = 2.0;
 
 // Stars
@@ -63,12 +70,26 @@ float star_layer(vec3 dir, float density, float amount) {
 	return glow * (0.3 + 0.7 * hash13(cell + 9.0));
 }
 
-// The colour of space in one direction (already turned into the grid's own space).
+// A smooth color wheel: 0 is red, then yellow, green, cyan, blue, magenta, and red again at 1.
+vec3 hue_color(float hue) {
+	vec3 rgb = 0.5 + 0.5 * cos(TAU * (hue - vec3(0.0, 1.0 / 3.0, 2.0 / 3.0)));
+	// The wheel is made in screen colors; shaders work in linear light, so convert it to keep it vivid.
+	rgb = pow(rgb, vec3(2.2));
+	// Greens and yellows look brighter than blues at the same strength, so even them out.
+	float luma = dot(rgb, vec3(0.299, 0.587, 0.114));
+	rgb *= mix(1.0, 0.3 / max(luma, 0.1), 0.6);
+	return mix(vec3(dot(rgb, vec3(0.299, 0.587, 0.114))), rgb, nebula_saturation);
+}
+
+// The color of space in one direction (already turned into the grid's own space).
 vec3 space_color_at(vec3 dir) {
 	float clouds = fbm(dir * nebula_scale);
 	float detail = fbm(dir * nebula_scale * 3.0 + vec3(7.3));
 	float dust = smoothstep(0.45, 0.75, clouds) * (0.6 + 0.4 * detail);
-	vec3 nebula = mix(nebula_color_a, nebula_color_b, smoothstep(0.3, 0.7, detail)) * dust * nebula_strength;
+	// Large soft regions pick the hue, the cloud detail varies it a little, and time slowly turns it.
+	float regions = fbm(dir * nebula_scale * 0.5 + vec3(19.1));
+	float hue = (regions - 0.5) * 2.0 * hue_spread + detail * 0.15 + TIME / hue_cycle_seconds;
+	vec3 nebula = hue_color(hue) * nebula_brightness * dust * nebula_strength;
 
 	float stars = star_layer(dir, star_density, star_amount);
 	stars += star_layer(dir, star_density * 2.5, star_amount * 0.7) * 0.5;
