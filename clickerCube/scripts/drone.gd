@@ -111,8 +111,13 @@ func _process(delta: float) -> void:
 func is_core(cube: Cube) -> bool:
 	return cube.position.length() < 0.01
 
-func is_valid_cube(cube: Cube) -> bool:
-	return is_instance_valid(cube) and not cube.is_broken and not cube.is_locked
+func is_valid_cube(cube: Variant) -> bool:
+	#untyped on purpose: Restart and Abandon free every cube, and passing a freed cube
+	#as a Cube argument is an error before this check could even run
+	if not is_instance_valid(cube):
+		return false
+	var checked := cube as Cube
+	return checked != null and not checked.is_broken and not checked.is_locked
 
 func pick_target() -> void:
 	var claimed := get_claimed_targets()
@@ -145,8 +150,9 @@ func pick_beam_targets(count: int) -> Array[Cube]:
 	return targets
 
 func has_invalid_beam_target() -> bool:
-	for cube in beam_targets:
-		if not is_valid_cube(cube):
+	#by index, so a freed cube goes straight to is_valid_cube
+	for i in beam_targets.size():
+		if not is_valid_cube(beam_targets[i]):
 			return true
 	return false
 
@@ -312,9 +318,9 @@ func tick_click(delta: float) -> void:
 		return
 	click_timer = GameState.drone_click_interval
 	#every beam hits its own cube; beams that doubled up on the target hit it again
-	for cube in beam_targets:
-		if is_valid_cube(cube):
-			hit(cube)
+	for i in beam_targets.size():
+		if is_valid_cube(beam_targets[i]):
+			hit(beam_targets[i])
 
 func hit(cube: Cube) -> void:
 	var is_crit := GameState.roll_drone_crit()
