@@ -127,9 +127,10 @@ const LONG_VIGIL_EFFICIENCY: float = 0.1
 #each Tithe keeps this share of your credits through a Collapse; the highest one you own counts
 const TITHE_SKILLS: Array[SkillNodeData] = [TITHE_SKILL, TITHE_II_SKILL, TITHE_III_SKILL]
 const TITHE_FRACTIONS: Array[float] = [0.05, 0.25, 0.5]
-#each Reliquary keeps one Militant or Economic perk from its own range of tiers (min, max)
+#each Reliquary keeps one Militant or Economic perk from its own band of tiers (min, max).
+#A pick from Reliquary II or III must build on a perk that is also kept, at the top of the band below
 const RELIQUARY_SKILLS: Array[SkillNodeData] = [RELIQUARY_SKILL, RELIQUARY_II_SKILL, RELIQUARY_III_SKILL]
-const RELIQUARY_TIERS: Array[Vector2i] = [Vector2i(1, 2), Vector2i(3, 5), Vector2i(6, 9)]
+const RELIQUARY_TIERS: Array[Vector2i] = [Vector2i(1, 3), Vector2i(4, 6), Vector2i(7, 9)]
 const OFFERING_SHARDS: int = 1
 const PILGRIMAGE_START_RUN: int = 3
 const HALLOWED_RADIATION_MULT: float = 1.25
@@ -369,18 +370,11 @@ func has_skill(skill: SkillNodeData) -> bool:
 	return skill.id in unlocked_skills
 
 func prereqs_met(skill: SkillNodeData) -> bool:
+	#kept perks count right away; Reliquary only lets you keep perks whose chain below is kept too
 	for required: SkillNodeData in skill.prereqs:
-		if not counts_as_prereq(required):
+		if not has_skill(required):
 			return false
 	return true
-
-func counts_as_prereq(skill: SkillNodeData) -> bool:
-	#an owned perk only unlocks the next one if its own chain is complete, so a perk kept by Reliquary
-	#(or a Clicker Drone kept by Faithful Drones) doesn't open the rest of its tree on its own.
-	#Religious and Religious + Militant perks always count, since a Collapse never takes them away.
-	if not has_skill(skill):
-		return false
-	return skill.is_kept_through_collapse() or prereqs_met(skill)
 
 func can_buy_skill(skill: SkillNodeData) -> bool:
 	return not has_skill(skill) and prereqs_met(skill) and core_shards >= skill.cost
@@ -509,26 +503,41 @@ func get_kept_perks() -> Array[SkillNodeData]:
 			kept.append(skill)
 	return kept
 
-func get_reliquary_slots() -> Array[Vector2i]:
-	#each Reliquary you own keeps one perk from its own range of tiers (min, max)
-	var slots: Array[Vector2i] = []
-	for i in RELIQUARY_SKILLS.size():
-		if has_skill(RELIQUARY_SKILLS[i]):
-			slots.append(RELIQUARY_TIERS[i])
-	return slots
+func get_base_kept_ids() -> Array[StringName]:
+	#what a Collapse keeps before any Reliquary: Religious and bridge perks, and Clicker Drone with Faithful Drones
+	var kept: Array[StringName] = []
+	for skill in get_kept_perks():
+		kept.append(skill.id)
+	if has_skill(FAITHFUL_DRONES_SKILL) and not kept.has(CLICKER_DRONE_SKILL.id):
+		kept.append(CLICKER_DRONE_SKILL.id)
+	return kept
 
-func get_reliquary_options(tiers: Vector2i) -> Array[SkillNodeData]:
-	#owned Militant or Economic perks in that tier range that a Reliquary could save
+func get_reliquary_options(reliquary: int, kept: Array[StringName]) -> Array[SkillNodeData]:
+	#owned Militant or Economic perks in this Reliquary's band that it may keep, given what's already kept
+	#(the base perks plus the picks of the Reliquaries below it)
 	var options: Array[SkillNodeData] = []
+	var tiers := RELIQUARY_TIERS[reliquary]
+	var below_top := RELIQUARY_TIERS[reliquary - 1].y if reliquary > 0 else 0
 	for skill in all_skills:
 		if skill.tier < tiers.x or skill.tier > tiers.y:
 			continue
 		if skill.is_bridge() or skill.is_kept_through_collapse() or not has_skill(skill):
 			continue
-		if skill == CLICKER_DRONE_SKILL and has_skill(FAITHFUL_DRONES_SKILL):
+		if kept.has(skill.id) or not builds_on_kept(skill, below_top, kept):
 			continue
 		options.append(skill)
 	return options
+
+func builds_on_kept(skill: SkillNodeData, below_top: int, kept: Array[StringName]) -> bool:
+	#follows the prerequisites down to the first perk at or below the band below (tier 3 for Reliquary II,
+	#tier 6 for Reliquary III); that perk must be kept. Reliquary I has no band below, so anything goes
+	for required: SkillNodeData in skill.prereqs:
+		if required.tier <= below_top:
+			if not kept.has(required.id):
+				return false
+		elif not builds_on_kept(required, below_top, kept):
+			return false
+	return true
 
 func get_tithe_skill() -> SkillNodeData:
 	#the highest Tithe you own, or null
@@ -556,15 +565,13 @@ func collapse(reliquary_picks: Array[StringName] = []) -> void:
 	if not can_collapse():
 		return
 	#work out everything that stays before anything is reset
-	var kept_skills: Array[StringName] = []
-	for skill in get_kept_perks():
-		kept_skills.append(skill.id)
-	if has_skill(FAITHFUL_DRONES_SKILL):
-		kept_skills.append(CLICKER_DRONE_SKILL.id)
-	#each Reliquary keeps at most one of the picks, from its own tier range
-	for slot in get_reliquary_slots():
-		for skill in get_reliquary_options(slot):
-			if skill.id in reliquary_picks:
+	var kept_skills := get_base_kept_ids()
+	#reliquary_picks holds one perk id per Reliquary, lowest first; each is checked against what's kept below it
+	for i in mini(RELIQUARY_SKILLS.size(), reliquary_picks.size()):
+		if not has_skill(RELIQUARY_SKILLS[i]):
+			continue
+		for skill in get_reliquary_options(i, kept_skills):
+			if skill.id == reliquary_picks[i]:
 				kept_skills.append(skill.id)
 				break
 	var kept_credits := get_tithe_credits()

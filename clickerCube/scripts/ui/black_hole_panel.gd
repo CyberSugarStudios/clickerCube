@@ -44,8 +44,8 @@ class_name BlackHolePanel
 var cap_labels: Dictionary[UpgradeData, Label] = {}
 var raise_buttons: Dictionary[UpgradeData, Button] = {}
 var fade_tween: Tween
-#one choice per Reliquary you own, filled each time the Collapse dialog opens
-var reliquary_choices: Array[OptionButton] = []
+#one choice per Reliquary you own, by Reliquary (0 is Reliquary I), filled each time the Collapse dialog opens
+var reliquary_choices: Dictionary[int, OptionButton] = {}
 #endregion
 
 func _ready() -> void:
@@ -208,36 +208,67 @@ func get_kept_lines() -> PackedStringArray:
 	return lines
 
 func fill_reliquary_choices() -> void:
-	#one row per Reliquary you own that has an owned Militant or Economic perk in its tier range
+	#one row per Reliquary you own; its list is filled by refresh_reliquary_options
 	for row in reliquary_rows.get_children():
 		#removed right away, so the dialog sizes itself without the old rows
 		reliquary_rows.remove_child(row)
 		row.queue_free()
 	reliquary_choices.clear()
-	var slots := GameState.get_reliquary_slots()
-	for i in slots.size():
-		var options := GameState.get_reliquary_options(slots[i])
-		if options.is_empty():
+	for i in GameState.RELIQUARY_SKILLS.size():
+		if not GameState.has_skill(GameState.RELIQUARY_SKILLS[i]):
 			continue
+		var tiers := GameState.RELIQUARY_TIERS[i]
 		var choice := OptionButton.new()
 		choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		for skill in options:
-			choice.add_item(skill.display_name)
-			choice.set_item_metadata(choice.item_count - 1, skill.id)
+		choice.item_selected.connect(_on_reliquary_selected.bind(i))
 		var label := Label.new()
 		label.custom_minimum_size.x = reliquary_label_width
-		label.text = "%s keeps (tier %d-%d):" % [GameState.RELIQUARY_SKILLS[i].display_name, slots[i].x, slots[i].y]
+		label.text = "%s keeps (tier %d-%d):" % [GameState.RELIQUARY_SKILLS[i].display_name, tiers.x, tiers.y]
 		var row := HBoxContainer.new()
 		row.add_child(label)
 		row.add_child(choice)
 		reliquary_rows.add_child(row)
-		reliquary_choices.append(choice)
+		reliquary_choices[i] = choice
+	refresh_reliquary_options(0)
+
+func refresh_reliquary_options(first: int) -> void:
+	#each Reliquary's list depends on what the ones below it keep, so rebuild from the changed one upward
+	var kept := GameState.get_base_kept_ids()
+	for i in reliquary_choices:
+		var choice := reliquary_choices[i]
+		if i >= first:
+			var previous := get_choice_id(choice)
+			choice.clear()
+			for skill in GameState.get_reliquary_options(i, kept):
+				choice.add_item(skill.display_name)
+				choice.set_item_metadata(choice.item_count - 1, skill.id)
+				if skill.id == previous:
+					choice.select(choice.item_count - 1)
+			choice.disabled = choice.item_count == 0
+			if choice.item_count == 0:
+				choice.add_item("Nothing it can keep")
+				choice.set_item_metadata(0, &"")
+			elif choice.selected < 0:
+				choice.select(0)
+		var picked := get_choice_id(choice)
+		if picked != &"":
+			kept.append(picked)
+
+func get_choice_id(choice: OptionButton) -> StringName:
+	if choice.selected < 0:
+		return &""
+	var id: Variant = choice.get_item_metadata(choice.selected)
+	return id if id is StringName else &""
+
+func _on_reliquary_selected(_index: int, reliquary: int) -> void:
+	refresh_reliquary_options(reliquary + 1)
 
 func get_reliquary_picks() -> Array[StringName]:
+	#one id per Reliquary, lowest first; empty where there's no pick
 	var picks: Array[StringName] = []
-	for choice in reliquary_choices:
-		if choice.selected >= 0:
-			picks.append(choice.get_item_metadata(choice.selected))
+	picks.resize(GameState.RELIQUARY_SKILLS.size())
+	for i in reliquary_choices:
+		picks[i] = get_choice_id(reliquary_choices[i])
 	return picks
 
 func _on_collapse_confirmed() -> void:

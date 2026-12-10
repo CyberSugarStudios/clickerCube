@@ -7,7 +7,7 @@
 script = ExtResource("1_rlqii")
 id = &"reliquary_ii"
 display_name = "Reliquary II"
-description = "When you Collapse, also keep one tier 3-5 Militant or Economic perk of your choice."
+description = "When you Collapse, also keep one tier 4-6 Militant or Economic perk. It must build on a tier 3 perk you also keep (from Reliquary or Faithful Drones)."
 faction = 0
 tier = 7
 cost = 6
