@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://w4ysmy0ap5t0"]
 
-[ext_resource type="Script" path="res://scripts/ui/black_hole_panel.gd" id="1_bhpsc"]
+[ext_resource type="Script" uid="uid://k33a0x1pfj2e" path="res://scripts/ui/black_hole_panel.gd" id="1_bhpsc"]
 [ext_resource type="Script" uid="uid://bq12hl8w5hnj5" path="res://scripts/data/upgrade_data.gd" id="2_updat"]
 [ext_resource type="Resource" uid="uid://ckyvyfos60h24" path="res://resources/upgrades/crit_chance.tres" id="3_crits"]
 [ext_resource type="Resource" uid="uid://b4vo6h271txj3" path="res://resources/upgrades/splash_strength.tres" id="4_splsh"]
