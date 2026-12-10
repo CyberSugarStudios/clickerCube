@@ -20,6 +20,8 @@ const HOVER_FILL_TINT: float = 0.2
 const PRESSED_FILL_TINT: float = 0.35
 const HOVER_GLOW_SIZE: int = 5
 const SYMBOL_RADIUS: float = 6.0
+#perk tooltips wrap at this width, so long descriptions don't run off the screen
+const TOOLTIP_WIDTH: float = 320.0
 const MARGIN_X: float = 8.0
 const MARGIN_Y: float = 2.0
 const FONT_COLORS: Array[StringName] = [&"font_color", &"font_hover_color", &"font_pressed_color",
@@ -104,6 +106,15 @@ func build_tooltip() -> String:
 	if skill.is_kept_through_collapse():
 		info += "\nKept through Collapse"
 	return info
+
+func _make_custom_tooltip(for_text: String) -> Object:
+	#a wrapping label in the theme's tooltip style
+	var label := Label.new()
+	label.theme_type_variation = &"TooltipLabel"
+	label.text = for_text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size.x = TOOLTIP_WIDTH
+	return label
 
 func _draw() -> void:
 	#the faction symbol sits on the pip's top edge, so factions don't rely on color alone

@@ -7,7 +7,7 @@
 script = ExtResource("1_incen")
 id = &"incendiary_clicks"
 display_name = "Incendiary Clicks"
-description = "Clicked cubes catch fire, taking 25% of the click's damage every second for 3 seconds. Fire has a small chance to spread to touching cubes."
+description = "Clicked cubes catch fire, taking 50% of the click's damage every second for 6 seconds. Fire has a small chance to spread to touching cubes."
 tier = 2
 prereqs = Array[ExtResource("1_incen")]([ExtResource("2_explo")])
 metadata/_custom_type_script = "uid://cl8wswtdujur6"

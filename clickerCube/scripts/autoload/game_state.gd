@@ -50,8 +50,8 @@ const INCENDIARY_DRONES_SKILL: SkillNodeData = preload("res://resources/skills/i
 const FIERY_EXPLOSIONS_SKILL: SkillNodeData = preload("res://resources/skills/fiery_explosions.tres")
 const SCORCHED_EARTH_SKILL: SkillNodeData = preload("res://resources/skills/scorched_earth.tres")
 #a burning cube takes this share of the igniting hit's damage every second
-const BURN_DPS_FRACTION: float = 0.25
-const BURN_DURATION: float = 3.0
+const BURN_DPS_FRACTION: float = 0.5
+const BURN_DURATION: float = 6.0
 const BURN_TICK: float = 0.5
 #chance on each burn tick to set one touching cube on fire
 const BURN_SPREAD_CHANCE: float = 0.08
@@ -144,7 +144,7 @@ const BULK_DISCOUNT_MULT: float = 0.9
 #every Radiation ever earned, even if it's spent, adds this much damage, credits and offline efficiency
 const RADIATION_BONUS_PER: float = 0.01
 const COLLAPSE_MIN_RUN: int = 10
-const COLLAPSE_CURRENCY_NAME: String = "Hawking Radiation"
+const COLLAPSE_CURRENCY_NAME: String = "Radiation"
 const BASE_OFFLINE_EFFICIENCY: float = 0.25
 const BASE_OFFLINE_HOURS: float = 1.0
 const OFFLINE_TIME_UPGRADE: UpgradeData = preload("res://resources/upgrades/offline_time.tres")

@@ -7,7 +7,7 @@
 script = ExtResource("1_fiery")
 id = &"fiery_explosions"
 display_name = "Fiery Explosions"
-description = "Every cube hit by an explosion catches fire."
+description = "Every cube hit by an explosion catches fire, burning for 50% of the explosion's damage every second."
 tier = 7
 cost = 4
 prereqs = Array[ExtResource("1_fiery")]([ExtResource("2_dualt")])

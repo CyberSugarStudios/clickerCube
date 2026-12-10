@@ -21,6 +21,8 @@ static var burn_overlay: StandardMaterial3D
 @export var max_hp: float = 10
 @export var credit_reward: float = 10
 @export var locked_material: Material
+##plain cubes with no special type use this; it's a light white-gray
+@export var base_material: Material
 ##the lensing makes the black hole core look bigger than a cube, so it gets a round hitbox about the size of its shadow
 @export var black_hole_click_radius: float = 1.0
 #endregion
@@ -51,13 +53,14 @@ func _ready() -> void:
 	cur_hp = max_hp
 
 func set_locked(value: bool) -> void:
-	#locked cubes are greyed out and can't be damaged
+	#locked cubes are grayed out and can't be damaged
 	is_locked = value
-	mesh.material_override = null
 	if value:
 		mesh.material_override = locked_material
 	elif cube_type:
 		mesh.material_override = cube_type.material
+	else:
+		mesh.material_override = base_material
 
 func become_black_hole() -> void:
 	#the core of every grid is drawn as a black hole; the effect draws the cube itself, so hide the normal mesh

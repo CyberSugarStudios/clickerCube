@@ -348,8 +348,8 @@ func explode_after_delay(center: Vector3i, generation: int, layer: int) -> void:
 		if damage_numbers:
 			damage_numbers.spawn(hit, cube.global_position, false)
 		if GameState.has_skill(GameState.FIERY_EXPLOSIONS_SKILL):
-			#Fiery Explosions burn like a click would
-			ignite(cube, GameState.click_damage * GameState.BURN_DPS_FRACTION, GameState.BURN_SPREAD_CHANCE)
+			#Fiery Explosions: the fire burns for a share of the explosion's own damage
+			ignite(cube, damage * GameState.BURN_DPS_FRACTION, GameState.BURN_SPREAD_CHANCE)
 
 func get_cubes_in_radius(center: Vector3i, radius: int) -> Array[Cube]:
 	var found: Array[Cube] = []

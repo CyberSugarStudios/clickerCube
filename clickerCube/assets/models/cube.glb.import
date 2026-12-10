@@ -43,7 +43,7 @@ _subresources={
 "materials": {
 "@MATERIAL:0": {
 "use_external/enabled": true,
-"use_external/path": "uid://c6wa7thx3faah"
+"use_external/path": "res://assets/materials/base_cube.tres"
 }
 }
 }

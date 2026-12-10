@@ -7,7 +7,7 @@
 script = ExtResource("1_hallo")
 id = &"hallowed_radiation"
 display_name = "Hallowed Radiation"
-description = "Collapse pays 25% more Hawking Radiation."
+description = "Collapse pays 25% more Radiation."
 faction = 0
 tier = 8
 cost = 8

@@ -18,6 +18,8 @@ const MAX_TETHERS: int = 4
 @export var radius_smoothing: float = 5.0
 @export var pulse_travel_time: float = 0.25
 @export var tether_grow_time: float = 0.2
+##covers the whole drone model; a rough, dull metal gray
+@export var body_material: Material
 
 @export_group("On the Core")
 ##the innermost ring around the black hole, outside the strongest lensing
@@ -62,6 +64,7 @@ func _ready() -> void:
 	dir = Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)).normalized()
 	click_timer = randf() * GameState.drone_click_interval
 	base_model_scale = model.scale
+	apply_body_material()
 	tether.top_level = true
 	beams.append(tether)
 	beam_materials.append(give_own_material(tether))
@@ -234,6 +237,13 @@ func give_own_material(beam: MeshInstance3D) -> ShaderMaterial:
 	beam.material_override = material
 	material.set_shader_parameter("seed", randf() * 100.0)
 	return material
+
+func apply_body_material() -> void:
+	#the model comes from a .glb, so its look is set here instead of in the model file
+	if body_material == null:
+		return
+	for node in model.find_children("*", "MeshInstance3D", true, false):
+		(node as MeshInstance3D).material_override = body_material
 
 func hide_beams() -> void:
 	for beam in beams:
