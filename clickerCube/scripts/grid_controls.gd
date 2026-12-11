@@ -79,6 +79,7 @@ func hit_cube_at(screen_pos: Vector2) -> void:
 		return
 	if not cube.is_locked:
 		grid.player_target = cube
+	LiveStats.record_click()
 	#Echo: one click can hit several times; each hit rolls its own crit, splashes and burns
 	for _hit in GameState.get_click_hits():
 		if not hit_once(cube, result.position):
@@ -95,7 +96,7 @@ func hit_once(cube: Cube, at: Vector3) -> bool:
 	else:
 		#Fracture: a share of the cube's max HP on top, never on the core
 		total += GameState.get_fracture_damage(cube.max_hp)
-	if not cube.take_damage(total):
+	if not cube.take_damage(total, LiveStats.DamageSource.CLICK):
 		return false
 	damage_numbers.spawn(total, at, is_crit)
 	var burn_mult := GameState.get_click_burn_mult()

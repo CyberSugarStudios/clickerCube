@@ -184,8 +184,9 @@ const STATIC_CHARGE_PERK: RadiationPerkData = preload("res://resources/radiation
 const EVENT_HORIZON_PERK: RadiationPerkData = preload("res://resources/radiation_perks/event_horizon.tres")
 const SIPHON_PERK: RadiationPerkData = preload("res://resources/radiation_perks/siphon.tres")
 const BULK_BUYING_PERK: RadiationPerkData = preload("res://resources/radiation_perks/bulk_buying.tres")
+const TELEMETRY_PERK: RadiationPerkData = preload("res://resources/radiation_perks/telemetry.tres")
 #in the order the Black Hole panel lists them
-const RADIATION_PERKS: Array[RadiationPerkData] = [FRACTURE_PERK, ECHO_PERK, STATIC_CHARGE_PERK,
+const RADIATION_PERKS: Array[RadiationPerkData] = [TELEMETRY_PERK, FRACTURE_PERK, ECHO_PERK, STATIC_CHARGE_PERK,
 	EVENT_HORIZON_PERK, SIPHON_PERK, BULK_BUYING_PERK]
 #Bulk Buying: how many levels one shop press buys. BULK_MAX buys as many as you can afford
 const BULK_MAX: int = -1
@@ -226,6 +227,9 @@ var unlocked_skills: Array[StringName] = []
 var skill_ranks: Dictionary[StringName, int] = {}
 var current_grid_size: int = 0
 var current_layer: int = -1
+#the Stats panel (Telemetry): whether it's open, and which of its sections are folded shut
+var stats_open: bool = true
+var stats_closed_sections: Array[String] = []
 #endregion
 
 #region - VARS: RUNTIME ONLY (not saved)
@@ -341,9 +345,12 @@ func get_offline_efficiency() -> float:
 #endregion
 
 #region - CREDITS & CLICKS
-func add_credits(amount: float) -> float:
+func add_credits(amount: float, track: bool = true) -> float:
+	#track is false for lump sums (offline earnings), so they don't spike the Stats panel's credits per second
 	var earned := amount * get_credit_mult() * DEBUG_CREDITS_MULT
 	credits += earned
+	if track:
+		LiveStats.credits.add(earned)
 	credits_dirty = true
 	return earned
 
@@ -617,6 +624,13 @@ func get_drone_crit_mult() -> float:
 	#half your crit multiplier, but never below x2
 	return maxf(crit_mult * MERC_CRIT_SHARE, MERC_MIN_CRIT_MULT)
 
+func get_drone_dps() -> float:
+	#what all your drones deal per second on average, crits and every tether included
+	var drones := get_drone_count()
+	if drones == 0:
+		return 0.0
+	return drones * get_drone_average_damage() / drone_click_interval
+
 func get_drone_average_damage() -> float:
 	#the average damage of one drone click including crits and every tether, for offline earnings
 	var damage := get_drone_damage()
@@ -878,6 +892,8 @@ func to_save_data() -> Dictionary:
 		"bulk_amount": bulk_amount,
 		"unlocked_skills": unlocked_skills,
 		"skill_ranks": skill_ranks,
+		"stats_open": stats_open,
+		"stats_closed_sections": stats_closed_sections,
 		"current_grid_size": current_grid_size,
 		"current_layer": current_layer,
 	}
@@ -940,6 +956,11 @@ func load_save_data(data: Dictionary) -> void:
 	# Saves from before Crusading Swarm: the old Eternal Swarm now sits on top of it, so grant it too.
 	if has_skill(ETERNAL_SWARM_SKILL) and not has_skill(CRUSADING_SWARM_SKILL):
 		unlocked_skills.append(CRUSADING_SWARM_SKILL.id)
+
+	stats_open = bool(data.get("stats_open", true))
+	stats_closed_sections.clear()
+	for section in data.get("stats_closed_sections", []):
+		stats_closed_sections.append(str(section))
 
 	current_grid_size = int(data.get("current_grid_size", 0))
 	current_layer = int(data.get("current_layer", -1))

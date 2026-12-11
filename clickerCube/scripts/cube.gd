@@ -88,8 +88,9 @@ static func get_burn_overlay() -> StandardMaterial3D:
 		burn_overlay.albedo_color = BURN_GLOW_COLOR
 	return burn_overlay
 
-func take_damage(amount: float) -> bool:
-	#the cube takes damage unless it is already broken
+func take_damage(amount: float, source: LiveStats.DamageSource) -> bool:
+	#the cube takes damage unless it is already broken. source says what hit it,
+	#so the Stats panel can tell clicks, splash, drones, fire and explosions apart
 	if is_broken:
 		return false
 	if is_locked:
@@ -97,6 +98,7 @@ func take_damage(amount: float) -> bool:
 		return false
 	var applied := minf(amount, cur_hp)
 	cur_hp -= amount
+	LiveStats.record_damage(source, applied)
 	damaged.emit(applied)
 	play_hit_squash()
 	if cur_hp <= 0:

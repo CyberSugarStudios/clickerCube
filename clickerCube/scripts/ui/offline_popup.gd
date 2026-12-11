@@ -16,10 +16,10 @@ func _ready() -> void:
 	if counted < away:
 		text += "(Only the first %s away counts.)\n" % format_duration(counted)
 	if drone_credits > 0.0:
-		var earned := GameState.add_credits(drone_credits)
+		var earned := GameState.add_credits(drone_credits, false)
 		text += "Your drones earned %s credits at %d%% efficiency.\n" % [NumFormat.short(earned), efficiency]
 	if tithe_credits > 0.0:
-		var earned := GameState.add_credits(tithe_credits)
+		var earned := GameState.add_credits(tithe_credits, false)
 		text += "Tithe paid %s credits at %d%% efficiency." % [NumFormat.short(earned), efficiency]
 	dialog_text = text.strip_edges()
 	popup_centered.call_deferred()
@@ -27,11 +27,7 @@ func _ready() -> void:
 func calculate_offline_credits(seconds: float) -> float:
 	if seconds < MIN_SECONDS:
 		return 0.0
-	var drones := GameState.get_drone_count()
-	if drones == 0:
-		return 0.0
-	var damage_per_second := drones * GameState.get_drone_average_damage() / GameState.drone_click_interval
-	return damage_per_second * seconds * grid.get_credits_per_hp() * GameState.get_offline_efficiency()
+	return GameState.get_drone_dps() * seconds * grid.get_credits_per_hp() * GameState.get_offline_efficiency()
 
 func calculate_offline_tithe(seconds: float) -> float:
 	#Tithe keeps paying while you're away, at the same efficiency as drones

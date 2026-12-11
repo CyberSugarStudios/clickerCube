@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="RadiationPerkData" format=3 uid="uid://s842emx6xsg4"]
+
+[ext_resource type="Script" uid="uid://cu7qpnub6u21" path="res://scripts/data/radiation_perk_data.gd" id="1_rperk"]
+
+[resource]
+script = ExtResource("1_rperk")
+id = &"telemetry"
+display_name = "Telemetry"
+effect_text = "Adds a Stats panel under the HP bars: damage, income, odds and progress, updated live."
+costs = Array[int]([1])
+values = Array[float]([1.0])
+metadata/_custom_type_script = "uid://cu7qpnub6u21"

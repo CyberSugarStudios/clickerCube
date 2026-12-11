@@ -205,11 +205,17 @@ func get_cube_hp(depth: int) -> float:
 func get_cube_credits(depth: int) -> float:
 	return base_cube_credits * pow(credit_growth_per_depth, depth)
 
+func get_layer_cube_credits() -> float:
+	#what a plain cube in the current layer pays (before credit bonuses); 0 between runs, when no layer is up
+	if active_layer < 0:
+		return 0.0
+	return get_cube_credits(grid_half - active_layer)
+
 func get_tithe_per_second() -> float:
 	#what Tithe pays each second (before credit bonuses): nothing between runs, when no layer is up
-	if GameState.tithe_rate <= 0.0 or active_layer < 0:
+	if GameState.tithe_rate <= 0.0:
 		return 0.0
-	return get_cube_credits(grid_half - active_layer) * GameState.tithe_rate
+	return get_layer_cube_credits() * GameState.tithe_rate
 
 func get_credits_per_hp() -> float:
 	if active_layer < 0:
@@ -400,7 +406,7 @@ func explode_after_delay(center: Vector3i, generation: int, layer: int, radius: 
 		var hit := damage
 		if cube_explodes(cube):
 			hit = maxf(damage, cube.cur_hp)
-		if not cube.take_damage(hit):
+		if not cube.take_damage(hit, LiveStats.DamageSource.EXPLOSION):
 			continue
 		if damage_numbers:
 			damage_numbers.spawn(hit, cube.global_position, false)
@@ -423,7 +429,7 @@ func get_cubes_in_radius(center: Vector3i, radius: int) -> Array[Cube]:
 func apply_splash(center: Vector3i, amount: float, burn_mult: float = 0.0) -> void:
 	#hits every cube touching the center; with a burn_mult (Incendiary Clicks or Drones) they catch fire too
 	for cube in get_cubes_in_radius(center, 1):
-		if cube.take_damage(amount):
+		if cube.take_damage(amount, LiveStats.DamageSource.SPLASH):
 			burn_from_hit(cube, amount, burn_mult)
 #endregion
 
@@ -478,7 +484,7 @@ func burn_tick(cube: Cube, burn: Burn) -> void:
 		amount *= GameState.BURN_EXPLOSIVE_MULT
 	if randf() < burn.spread_chance:
 		spread_burn(cube, burn)
-	if cube.take_damage(amount) and damage_numbers:
+	if cube.take_damage(amount, LiveStats.DamageSource.BURN) and damage_numbers:
 		damage_numbers.spawn_burn_number(amount, cube.global_position)
 
 func spread_burn(cube: Cube, burn: Burn) -> void:

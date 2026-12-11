@@ -325,7 +325,7 @@ func tick_click(delta: float) -> void:
 func hit(cube: Cube) -> void:
 	var is_crit := GameState.roll_drone_crit()
 	var damage := GameState.get_drone_damage(is_crit)
-	if not cube.take_damage(damage):
+	if not cube.take_damage(damage, LiveStats.DamageSource.DRONE):
 		return
 	#on the core, numbers pop where each beam meets the black hole, so they don't stack in the middle
 	damage_numbers.spawn_drone_number(damage, get_beam_end(cube), is_crit)

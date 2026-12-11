@@ -1,0 +1,377 @@
+extends PanelContainer
+#the Stats panel under the HP bars, unlocked by the Telemetry Radiation perk: live damage, income, odds
+#and progress. The header button opens and closes the whole panel and each section folds on its own;
+#both are saved. Measured numbers ("per second") come from LiveStats, averaged over its last WINDOW seconds
+
+#region - CONSTS
+#top to bottom; a section only shows once it has something in it
+const SECTIONS: Array[String] = ["Damage", "Clicking", "Drones", "Income", "Special Cubes", "Fire", "Progress"]
+const OPEN_ARROW: String = "▼"
+const CLOSED_ARROW: String = "►"
+#endregion
+
+#region - EXPORTS
+@export var grid: CubeGrid
+##the panel sits just below this (the HP bars), and follows it if it grows
+@export var below: Control
+@export var gap: float = 8.0
+##room kept free at the bottom of the screen; past that, the stats scroll
+@export var bottom_margin: float = 8.0
+##seconds between updates while the panel is open
+@export var refresh_interval: float = 0.5
+@export var row_font_size: int = 12
+@export var section_font_size: int = 13
+@export var name_color: Color = Color(0.68, 0.76, 0.86)
+@export var value_color: Color = Color(0.92, 0.97, 1.0)
+@export var section_color: Color = Color(0.55, 0.85, 1.0)
+#endregion
+
+#region - ONREADY
+@onready var header: Button = $Layout/Header
+@onready var scroll: ScrollContainer = $Layout/Scroll
+@onready var sections_box: VBoxContainer = $Layout/Scroll/Sections
+#endregion
+
+#region - VARS
+var refresh_timer: float = 0.0
+#each section's fold button and its grid of name and value labels
+var section_buttons: Dictionary[String, Button] = {}
+var section_grids: Dictionary[String, GridContainer] = {}
+#this update's stats, by section: each row is [name, value, tooltip]
+var rows: Dictionary[String, Array] = {}
+var adding_to: String = ""
+#endregion
+
+func _ready() -> void:
+	for section in SECTIONS:
+		make_section(section)
+	header.pressed.connect(_on_header_pressed)
+	GameState.radiation_perks_changed.connect(refresh)
+	GameState.skills_changed.connect(refresh)
+	GameState.upgrades_changed.connect(refresh)
+	sections_box.minimum_size_changed.connect(queue_fit)
+	get_viewport().size_changed.connect(queue_fit)
+	if below:
+		below.resized.connect(follow_below)
+	follow_below()
+	refresh()
+
+func _process(delta: float) -> void:
+	if not visible or not GameState.stats_open:
+		return
+	refresh_timer -= delta
+	if refresh_timer <= 0.0:
+		refresh_timer = refresh_interval
+		fill_stats()
+
+func refresh() -> void:
+	#shown once Telemetry is bought; the stats only update while the panel is open
+	visible = GameState.has_radiation_perk(GameState.TELEMETRY_PERK)
+	header.text = "Stats %s" % (OPEN_ARROW if GameState.stats_open else CLOSED_ARROW)
+	scroll.visible = GameState.stats_open
+	if visible and GameState.stats_open:
+		fill_stats()
+	queue_fit()
+
+#region - LAYOUT
+func make_section(section: String) -> void:
+	#a flat button with the section's name that folds it, over a two-column grid of stats
+	var button := Button.new()
+	button.flat = true
+	button.focus_mode = Control.FOCUS_NONE
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.add_theme_font_size_override(&"font_size", section_font_size)
+	for color_name in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_hover_pressed_color"]:
+		button.add_theme_color_override(color_name, section_color)
+	button.pressed.connect(_on_section_pressed.bind(section))
+	sections_box.add_child(button)
+	section_buttons[section] = button
+
+	var stat_grid := GridContainer.new()
+	stat_grid.columns = 2
+	stat_grid.add_theme_constant_override(&"h_separation", 12)
+	stat_grid.add_theme_constant_override(&"v_separation", 1)
+	sections_box.add_child(stat_grid)
+	section_grids[section] = stat_grid
+
+func make_label(color: Color, align: HorizontalAlignment, expand: bool) -> Label:
+	var label := Label.new()
+	#the name column takes the spare width, so the values line up on the right
+	if expand:
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.add_theme_font_size_override(&"font_size", row_font_size)
+	label.add_theme_color_override(&"font_color", color)
+	label.horizontal_alignment = align
+	#labels ignore the mouse by default; these pass it on so their tooltips work
+	label.mouse_filter = Control.MOUSE_FILTER_PASS
+	return label
+
+func follow_below() -> void:
+	#sit just under the HP bars, lined up with their left edge
+	if below:
+		position = Vector2(below.position.x, below.position.y + below.size.y + gap)
+	queue_fit()
+
+func queue_fit() -> void:
+	#sizes settle at the end of the frame, so measure then
+	fit_height.call_deferred()
+
+func fit_height() -> void:
+	#the list is as tall as its stats, but stops short of the bottom of the screen and scrolls past that
+	var content := sections_box.get_combined_minimum_size().y
+	var fixed := get_combined_minimum_size().y - scroll.custom_minimum_size.y
+	var room := get_viewport_rect().size.y - bottom_margin - position.y - fixed
+	scroll.custom_minimum_size.y = clampf(content, 0.0, maxf(room, 0.0)) if GameState.stats_open else 0.0
+	reset_size()
+#endregion
+
+#region - SHOWING STATS
+func fill_stats() -> void:
+	rows.clear()
+	add_damage_stats()
+	add_click_stats()
+	add_drone_stats()
+	add_income_stats()
+	add_special_cube_stats()
+	add_fire_stats()
+	add_progress_stats()
+	for section in SECTIONS:
+		show_section(section, rows.get(section, []))
+
+func show_section(section: String, list: Array) -> void:
+	var button := section_buttons[section]
+	var stat_grid := section_grids[section]
+	var is_open := is_section_open(section)
+	button.visible = not list.is_empty()
+	button.text = "%s %s" % [OPEN_ARROW if is_open else CLOSED_ARROW, section]
+	stat_grid.visible = is_open and not list.is_empty()
+	if not stat_grid.visible:
+		return
+	#labels are made as needed and reused; spare ones are hidden
+	while stat_grid.get_child_count() < list.size() * 2:
+		stat_grid.add_child(make_label(name_color, HORIZONTAL_ALIGNMENT_LEFT, true))
+		stat_grid.add_child(make_label(value_color, HORIZONTAL_ALIGNMENT_RIGHT, false))
+	@warning_ignore("integer_division")
+	for i in stat_grid.get_child_count() / 2:
+		var name_label := stat_grid.get_child(i * 2) as Label
+		var value_label := stat_grid.get_child(i * 2 + 1) as Label
+		var shown := i < list.size()
+		name_label.visible = shown
+		value_label.visible = shown
+		if shown:
+			var row: Array = list[i]
+			name_label.text = row[0]
+			value_label.text = row[1]
+			name_label.tooltip_text = row[2]
+			value_label.tooltip_text = row[2]
+
+func start_section(section: String) -> void:
+	adding_to = section
+	if not rows.has(section):
+		rows[section] = []
+
+func add(stat_name: String, value: String, tooltip: String = "") -> void:
+	rows[adding_to].append([stat_name, value, tooltip])
+#endregion
+
+#region - THE STATS
+func add_damage_stats() -> void:
+	start_section("Damage")
+	var total := LiveStats.get_total_damage_rate()
+	add("Total per second", num(total), "All damage dealt over the last %d seconds, from every source." % LiveStats.WINDOW)
+	for source: LiveStats.DamageSource in LiveStats.DamageSource.values():
+		if not is_source_unlocked(source):
+			continue
+		var rate := LiveStats.get_damage_rate(source)
+		var share := rate / total if total > 0.0 else 0.0
+		add("  " + LiveStats.DAMAGE_SOURCE_NAMES[source], "%s (%s)" % [num(rate), pct(share)],
+			"Damage per second from %s, and its share of the total." % LiveStats.DAMAGE_SOURCE_NAMES[source].to_lower())
+	if grid:
+		add("Layer cleared in", duration(grid.get_active_layer_hp(), total), "At the current damage per second.")
+		add("Cube cleared in", duration(grid.total_hp, total), "Every layer left, at the current damage per second.")
+
+func add_click_stats() -> void:
+	start_section("Clicking")
+	add("Damage per hit", num(GameState.click_damage))
+	add("Crit chance", pct(GameState.crit_chance))
+	add("Crit damage", mult(GameState.crit_mult))
+	var static_every := int(GameState.get_radiation_perk_value(GameState.STATIC_CHARGE_PERK))
+	if static_every > 0:
+		add("Sure crit", "every %s hit" % ordinal(static_every), "Static Charge.")
+	var hits := GameState.get_click_hits()
+	if hits > 1:
+		add("Hits per click", str(hits), "Echo: each hit rolls its own crit.")
+	add("Average per click", num(LiveStats.get_average_click_damage()),
+		"Crits%s included. Fracture, splash and fire come on top." % (" and every Echo hit" if hits > 1 else ""))
+	var fracture := GameState.get_radiation_perk_value(GameState.FRACTURE_PERK)
+	if fracture > 0.0:
+		add("Fracture", "+%s%% max HP" % trim(fracture), "Each click hit also deals this share of the block's max HP (not the core).")
+	if GameState.has_skill(GameState.SPLASH_SKILL):
+		add("Splash", pct(GameState.splash_fraction), "Of each hit's damage, to every touching block.")
+	if GameState.has_radiation_perk(GameState.EVENT_HORIZON_PERK):
+		add("Damage to core", mult(GameState.get_core_click_mult()), "Event Horizon.")
+	add("Clicks per second", trim(LiveStats.clicks.get_rate()),
+		"Over the last %d seconds." % LiveStats.WINDOW)
+
+func add_drone_stats() -> void:
+	var drones := GameState.get_drone_count()
+	if drones == 0:
+		return
+	start_section("Drones")
+	add("Drones", str(drones))
+	var tethers := GameState.get_drone_tether_count()
+	if tethers > 1:
+		add("Beams each", str(tethers))
+	add("Damage per beam", num(GameState.get_drone_damage()))
+	if GameState.has_skill(GameState.MERC_CONTRACTS_SKILL):
+		add("Crit chance", pct(GameState.crit_chance * GameState.MERC_CRIT_SHARE), "Mercenary Contracts.")
+		add("Crit damage", mult(GameState.get_drone_crit_mult()))
+	add("Attacks per second", trim(1.0 / GameState.drone_click_interval), "For each drone.")
+	add("Drone damage per second", num(GameState.get_drone_dps()),
+		"What all your drones deal on average, crits and every beam included.")
+
+func add_income_stats() -> void:
+	start_section("Income")
+	add("Credits per second", num(LiveStats.credits.get_rate()),
+		"Everything earned over the last %d seconds." % LiveStats.WINDOW)
+	var credit_mult := GameState.get_credit_mult()
+	if grid and GameState.tithe_rate > 0.0:
+		add("Tithe per second", num(grid.get_tithe_per_second() * credit_mult))
+	add("Credit bonus", mult(credit_mult), "Lifetime Radiation, Appraisal and Spoils of War, on all credits.")
+	if grid:
+		add("Plain block worth", num(grid.get_layer_cube_credits() * credit_mult), "A plain block in this layer, with your credit bonus.")
+	if GameState.get_drone_count() > 0 or GameState.tithe_rate > 0.0:
+		add("Offline efficiency", pct(GameState.get_offline_efficiency()))
+		add("Offline limit", "%s h" % trim(GameState.offline_cap_hours))
+
+func add_special_cube_stats() -> void:
+	start_section("Special Cubes")
+	if GameState.has_skill(GameState.EXPLOSIVE_CUBES_SKILL):
+		add("Explosive chance", pct(GameState.explosive_chance))
+	if GameState.has_skill(GameState.EXPLOSIVE_CUBES_SKILL) or GameState.has_skill(GameState.METAL_BURST_SKILL) \
+			or GameState.has_skill(GameState.GEM_BURST_SKILL):
+		add("Explosion damage", num(GameState.click_damage * GameState.explosion_damage_mult))
+		add("Explosion radius", str(GameState.explosion_radius))
+	add_rare_family("Metal", GameState.get_unlocked_metals(), GameState.metal_payout_bonus)
+	add_rare_family("Gem", GameState.get_unlocked_gems(), GameState.gem_payout_bonus)
+	if GameState.has_skill(GameState.BOUNTY_SKILL):
+		add("Bounty payout", mult(GameState.bounty_mult), "The last block in each layer.")
+
+func add_rare_family(family: String, types: Array[CubeTypeData], payout_bonus: float) -> void:
+	if types.is_empty():
+		return
+	var names: Array[String] = []
+	for cube_type in types:
+		names.append("%s %s" % [cube_type.display_name, pct(GameState.get_rare_chance(cube_type))])
+	add("%s chance" % family, pct(LiveStats.get_rare_family_chance(types)), ", ".join(names))
+	if payout_bonus > 0.0:
+		add("%s payout" % family, "+%s" % pct(payout_bonus))
+
+func add_fire_stats() -> void:
+	if not is_source_unlocked(LiveStats.DamageSource.BURN):
+		return
+	start_section("Fire")
+	add("Burn damage", "%s of hit/s" % pct(GameState.burn_dps_fraction), "Drone fires burn at half strength.")
+	add("Burn time", "%s s" % trim(GameState.burn_duration))
+	add("Spread chance", pct(GameState.burn_spread_chance), "Each burn tick, to one touching block.")
+
+func add_progress_stats() -> void:
+	start_section("Progress")
+	add("Run", str(GameState.run_number))
+	if grid and grid.active_layer >= 0:
+		add("Layer", "%d of %d" % [grid.grid_half - grid.active_layer + 1, grid.grid_half + 1], "Counting from the outside in.")
+	add("Core Shards", str(GameState.core_shards))
+	add("Shards for this run", str(GameState.get_run_shards(GameState.run_number)))
+	if GameState.run_number >= GameState.COLLAPSE_MIN_RUN:
+		add("Collapse pays", "%d Radiation" % GameState.get_collapse_reward(), "If you Collapse now.")
+	else:
+		add("Collapse", "from run %d" % GameState.COLLAPSE_MIN_RUN)
+	if GameState.lifetime_radiation > 0:
+		add("Radiation bonus", "+%d%%" % GameState.get_lifetime_bonus_percent(), "Damage, credits and offline efficiency, from every Radiation ever earned.")
+	if GameState.collapse_count > 0:
+		add("Collapses", str(GameState.collapse_count))
+
+func is_source_unlocked(source: LiveStats.DamageSource) -> bool:
+	#damage sources you can have, so their rows don't pop in and out as fights come and go
+	if source == LiveStats.DamageSource.SPLASH:
+		return GameState.has_skill(GameState.SPLASH_SKILL) or GameState.has_skill(GameState.DRONE_SPLASH_SKILL)
+	if source == LiveStats.DamageSource.DRONE:
+		return GameState.get_drone_count() > 0
+	if source == LiveStats.DamageSource.BURN:
+		return GameState.has_skill(GameState.INCENDIARY_CLICKS_SKILL) or GameState.has_skill(GameState.INCENDIARY_DRONES_SKILL) \
+			or GameState.has_skill(GameState.FIERY_EXPLOSIONS_SKILL)
+	if source == LiveStats.DamageSource.EXPLOSION:
+		return GameState.has_skill(GameState.EXPLOSIVE_CUBES_SKILL) or GameState.has_skill(GameState.METAL_BURST_SKILL) \
+			or GameState.has_skill(GameState.GEM_BURST_SKILL)
+	return true
+#endregion
+
+#region - FORMATTING
+func num(value: float) -> String:
+	return NumFormat.short(value)
+
+func pct(fraction: float) -> String:
+	#one decimal below 10%, whole numbers above
+	var value := fraction * 100.0
+	if value < 10.0 and not is_equal_approx(value, roundf(value)):
+		return "%.1f%%" % value
+	return "%d%%" % roundi(value)
+
+func mult(value: float) -> String:
+	return "x" + trim(value)
+
+func trim(value: float) -> String:
+	#up to two decimals, without trailing zeros ("2", "2.5", "2.25")
+	var snapped := snappedf(value, 0.01)
+	if is_equal_approx(snapped, roundf(snapped)):
+		return str(roundi(snapped))
+	return String.num(snapped, 2)
+
+func ordinal(value: int) -> String:
+	var suffix := "th"
+	if value % 100 < 11 or value % 100 > 13:
+		match value % 10:
+			1:
+				suffix = "st"
+			2:
+				suffix = "nd"
+			3:
+				suffix = "rd"
+	return "%d%s" % [value, suffix]
+
+func duration(hp: float, per_second: float) -> String:
+	#how long `hp` takes at `per_second`, or "-" when nothing is dealing damage
+	if hp <= 0.0 or per_second <= 0.0:
+		return "-"
+	var seconds := hp / per_second
+	if seconds >= 360000.0:
+		return "100 h+"
+	var whole := int(ceilf(seconds))
+	@warning_ignore("integer_division")
+	var hours := whole / 3600
+	@warning_ignore("integer_division")
+	var minutes := (whole % 3600) / 60
+	if hours > 0:
+		return "%dh %02dm" % [hours, minutes]
+	if minutes > 0:
+		return "%dm %02ds" % [minutes, whole % 60]
+	return "%ds" % whole
+#endregion
+
+#region - FOLDING
+func is_section_open(section: String) -> bool:
+	return section not in GameState.stats_closed_sections
+
+func toggle_section(section: String) -> void:
+	if section in GameState.stats_closed_sections:
+		GameState.stats_closed_sections.erase(section)
+	else:
+		GameState.stats_closed_sections.append(section)
+
+func _on_header_pressed() -> void:
+	GameState.stats_open = not GameState.stats_open
+	refresh()
+
+func _on_section_pressed(section: String) -> void:
+	toggle_section(section)
+	fill_stats()
