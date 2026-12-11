@@ -19,6 +19,13 @@
 [ext_resource type="Resource" uid="uid://v1jy4dr61olo" path="res://resources/upgrades/drone_speed.tres" id="9_a8y0u"]
 [ext_resource type="Resource" uid="uid://sj5wobpq0rjv" path="res://resources/upgrades/metal_chance.tres" id="11_jbj1t"]
 [ext_resource type="Resource" uid="uid://ykavl2djyf42" path="res://resources/upgrades/metal_payout.tres" id="12_muem4"]
+[ext_resource type="Resource" uid="uid://cpcrju7i7fhtw" path="res://resources/upgrades/offline_time.tres" id="12_pm3ni"]
+[ext_resource type="Resource" uid="uid://l1td5jn6hbei" path="res://resources/upgrades/explosion_damage.tres" id="13_dp3eg"]
+[ext_resource type="Resource" uid="uid://b2co3vnb4g0sm" path="res://resources/upgrades/explosive_chance.tres" id="14_0ld40"]
+[ext_resource type="Script" uid="uid://c8ocq76ioa2x0" path="res://scripts/ui/hp_bars.gd" id="14_jkv2x"]
+[ext_resource type="Resource" uid="uid://bpei2jadp3t3q" path="res://resources/upgrades/explosive_radius.tres" id="15_gqmmt"]
+[ext_resource type="Script" uid="uid://ju6rjgg3pm18" path="res://scripts/ui/run_controls.gd" id="21_jscy8"]
+[ext_resource type="Script" uid="uid://dxtjqy86arkcb" path="res://scripts/ui/offline_popup.gd" id="23_y6deb"]
 [ext_resource type="Resource" uid="uid://h1ok5eqjbr0r" path="res://resources/upgrades/gem_chance.tres" id="24_gemch"]
 [ext_resource type="Resource" uid="uid://iw36u02dsi4y" path="res://resources/upgrades/gem_payout.tres" id="25_gempy"]
 [ext_resource type="Resource" uid="uid://8hldbfpec7s7" path="res://resources/upgrades/bounty_payout.tres" id="26_bntpy"]
@@ -29,23 +36,24 @@
 [ext_resource type="Resource" uid="uid://m64f3vrmecuu" path="res://resources/upgrades/metal_tier.tres" id="31_mtier"]
 [ext_resource type="Resource" uid="uid://e3f1s2j5lctb" path="res://resources/upgrades/gem_tier.tres" id="32_gtier"]
 [ext_resource type="Resource" uid="uid://ripcb77xyvto" path="res://resources/upgrades/tithe_rate.tres" id="33_tithe"]
-[ext_resource type="Resource" uid="uid://cpcrju7i7fhtw" path="res://resources/upgrades/offline_time.tres" id="12_pm3ni"]
-[ext_resource type="Resource" uid="uid://l1td5jn6hbei" path="res://resources/upgrades/explosion_damage.tres" id="13_dp3eg"]
-[ext_resource type="Resource" uid="uid://b2co3vnb4g0sm" path="res://resources/upgrades/explosive_chance.tres" id="14_0ld40"]
-[ext_resource type="Script" uid="uid://c8ocq76ioa2x0" path="res://scripts/ui/hp_bars.gd" id="14_jkv2x"]
-[ext_resource type="Resource" uid="uid://bpei2jadp3t3q" path="res://resources/upgrades/explosive_radius.tres" id="15_gqmmt"]
-[ext_resource type="Script" uid="uid://ju6rjgg3pm18" path="res://scripts/ui/run_controls.gd" id="21_jscy8"]
-[ext_resource type="Script" uid="uid://dxtjqy86arkcb" path="res://scripts/ui/offline_popup.gd" id="23_y6deb"]
 [ext_resource type="Script" uid="uid://365uu6l7n5vx" path="res://scripts/ui/stats_panel.gd" id="34_stats"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_ggfnh"]
 shader = ExtResource("1_og1vs")
 shader_parameter/space_color = Color(0.004, 0.004, 0.012, 1)
 shader_parameter/nebula_strength = 0.6
+shader_parameter/nebula_brightness = 0.55
+shader_parameter/nebula_saturation = 0.85
+shader_parameter/hue_spread = 1.0
+shader_parameter/hue_cycle_seconds = 300.0
 shader_parameter/nebula_scale = 2.0
 shader_parameter/star_density = 150.0
 shader_parameter/star_amount = 0.06
 shader_parameter/star_brightness = 3.0
+shader_parameter/blue_stars = 0.2
+shader_parameter/yellow_stars = 0.15
+shader_parameter/red_stars = 0.3
+shader_parameter/star_size_variety = 0.8
 shader_parameter/sky_rotation = Basis(1, 0, 0, 0, 1, 0, 0, 0, 1)
 
 [sub_resource type="Sky" id="Sky_xso5g"]
@@ -355,12 +363,11 @@ dialog_text = "Give up this run without earning Core Shards and go to the galaxy
 dialog_autowrap = true
 
 [node name="StatsPanel" type="PanelContainer" parent="UI" unique_id=1441737677 node_paths=PackedStringArray("grid", "below")]
-visible = false
 custom_minimum_size = Vector2(270, 0)
 offset_left = 8.0
-offset_top = 101.0
+offset_top = 62.0
 offset_right = 278.0
-offset_bottom = 141.0
+offset_bottom = 102.0
 script = ExtResource("34_stats")
 grid = NodePath("../../CubeGrid")
 below = NodePath("../HPBars")
