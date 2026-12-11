@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://lb35my5c5alm"]
+
+[ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_skill"]
+[ext_resource type="Resource" uid="uid://p8lpdqr7xuhe" path="res://resources/skills/gem_bursts.tres" id="2_gem_b"]
+[ext_resource type="Resource" uid="uid://8yck3n36kmjk" path="res://resources/skills/motherlode.tres" id="3_mothe"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"prismatic_blast"
+display_name = "Prismatic Blast"
+description = "Metal and Gem Cube explosions reach one cube further."
+faction = 3
+tier = 6
+cost = 3
+prereqs = Array[ExtResource("1_skill")]([ExtResource("2_gem_b"), ExtResource("3_mothe")])
+metadata/_custom_type_script = "uid://cl8wswtdujur6"

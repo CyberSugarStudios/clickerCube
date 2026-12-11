@@ -17,8 +17,15 @@
 [ext_resource type="PackedScene" uid="uid://c1fulq17puwt3" path="res://scenes/ui/galaxy_screen.tscn" id="7_tipki"]
 [ext_resource type="Resource" uid="uid://bqtgnq3g0k7yn" path="res://resources/upgrades/buy_new_drone.tres" id="8_trceg"]
 [ext_resource type="Resource" uid="uid://v1jy4dr61olo" path="res://resources/upgrades/drone_speed.tres" id="9_a8y0u"]
-[ext_resource type="Resource" uid="uid://2pk2y0cw5cc8" path="res://resources/upgrades/gold_cube_chance.tres" id="11_jbj1t"]
-[ext_resource type="Resource" uid="uid://dqj2xcwm6pb1o" path="res://resources/upgrades/gold_cube_payout.tres" id="12_muem4"]
+[ext_resource type="Resource" uid="uid://sj5wobpq0rjv" path="res://resources/upgrades/metal_chance.tres" id="11_jbj1t"]
+[ext_resource type="Resource" uid="uid://ykavl2djyf42" path="res://resources/upgrades/metal_payout.tres" id="12_muem4"]
+[ext_resource type="Resource" uid="uid://h1ok5eqjbr0r" path="res://resources/upgrades/gem_chance.tres" id="24_gemch"]
+[ext_resource type="Resource" uid="uid://iw36u02dsi4y" path="res://resources/upgrades/gem_payout.tres" id="25_gempy"]
+[ext_resource type="Resource" uid="uid://8hldbfpec7s7" path="res://resources/upgrades/bounty_payout.tres" id="26_bntpy"]
+[ext_resource type="Resource" uid="uid://uyplosgeh11v" path="res://resources/upgrades/burn_damage.tres" id="27_brndm"]
+[ext_resource type="Resource" uid="uid://kvbsjb1rqbvd" path="res://resources/upgrades/burn_time.tres" id="28_brntm"]
+[ext_resource type="Resource" uid="uid://eh3tm6wkan6w" path="res://resources/upgrades/burn_spread.tres" id="29_brnsp"]
+[ext_resource type="Script" uid="uid://1v60a5grkf7m" path="res://scripts/ui/bulk_buy_bar.gd" id="30_bulkb"]
 [ext_resource type="Resource" uid="uid://cpcrju7i7fhtw" path="res://resources/upgrades/offline_time.tres" id="12_pm3ni"]
 [ext_resource type="Resource" uid="uid://l1td5jn6hbei" path="res://resources/upgrades/explosion_damage.tres" id="13_dp3eg"]
 [ext_resource type="Resource" uid="uid://b2co3vnb4g0sm" path="res://resources/upgrades/explosive_chance.tres" id="14_0ld40"]
@@ -109,6 +116,11 @@ text = "Upgrades"
 horizontal_alignment = 1
 vertical_alignment = 1
 
+[node name="BulkBar" type="HBoxContainer" parent="UI/ShopPanel/ShopLayout" unique_id=1510298670]
+visible = false
+layout_mode = 2
+script = ExtResource("30_bulkb")
+
 [node name="UpgradeScroll" type="ScrollContainer" parent="UI/ShopPanel/ShopLayout" unique_id=881286697]
 layout_mode = 2
 size_flags_vertical = 3
@@ -150,13 +162,25 @@ upgrade = ExtResource("9_a8y0u")
 layout_mode = 2
 upgrade = ExtResource("12_pm3ni")
 
-[node name="GoldCubeChanceButton" parent="UI/ShopPanel/ShopLayout/UpgradeScroll/UpgradeList" unique_id=1500182023 instance=ExtResource("3_jyhfs")]
+[node name="MetalChanceButton" parent="UI/ShopPanel/ShopLayout/UpgradeScroll/UpgradeList" unique_id=1500182023 instance=ExtResource("3_jyhfs")]
 layout_mode = 2
 upgrade = ExtResource("11_jbj1t")
 
-[node name="GoldCubePayoutButton" parent="UI/ShopPanel/ShopLayout/UpgradeScroll/UpgradeList" unique_id=959911806 instance=ExtResource("3_jyhfs")]
+[node name="MetalPayoutButton" parent="UI/ShopPanel/ShopLayout/UpgradeScroll/UpgradeList" unique_id=959911806 instance=ExtResource("3_jyhfs")]
 layout_mode = 2
 upgrade = ExtResource("12_muem4")
+
+[node name="GemChanceButton" parent="UI/ShopPanel/ShopLayout/UpgradeScroll/UpgradeList" unique_id=1902121918 instance=ExtResource("3_jyhfs")]
+layout_mode = 2
+upgrade = ExtResource("24_gemch")
+
+[node name="GemPayoutButton" parent="UI/ShopPanel/ShopLayout/UpgradeScroll/UpgradeList" unique_id=365321085 instance=ExtResource("3_jyhfs")]
+layout_mode = 2
+upgrade = ExtResource("25_gempy")
+
+[node name="BountyPayoutButton" parent="UI/ShopPanel/ShopLayout/UpgradeScroll/UpgradeList" unique_id=1151047111 instance=ExtResource("3_jyhfs")]
+layout_mode = 2
+upgrade = ExtResource("26_bntpy")
 
 [node name="ExplosionChanceButton" parent="UI/ShopPanel/ShopLayout/UpgradeScroll/UpgradeList" unique_id=1123069929 instance=ExtResource("3_jyhfs")]
 layout_mode = 2
@@ -169,6 +193,18 @@ upgrade = ExtResource("13_dp3eg")
 [node name="ExplosionRadiusButton" parent="UI/ShopPanel/ShopLayout/UpgradeScroll/UpgradeList" unique_id=1382286521 instance=ExtResource("3_jyhfs")]
 layout_mode = 2
 upgrade = ExtResource("15_gqmmt")
+
+[node name="BurnDamageButton" parent="UI/ShopPanel/ShopLayout/UpgradeScroll/UpgradeList" unique_id=2096385029 instance=ExtResource("3_jyhfs")]
+layout_mode = 2
+upgrade = ExtResource("27_brndm")
+
+[node name="BurnTimeButton" parent="UI/ShopPanel/ShopLayout/UpgradeScroll/UpgradeList" unique_id=1754925006 instance=ExtResource("3_jyhfs")]
+layout_mode = 2
+upgrade = ExtResource("28_brntm")
+
+[node name="BurnSpreadButton" parent="UI/ShopPanel/ShopLayout/UpgradeScroll/UpgradeList" unique_id=1297351753 instance=ExtResource("3_jyhfs")]
+layout_mode = 2
+upgrade = ExtResource("29_brnsp")
 
 [node name="DamageNumbers" type="Control" parent="UI" unique_id=1186795548 node_paths=PackedStringArray("camera")]
 layout_mode = 3

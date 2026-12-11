@@ -6,7 +6,14 @@
 [ext_resource type="Resource" uid="uid://b4vo6h271txj3" path="res://resources/upgrades/splash_strength.tres" id="4_splsh"]
 [ext_resource type="Resource" uid="uid://bpei2jadp3t3q" path="res://resources/upgrades/explosive_radius.tres" id="5_radus"]
 [ext_resource type="Resource" uid="uid://cpcrju7i7fhtw" path="res://resources/upgrades/offline_time.tres" id="6_offln"]
-[ext_resource type="Resource" uid="uid://2pk2y0cw5cc8" path="res://resources/upgrades/gold_cube_chance.tres" id="7_goldc"]
+[ext_resource type="Resource" uid="uid://sj5wobpq0rjv" path="res://resources/upgrades/metal_chance.tres" id="7_metal"]
+[ext_resource type="Resource" uid="uid://b2co3vnb4g0sm" path="res://resources/upgrades/explosive_chance.tres" id="8_exchn"]
+[ext_resource type="Resource" uid="uid://v1jy4dr61olo" path="res://resources/upgrades/drone_speed.tres" id="9_drspd"]
+[ext_resource type="Resource" uid="uid://uyplosgeh11v" path="res://resources/upgrades/burn_damage.tres" id="10_brndm"]
+[ext_resource type="Resource" uid="uid://kvbsjb1rqbvd" path="res://resources/upgrades/burn_time.tres" id="11_brntm"]
+[ext_resource type="Resource" uid="uid://eh3tm6wkan6w" path="res://resources/upgrades/burn_spread.tres" id="12_brnsp"]
+[ext_resource type="Resource" uid="uid://h1ok5eqjbr0r" path="res://resources/upgrades/gem_chance.tres" id="13_gemch"]
+[ext_resource type="Resource" uid="uid://8hldbfpec7s7" path="res://resources/upgrades/bounty_payout.tres" id="14_bntpy"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bhpnl"]
 bg_color = Color(0.03, 0, 0.07, 0.96)
@@ -30,7 +37,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_bhpsc")
-raise_cap_upgrades = Array[ExtResource("2_updat")]([ExtResource("3_crits"), ExtResource("4_splsh"), ExtResource("5_radus"), ExtResource("6_offln"), ExtResource("7_goldc")])
+raise_cap_upgrades = Array[ExtResource("2_updat")]([ExtResource("3_crits"), ExtResource("4_splsh"), ExtResource("9_drspd"), ExtResource("6_offln"), ExtResource("8_exchn"), ExtResource("5_radus"), ExtResource("10_brndm"), ExtResource("11_brntm"), ExtResource("12_brnsp"), ExtResource("7_metal"), ExtResource("13_gemch"), ExtResource("14_bntpy")])
 
 [node name="Dim" type="ColorRect" parent="." unique_id=767296761]
 layout_mode = 1
@@ -48,10 +55,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -320.0
-offset_top = -290.0
-offset_right = 320.0
-offset_bottom = 290.0
+offset_left = -550.0
+offset_top = -300.0
+offset_right = 550.0
+offset_bottom = 300.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_bhpnl")
@@ -115,21 +122,52 @@ text = "Collapse"
 [node name="CapsSeparator" type="HSeparator" parent="Panel/Margin/Layout" unique_id=1301315835]
 layout_mode = 2
 
-[node name="CapsTitle" type="Label" parent="Panel/Margin/Layout" unique_id=603798531]
+[node name="Columns" type="HBoxContainer" parent="Panel/Margin/Layout" unique_id=832722732]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 24
+
+[node name="CapsColumn" type="VBoxContainer" parent="Panel/Margin/Layout/Columns" unique_id=1673370500]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CapsTitle" type="Label" parent="Panel/Margin/Layout/Columns/CapsColumn" unique_id=603798531]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.78, 0.6, 1, 1)
 theme_override_font_sizes/font_size = 20
 text = "Raise Caps"
 
-[node name="CapsScroll" type="ScrollContainer" parent="Panel/Margin/Layout" unique_id=255845097]
+[node name="CapsScroll" type="ScrollContainer" parent="Panel/Margin/Layout/Columns/CapsColumn" unique_id=255845097]
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="CapsList" type="VBoxContainer" parent="Panel/Margin/Layout/CapsScroll" unique_id=876665174]
+[node name="CapsList" type="VBoxContainer" parent="Panel/Margin/Layout/Columns/CapsColumn/CapsScroll" unique_id=876665174]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="PerksColumn" type="VBoxContainer" parent="Panel/Margin/Layout/Columns" unique_id=159808548]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="PerksTitle" type="Label" parent="Panel/Margin/Layout/Columns/PerksColumn" unique_id=1329962711]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.78, 0.6, 1, 1)
+theme_override_font_sizes/font_size = 20
+text = "Radiation Perks"
+
+[node name="PerksScroll" type="ScrollContainer" parent="Panel/Margin/Layout/Columns/PerksColumn" unique_id=856022491]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="PerksList" type="VBoxContainer" parent="Panel/Margin/Layout/Columns/PerksColumn/PerksScroll" unique_id=259782297]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
 
 [node name="BottomSeparator" type="HSeparator" parent="Panel/Margin/Layout" unique_id=101487307]
 layout_mode = 2

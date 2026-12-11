@@ -34,7 +34,10 @@ float jagged(float x, float offset) {
 void vertex() {
 	// The cylinder runs from y = -0.5 (drone end) to y = 0.5 (cube end).
 	along = VERTEX.y + 0.5;
-	bulge = pulse < 0.0 ? 0.0 : exp(-pow((along - pulse) / pulse_width, 2.0));
+	// Squared by multiplying, not pow(): pow() of a negative number is undefined in GLSL. NVIDIA happens to
+	// get it right, but AMD returns NaN, which collapsed the beam between the drone and the pulse.
+	float from_pulse = (along - pulse) / pulse_width;
+	bulge = pulse < 0.0 ? 0.0 : exp(-from_pulse * from_pulse);
 	VERTEX.xz *= 1.0 + bulge * pulse_bulge;
 
 	// A new random bolt shape several times a second. Both ends stay pinned to the drone and the cube.

@@ -6,7 +6,7 @@ uniform vec3 space_color : source_color = vec3(0.004, 0.004, 0.012);
 uniform float nebula_strength : hint_range(0.0, 2.0) = 0.6;
 // The nebula uses every color: big regions of the sky each take a different hue,
 // and the whole color wheel turns very slowly over time.
-uniform float nebula_brightness : hint_range(0.0, 1.0) = 0.2;
+uniform float nebula_brightness : hint_range(0.0, 1.0) = 0.55;
 uniform float nebula_saturation : hint_range(0.0, 1.0) = 0.85;
 // How much of the color wheel the sky shows at once (1 is every color, more repeats them).
 uniform float hue_spread : hint_range(0.0, 3.0) = 1.0;
@@ -19,6 +19,12 @@ uniform float nebula_scale : hint_range(0.5, 8.0) = 2.0;
 uniform float star_density : hint_range(20.0, 600.0) = 150.0;
 uniform float star_amount : hint_range(0.0, 0.3) = 0.06;
 uniform float star_brightness : hint_range(0.0, 6.0) = 3.0;
+// Star colors, roughly in the mix you see on a clear night (the rest are white).
+uniform float blue_stars : hint_range(0.0, 1.0) = 0.2;
+uniform float yellow_stars : hint_range(0.0, 1.0) = 0.15;
+uniform float red_stars : hint_range(0.0, 1.0) = 0.3;
+// How much star sizes vary: 0 = all the same, 1 = a few big ones among many small ones.
+uniform float star_size_variety : hint_range(0.0, 1.0) = 0.8;
 
 // A cheap pseudo-random number (0 to 1) for any 3D point. Same input always gives the same output.
 float hash13(vec3 p3) {
@@ -57,24 +63,43 @@ float fbm(vec3 p) {
 	return total;
 }
 
+// A star's color from a random pick: blue, yellow, orange-red, or white, in the mix set above.
+// Built in screen colors, then turned into linear light like the nebula.
+vec3 star_color(float pick) {
+	vec3 color = vec3(1.0, 0.97, 0.93);
+	if (pick < blue_stars) {
+		color = vec3(0.55, 0.7, 1.0);
+	} else if (pick < blue_stars + yellow_stars) {
+		color = vec3(1.0, 0.88, 0.55);
+	} else if (pick < blue_stars + yellow_stars + red_stars) {
+		color = vec3(1.0, 0.52, 0.3);
+	}
+	return pow(color, vec3(2.2));
+}
+
 // Splits the sky into cells; a few cells get a star at a random spot inside them.
-float star_layer(vec3 dir, float density, float amount) {
+vec3 star_layer(vec3 dir, float density, float amount) {
 	vec3 p = dir * density;
 	vec3 cell = floor(p);
 	if (hash13(cell) > amount) {
-		return 0.0;
+		return vec3(0.0);
 	}
 	vec3 star_pos = cell + vec3(hash13(cell + 17.0), hash13(cell + 31.0), hash13(cell + 47.0));
-	float size = 0.15 + 0.25 * hash13(cell + 5.0);
+	// Squaring the random number makes most stars small and only a few big, about as big on average as before.
+	float big = hash13(cell + 5.0);
+	float size = mix(0.28, 0.12 + 0.5 * big * big, star_size_variety);
 	float glow = 1.0 - smoothstep(0.0, size, length(p - star_pos));
-	return glow * (0.3 + 0.7 * hash13(cell + 9.0));
+	// Bigger stars shine brighter, so the few big ones stand out.
+	float shine = (0.3 + 0.7 * hash13(cell + 9.0)) * mix(1.0, 0.7 + 0.6 * big, star_size_variety);
+	return star_color(hash13(cell + 63.0)) * glow * shine;
 }
 
 // A smooth color wheel: 0 is red, then yellow, green, cyan, blue, magenta, and red again at 1.
 vec3 hue_color(float hue) {
 	vec3 rgb = 0.5 + 0.5 * cos(TAU * (hue - vec3(0.0, 1.0 / 3.0, 2.0 / 3.0)));
 	// The wheel is made in screen colors; shaders work in linear light, so convert it to keep it vivid.
-	rgb = pow(rgb, vec3(2.2));
+	// max() first: pow() of a number below zero is undefined, and some GPUs return garbage for it.
+	rgb = pow(max(rgb, vec3(0.0)), vec3(2.2));
 	// Greens and yellows look brighter than blues at the same strength, so even them out.
 	float luma = dot(rgb, vec3(0.299, 0.587, 0.114));
 	rgb *= mix(1.0, 0.3 / max(luma, 0.1), 0.6);
@@ -91,9 +116,8 @@ vec3 space_color_at(vec3 dir) {
 	float hue = (regions - 0.5) * 2.0 * hue_spread + detail * 0.15 + TIME / hue_cycle_seconds;
 	vec3 nebula = hue_color(hue) * nebula_brightness * dust * nebula_strength;
 
-	float stars = star_layer(dir, star_density, star_amount);
+	vec3 stars = star_layer(dir, star_density, star_amount);
 	stars += star_layer(dir, star_density * 2.5, star_amount * 0.7) * 0.5;
-	vec3 star_tint = mix(vec3(0.7, 0.8, 1.0), vec3(1.0, 0.85, 0.7), hash13(floor(dir * star_density)));
 
-	return space_color + nebula + stars * star_brightness * star_tint;
+	return space_color + nebula + stars * star_brightness;
 }

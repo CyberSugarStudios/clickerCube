@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="UpgradeData" format=3 uid="uid://h1ok5eqjbr0r"]
+
+[ext_resource type="Resource" uid="uid://51wil52iodot" path="res://resources/skills/gem_cubes.tres" id="1_skill"]
+[ext_resource type="Script" uid="uid://bq12hl8w5hnj5" path="res://scripts/data/upgrade_data.gd" id="2_upgr"]
+
+[resource]
+script = ExtResource("2_upgr")
+id = &"gem_chance"
+display_name = "Gem Chance"
+base_cost = 800.0
+cost_growth = 1.4
+effect_per_level = 0.1
+required_skill = ExtResource("1_skill")
+level_caps = Array[int]([8, 12, 16, 20])
+raise_costs = Array[int]([5, 10, 15])
+cap_labels = Array[String](["x1.8 gems", "x2.2 gems", "x2.6 gems", "x3 gems"])
+metadata/_custom_type_script = "uid://bq12hl8w5hnj5"

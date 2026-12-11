@@ -8,6 +8,7 @@ signal run_completed(shards_earned: int)
 signal run_started
 signal skills_changed
 signal radiation_changed(new_amount: int)
+signal radiation_perks_changed
 signal collapsed
 #endregion
 
@@ -49,47 +50,74 @@ const INCENDIARY_CLICKS_SKILL: SkillNodeData = preload("res://resources/skills/i
 const INCENDIARY_DRONES_SKILL: SkillNodeData = preload("res://resources/skills/incendiary_drones.tres")
 const FIERY_EXPLOSIONS_SKILL: SkillNodeData = preload("res://resources/skills/fiery_explosions.tres")
 const SCORCHED_EARTH_SKILL: SkillNodeData = preload("res://resources/skills/scorched_earth.tres")
-#a burning cube takes this share of the igniting hit's damage every second
-const BURN_DPS_FRACTION: float = 0.5
-const BURN_DURATION: float = 6.0
+const BURN_DAMAGE_UPGRADE: UpgradeData = preload("res://resources/upgrades/burn_damage.tres")
+const BURN_TIME_UPGRADE: UpgradeData = preload("res://resources/upgrades/burn_time.tres")
+const BURN_SPREAD_UPGRADE: UpgradeData = preload("res://resources/upgrades/burn_spread.tres")
+#a burning cube takes this share of the igniting hit's damage every second, before Burn Damage
+const BASE_BURN_DPS_FRACTION: float = 0.5
+#seconds a fire lasts, before Burn Time
+const BASE_BURN_DURATION: float = 6.0
 const BURN_TICK: float = 0.5
-#chance on each burn tick to set one touching cube on fire
-const BURN_SPREAD_CHANCE: float = 0.08
+#chance on each burn tick to set one touching cube on fire, before Spread Chance
+const BASE_BURN_SPREAD_CHANCE: float = 0.08
 #Incendiary Drones burn at this share of a click burn's damage and spread chance
 const DRONE_BURN_MULT: float = 0.5
+#fire hurts Explosive Cubes this much more (not metal or gem cubes that explode through Bursts)
+const BURN_EXPLOSIVE_MULT: float = 2.0
 #Scorched Earth: burning cubes pay this much more
 const SCORCHED_EARTH_MULT: float = 1.25
 #endregion
 
-#region - CONSTS: METAL CUBES
-const BASE_COPPER_CHANCE: float = 0.08
-const BASE_SILVER_CHANCE: float = 0.04
-const BASE_GOLD_CUBE_CHANCE: float = 0.015
-#Copper, Silver and Gold Bursts: those cubes explode like Explosive Cubes and pay this much more
-const BURST_CREDITS_MULT: float = 1.5
-const COPPER_SKILL: SkillNodeData = preload("res://resources/skills/copper_cubes.tres")
-const SILVER_SKILL: SkillNodeData = preload("res://resources/skills/silver_cubes.tres")
-const GOLD_CUBE_SKILL: SkillNodeData = preload("res://resources/skills/gold_cubes.tres")
-const COPPER_BURST_SKILL: SkillNodeData = preload("res://resources/skills/copper_bursts.tres")
-const SILVER_BURST_SKILL: SkillNodeData = preload("res://resources/skills/silver_bursts.tres")
-const GOLDEN_BURST_SKILL: SkillNodeData = preload("res://resources/skills/gold_explode.tres")
+#region - CONSTS: METAL & GEM CUBES
+const METAL_SKILL: SkillNodeData = preload("res://resources/skills/metal_cubes.tres")
+const GEM_SKILL: SkillNodeData = preload("res://resources/skills/gem_cubes.tres")
+const METAL_BURST_SKILL: SkillNodeData = preload("res://resources/skills/metal_bursts.tres")
+const GEM_BURST_SKILL: SkillNodeData = preload("res://resources/skills/gem_bursts.tres")
+const PRISMATIC_BLAST_SKILL: SkillNodeData = preload("res://resources/skills/prismatic_blast.tres")
 const PROSPECTING_SKILL: SkillNodeData = preload("res://resources/skills/prospecting.tres")
 const BOUNTY_SKILL: SkillNodeData = preload("res://resources/skills/bounty.tres")
+const MOTHERLODE_SKILL: SkillNodeData = preload("res://resources/skills/motherlode.tres")
 const SMELTING_SKILL: SkillNodeData = preload("res://resources/skills/smelting.tres")
 const APPRAISAL_SKILL: SkillNodeData = preload("res://resources/skills/appraisal.tres")
-const GOLD_PLATING_SKILL: SkillNodeData = preload("res://resources/skills/gold_plating.tres")
+const TRANSMUTATION_SKILL: SkillNodeData = preload("res://resources/skills/transmutation.tres")
 const SPOILS_OF_WAR_SKILL: SkillNodeData = preload("res://resources/skills/spoils_of_war.tres")
 const PROSPECTING_MULT: float = 1.5
 const BOUNTY_MULT: float = 5.0
 const SMELTING_HP_MULT: float = 0.7
 const APPRAISAL_MULT: float = 1.25
-const GOLD_PLATING_CHANCE: float = 0.5
+const TRANSMUTATION_CHANCE: float = 0.25
 const SPOILS_PER_DRONE: float = 0.02
+#Metal and Gem Bursts: those cubes explode like Explosive Cubes and pay this much more
+const BURST_CREDITS_MULT: float = 1.5
+#Prismatic Blast: metal and gem explosions reach this many cubes further
+const PRISMATIC_RADIUS_BONUS: int = 1
 const COPPER_TYPE: CubeTypeData = preload("res://resources/cube_types/copper.tres")
 const SILVER_TYPE: CubeTypeData = preload("res://resources/cube_types/silver.tres")
 const GOLDEN_TYPE: CubeTypeData = preload("res://resources/cube_types/golden.tres")
-const GOLD_CHANCE_UPGRADE: UpgradeData = preload("res://resources/upgrades/gold_cube_chance.tres")
-const GOLD_PAYOUT_UPGRADE: UpgradeData = preload("res://resources/upgrades/gold_cube_payout.tres")
+const RUBY_TYPE: CubeTypeData = preload("res://resources/cube_types/ruby.tres")
+const EMERALD_TYPE: CubeTypeData = preload("res://resources/cube_types/emerald.tres")
+const DIAMOND_TYPE: CubeTypeData = preload("res://resources/cube_types/diamond.tres")
+#rarest first, the order a new cube rolls them in. Each type's base_chance sets how common it is
+#(Copper to Diamond is 16:8:4:3:2:1)
+const METAL_TYPES: Array[CubeTypeData] = [GOLDEN_TYPE, SILVER_TYPE, COPPER_TYPE]
+const GEM_TYPES: Array[CubeTypeData] = [DIAMOND_TYPE, EMERALD_TYPE, RUBY_TYPE]
+#Motherlode turns the last cube of a layer into one of these, weighted by their base chances
+const MOTHERLODE_TYPES: Array[CubeTypeData] = [DIAMOND_TYPE, EMERALD_TYPE, RUBY_TYPE, GOLDEN_TYPE]
+const METAL_CHANCE_UPGRADE: UpgradeData = preload("res://resources/upgrades/metal_chance.tres")
+const METAL_PAYOUT_UPGRADE: UpgradeData = preload("res://resources/upgrades/metal_payout.tres")
+const GEM_CHANCE_UPGRADE: UpgradeData = preload("res://resources/upgrades/gem_chance.tres")
+const GEM_PAYOUT_UPGRADE: UpgradeData = preload("res://resources/upgrades/gem_payout.tres")
+const BOUNTY_PAYOUT_UPGRADE: UpgradeData = preload("res://resources/upgrades/bounty_payout.tres")
+#perks and upgrades replaced in the Metal and Gem rework: old saves move to the new ones,
+#and an old perk file still in the project is skipped (with a warning) instead of showing up twice
+const RENAMED_SKILLS: Dictionary[StringName, StringName] = {
+	&"copper_cubes": &"metal_cubes", &"silver_cubes": &"gem_cubes", &"gold_cubes": &"motherlode",
+	&"gold_plating": &"transmutation", &"copper_bursts": &"metal_bursts", &"silver_bursts": &"gem_bursts",
+	&"gold_explode": &"prismatic_blast",
+}
+const RENAMED_UPGRADES: Dictionary[StringName, StringName] = {
+	&"gold_cube_chance": &"metal_chance", &"gold_cube_payout": &"metal_payout",
+}
 #endregion
 
 #region - CONSTS: EXPLOSIVE CUBES
@@ -141,6 +169,23 @@ const MERC_MIN_CRIT_MULT: float = 2.0
 const BULK_DISCOUNT_MULT: float = 0.9
 #endregion
 
+#region - CONSTS: RADIATION PERKS
+const FRACTURE_PERK: RadiationPerkData = preload("res://resources/radiation_perks/fracture.tres")
+const ECHO_PERK: RadiationPerkData = preload("res://resources/radiation_perks/echo.tres")
+const STATIC_CHARGE_PERK: RadiationPerkData = preload("res://resources/radiation_perks/static_charge.tres")
+const EVENT_HORIZON_PERK: RadiationPerkData = preload("res://resources/radiation_perks/event_horizon.tres")
+const SIPHON_PERK: RadiationPerkData = preload("res://resources/radiation_perks/siphon.tres")
+const BULK_BUYING_PERK: RadiationPerkData = preload("res://resources/radiation_perks/bulk_buying.tres")
+#in the order the Black Hole panel lists them
+const RADIATION_PERKS: Array[RadiationPerkData] = [FRACTURE_PERK, ECHO_PERK, STATIC_CHARGE_PERK,
+	EVENT_HORIZON_PERK, SIPHON_PERK, BULK_BUYING_PERK]
+#Bulk Buying: how many levels one shop press buys. BULK_MAX buys as many as you can afford
+const BULK_MAX: int = -1
+const BULK_AMOUNTS: Array[int] = [1, 5, 10, BULK_MAX]
+#Max stops after this many levels in one press, so an uncapped upgrade can't loop forever
+const BULK_MAX_LEVELS: int = 1000
+#endregion
+
 #region - CONSTS: COLLAPSE & OFFLINE
 #every Radiation ever earned, even if it's spent, adds this much damage, credits and offline efficiency
 const RADIATION_BONUS_PER: float = 0.01
@@ -164,6 +209,10 @@ var cycle_shards_earned: int = 0
 var upgrade_levels: Dictionary[StringName, int] = {}
 #how many times Radiation raised each upgrade's cap; survives Collapse
 var cap_raises: Dictionary[StringName, int] = {}
+#levels of each Radiation perk bought; survives Collapse
+var radiation_perk_levels: Dictionary[StringName, int] = {}
+#the shop's Bulk Buying setting: 1, 5, 10 or BULK_MAX
+var bulk_amount: int = 1
 var unlocked_skills: Array[StringName] = []
 var current_grid_size: int = 0
 var current_layer: int = -1
@@ -176,6 +225,8 @@ var credits_dirty: bool = false
 #every perk in SKILLS_DIR, loaded at startup, so adding a perk is just adding a resource
 var all_skills: Array[SkillNodeData] = []
 var skills_by_id: Dictionary[StringName, SkillNodeData] = {}
+#click hits landed this session, for Static Charge
+var click_hits_landed: int = 0
 #endregion
 
 #region - VARS: STATS (set by recalc_stats)
@@ -185,8 +236,14 @@ var crit_mult: float = 2.0
 var splash_fraction: float = BASE_SPLASH_FRACTION
 var drone_damage_mult: float = BASE_DRONE_DAMAGE_MULT
 var drone_click_interval: float = BASE_DRONE_CLICK_INTERVAL
-var gold_cube_chance: float = BASE_GOLD_CUBE_CHANCE
-var gold_payout_bonus: float = 0.0
+var metal_chance_mult: float = 1.0
+var gem_chance_mult: float = 1.0
+var metal_payout_bonus: float = 0.0
+var gem_payout_bonus: float = 0.0
+var bounty_mult: float = BOUNTY_MULT
+var burn_dps_fraction: float = BASE_BURN_DPS_FRACTION
+var burn_duration: float = BASE_BURN_DURATION
+var burn_spread_chance: float = BASE_BURN_SPREAD_CHANCE
 var explosive_chance: float = BASE_EXPLOSIVE_CHANCE
 var explosion_damage_mult: float = BASE_EXPLOSION_DAMAGE_MULT
 var explosion_radius: int = BASE_EXPLOSION_RADIUS
@@ -220,8 +277,15 @@ func recalc_stats() -> void:
 	if has_skill(DRONE_SPLASH_SKILL):
 		drone_click_interval *= DRONE_SPLASH_INTERVAL_MULT
 
-	gold_cube_chance = BASE_GOLD_CUBE_CHANCE + get_level(GOLD_CHANCE_UPGRADE) * GOLD_CHANCE_UPGRADE.effect_per_level
-	gold_payout_bonus = get_level(GOLD_PAYOUT_UPGRADE) * GOLD_PAYOUT_UPGRADE.effect_per_level
+	metal_chance_mult = 1.0 + get_level(METAL_CHANCE_UPGRADE) * METAL_CHANCE_UPGRADE.effect_per_level
+	gem_chance_mult = 1.0 + get_level(GEM_CHANCE_UPGRADE) * GEM_CHANCE_UPGRADE.effect_per_level
+	metal_payout_bonus = get_level(METAL_PAYOUT_UPGRADE) * METAL_PAYOUT_UPGRADE.effect_per_level
+	gem_payout_bonus = get_level(GEM_PAYOUT_UPGRADE) * GEM_PAYOUT_UPGRADE.effect_per_level
+	bounty_mult = BOUNTY_MULT + get_level(BOUNTY_PAYOUT_UPGRADE) * BOUNTY_PAYOUT_UPGRADE.effect_per_level
+
+	burn_dps_fraction = BASE_BURN_DPS_FRACTION + get_level(BURN_DAMAGE_UPGRADE) * BURN_DAMAGE_UPGRADE.effect_per_level
+	burn_duration = BASE_BURN_DURATION + get_level(BURN_TIME_UPGRADE) * BURN_TIME_UPGRADE.effect_per_level
+	burn_spread_chance = BASE_BURN_SPREAD_CHANCE + get_level(BURN_SPREAD_UPGRADE) * BURN_SPREAD_UPGRADE.effect_per_level
 
 	explosive_chance = BASE_EXPLOSIVE_CHANCE + get_level(EXPLOSIVE_CHANCE_UPGRADE) * EXPLOSIVE_CHANCE_UPGRADE.effect_per_level
 	explosion_damage_mult = BASE_EXPLOSION_DAMAGE_MULT + get_level(EXPLOSIVE_DAMAGE_UPGRADE) * EXPLOSIVE_DAMAGE_UPGRADE.effect_per_level
@@ -272,6 +336,34 @@ func roll_crit() -> bool:
 
 func get_click_damage(is_crit: bool) -> float:
 	return click_damage * crit_mult if is_crit else click_damage
+
+func roll_click_crit() -> bool:
+	#Static Charge: every Nth click hit is a sure crit (Echo's extra hits count); otherwise a normal roll
+	click_hits_landed += 1
+	var every := int(get_radiation_perk_value(STATIC_CHARGE_PERK))
+	if every > 0 and click_hits_landed % every == 0:
+		return true
+	return roll_crit()
+
+func get_click_hits() -> int:
+	#Echo: how many times each click hits
+	return maxi(1, int(get_radiation_perk_value(ECHO_PERK)))
+
+func get_fracture_damage(cube_max_hp: float) -> float:
+	#Fracture: extra click damage worth a share of the clicked cube's max HP (the caller skips the core)
+	return cube_max_hp * get_radiation_perk_value(FRACTURE_PERK) / 100.0
+
+func get_core_click_mult() -> float:
+	#Event Horizon: clicks hit the black hole core harder
+	return maxf(1.0, get_radiation_perk_value(EVENT_HORIZON_PERK))
+
+func get_click_burn_mult() -> float:
+	#Incendiary Clicks: clicks and their splash set cubes on fire at full strength
+	return 1.0 if has_skill(INCENDIARY_CLICKS_SKILL) else 0.0
+
+func get_drone_burn_mult() -> float:
+	#Incendiary Drones: drone hits and their splash burn at a share of a click's strength
+	return DRONE_BURN_MULT if has_skill(INCENDIARY_DRONES_SKILL) else 0.0
 #endregion
 
 #region - UPGRADES
@@ -288,23 +380,63 @@ func get_max_level(upgrade: UpgradeData) -> int:
 func is_upgrade_maxed(upgrade: UpgradeData) -> bool:
 	return upgrade.is_maxed(get_level(upgrade), get_cap_raises(upgrade))
 
-func get_upgrade_cost(upgrade: UpgradeData) -> float:
-	var cost := upgrade.get_cost(get_level(upgrade))
+func get_level_cost(upgrade: UpgradeData, level: int) -> float:
+	#what the level after `level` costs, with Bulk Discount
+	var cost := upgrade.get_cost(level)
 	if has_skill(BULK_DISCOUNT_SKILL):
 		cost *= BULK_DISCOUNT_MULT
 	return cost
 
+func get_upgrade_cost(upgrade: UpgradeData) -> float:
+	return get_level_cost(upgrade, get_level(upgrade))
+
+func get_buy_amount() -> int:
+	#the shop's bulk setting, or 1 until Bulk Buying is bought
+	return bulk_amount if has_radiation_perk(BULK_BUYING_PERK) else 1
+
+func set_buy_amount(amount: int) -> void:
+	bulk_amount = amount if amount in BULK_AMOUNTS else 1
+	upgrades_changed.emit()
+
+func get_buy_count(upgrade: UpgradeData) -> int:
+	#levels the next press buys: the bulk amount, cut short by the cap. Max buys as many as you can afford,
+	#and shows the price of 1 when you can't afford any. 0 means the upgrade is maxed
+	var level := get_level(upgrade)
+	var cap := get_max_level(upgrade)
+	var room := cap - level if cap >= 0 else BULK_MAX_LEVELS
+	if room <= 0:
+		return 0
+	var amount := get_buy_amount()
+	if amount != BULK_MAX:
+		return mini(amount, room)
+	var count := 0
+	var total := 0.0
+	while count < room:
+		total += get_level_cost(upgrade, level + count)
+		if total > credits:
+			break
+		count += 1
+	return maxi(count, 1)
+
+func get_levels_cost(upgrade: UpgradeData, count: int) -> float:
+	#what the next `count` levels cost together
+	var level := get_level(upgrade)
+	var total := 0.0
+	for i in count:
+		total += get_level_cost(upgrade, level + i)
+	return total
+
 func try_buy(upgrade: UpgradeData) -> bool:
 	if upgrade.required_skill and not has_skill(upgrade.required_skill):
 		return false
-	if is_upgrade_maxed(upgrade):
+	var count := get_buy_count(upgrade)
+	if count <= 0:
 		return false
-	var level := get_level(upgrade)
-	var cost := get_upgrade_cost(upgrade)
+	var cost := get_levels_cost(upgrade, count)
 	if credits < cost:
 		return false
 	credits -= cost
-	upgrade_levels[upgrade.id] = level + 1
+	upgrade_levels[upgrade.id] = get_level(upgrade) + count
 	recalc_stats()
 	credits_changed.emit(credits)
 	upgrades_changed.emit()
@@ -335,6 +467,34 @@ func try_raise_cap(upgrade: UpgradeData) -> bool:
 	return true
 #endregion
 
+#region - RADIATION PERKS
+func get_radiation_perk_level(perk: RadiationPerkData) -> int:
+	return radiation_perk_levels.get(perk.id, 0)
+
+func has_radiation_perk(perk: RadiationPerkData) -> bool:
+	return get_radiation_perk_level(perk) > 0
+
+func get_radiation_perk_value(perk: RadiationPerkData) -> float:
+	#the perk's effect at the level you own, 0 if you don't own it
+	return perk.get_value(get_radiation_perk_level(perk))
+
+func can_buy_radiation_perk(perk: RadiationPerkData) -> bool:
+	var level := get_radiation_perk_level(perk)
+	return not perk.is_maxed(level) and radiation >= perk.get_next_cost(level)
+
+func try_buy_radiation_perk(perk: RadiationPerkData) -> bool:
+	if not can_buy_radiation_perk(perk):
+		return false
+	var level := get_radiation_perk_level(perk)
+	radiation -= perk.get_next_cost(level)
+	radiation_perk_levels[perk.id] = level + 1
+	recalc_stats()
+	radiation_changed.emit(radiation)
+	radiation_perks_changed.emit()
+	upgrades_changed.emit()
+	return true
+#endregion
+
 #region - SKILLS
 func load_skill_catalog() -> void:
 	all_skills.clear()
@@ -344,6 +504,9 @@ func load_skill_catalog() -> void:
 			continue
 		var skill := load(SKILLS_DIR + file_name) as SkillNodeData
 		if skill == null:
+			continue
+		if RENAMED_SKILLS.has(skill.id):
+			push_warning("%s is an old perk file, replaced by %s. Delete it from %s" % [file_name, RENAMED_SKILLS[skill.id], SKILLS_DIR])
 			continue
 		if skills_by_id.has(skill.id):
 			push_warning("Two perks share the id %s, skipping %s" % [skill.id, file_name])
@@ -424,28 +587,64 @@ func get_drone_average_damage() -> float:
 	return damage * get_drone_tether_count()
 #endregion
 
-#region - METAL CUBES
+#region - METAL & GEM CUBES
 func is_metal(cube_type: CubeTypeData) -> bool:
-	return cube_type == COPPER_TYPE or cube_type == SILVER_TYPE or cube_type == GOLDEN_TYPE
+	return cube_type != null and cube_type.family == CubeTypeData.Family.METAL
 
-func get_metal_chance_mult() -> float:
-	#Prospecting: Copper, Silver and Golden Cubes show up more often
-	return PROSPECTING_MULT if has_skill(PROSPECTING_SKILL) else 1.0
+func is_gem(cube_type: CubeTypeData) -> bool:
+	return cube_type != null and cube_type.family == CubeTypeData.Family.GEM
+
+func is_rare(cube_type: CubeTypeData) -> bool:
+	return is_metal(cube_type) or is_gem(cube_type)
+
+func get_rollable_rare_types() -> Array[CubeTypeData]:
+	#the rare cubes a new cube can turn out as, rarest first: gems with Gem Cubes, metals with Metal Cubes
+	var types: Array[CubeTypeData] = []
+	if has_skill(GEM_SKILL):
+		types.append_array(GEM_TYPES)
+	if has_skill(METAL_SKILL):
+		types.append_array(METAL_TYPES)
+	return types
+
+func get_rare_chance(cube_type: CubeTypeData) -> float:
+	#how likely a new cube is to be this type: its base chance, times Metal or Gem Chance, times Prospecting
+	var mult := metal_chance_mult if is_metal(cube_type) else gem_chance_mult
+	if has_skill(PROSPECTING_SKILL):
+		mult *= PROSPECTING_MULT
+	return cube_type.base_chance * mult
+
+func pick_weighted_type(types: Array[CubeTypeData]) -> CubeTypeData:
+	#one of these types at random, weighted by their base chances (so Ruby is 3x as likely as Diamond)
+	var total := 0.0
+	for cube_type in types:
+		total += cube_type.base_chance
+	var roll := randf() * total
+	for cube_type in types:
+		roll -= cube_type.base_chance
+		if roll < 0.0:
+			return cube_type
+	return types.back()
 
 func get_type_hp_mult(cube_type: CubeTypeData) -> float:
-	#Smelting: metal cubes are easier to break
-	if is_metal(cube_type) and has_skill(SMELTING_SKILL):
+	#Smelting: metal and gem cubes are easier to break
+	if is_rare(cube_type) and has_skill(SMELTING_SKILL):
 		return cube_type.hp_mult * SMELTING_HP_MULT
 	return cube_type.hp_mult
 
+func get_rare_payout_mult(cube_type: CubeTypeData) -> float:
+	#Metal Payout and Gem Payout
+	if is_metal(cube_type):
+		return 1.0 + metal_payout_bonus
+	if is_gem(cube_type):
+		return 1.0 + gem_payout_bonus
+	return 1.0
+
 func has_burst_for(cube_type: CubeTypeData) -> bool:
-	#Copper, Silver and Gold Bursts make those cubes explode like Explosive Cubes
-	if cube_type == COPPER_TYPE:
-		return has_skill(COPPER_BURST_SKILL)
-	if cube_type == SILVER_TYPE:
-		return has_skill(SILVER_BURST_SKILL)
-	if cube_type == GOLDEN_TYPE:
-		return has_skill(GOLDEN_BURST_SKILL)
+	#Metal and Gem Bursts make those cubes explode like Explosive Cubes
+	if is_metal(cube_type):
+		return has_skill(METAL_BURST_SKILL)
+	if is_gem(cube_type):
+		return has_skill(GEM_BURST_SKILL)
 	return false
 #endregion
 
@@ -454,10 +653,12 @@ func get_max_grid_size() -> int:
 	return run_number * 2 + 1
 
 func get_run_shards(run: int) -> int:
-	#a finished run pays its number in Core Shards, plus Offering's bonus
+	#a finished run pays its number in Core Shards, plus Offering's and Siphon's bonuses
 	var shards := run
 	if has_skill(OFFERING_SKILL):
 		shards += OFFERING_SHARDS
+	#Siphon
+	shards += int(get_radiation_perk_value(SIPHON_PERK))
 	return shards * DEBUG_SHARDS_MULT
 
 func complete_run() -> void:
@@ -625,6 +826,8 @@ func to_save_data() -> Dictionary:
 		"cycle_shards_earned": cycle_shards_earned,
 		"upgrade_levels": upgrade_levels,
 		"cap_raises": cap_raises,
+		"radiation_perks": radiation_perk_levels,
+		"bulk_amount": bulk_amount,
 		"unlocked_skills": unlocked_skills,
 		"current_grid_size": current_grid_size,
 		"current_layer": current_layer,
@@ -646,19 +849,30 @@ func load_save_data(data: Dictionary) -> void:
 	var shards_so_far := run_number * (run_number + 1) / 2
 	cycle_shards_earned = int(data.get("cycle_shards_earned", shards_so_far))
 
+	# Saves from before the Metal and Gem rework: renamed upgrades and perks move to their new ids.
 	upgrade_levels.clear()
 	var levels: Dictionary = data.get("upgrade_levels", {})
 	for id in levels:
-		upgrade_levels[StringName(id)] = int(levels[id])
+		upgrade_levels[RENAMED_UPGRADES.get(StringName(id), StringName(id))] = int(levels[id])
 
 	cap_raises.clear()
 	var raises: Dictionary = data.get("cap_raises", {})
 	for id in raises:
-		cap_raises[StringName(id)] = int(raises[id])
+		cap_raises[RENAMED_UPGRADES.get(StringName(id), StringName(id))] = int(raises[id])
+
+	radiation_perk_levels.clear()
+	var perks: Dictionary = data.get("radiation_perks", {})
+	for id in perks:
+		radiation_perk_levels[StringName(id)] = int(perks[id])
+	bulk_amount = int(data.get("bulk_amount", 1))
+	if bulk_amount not in BULK_AMOUNTS:
+		bulk_amount = 1
 
 	unlocked_skills.clear()
 	for id in data.get("unlocked_skills", []):
-		unlocked_skills.append(StringName(id))
+		var skill_id: StringName = RENAMED_SKILLS.get(StringName(id), StringName(id))
+		if skill_id not in unlocked_skills:
+			unlocked_skills.append(skill_id)
 	# Saves from before Crusading Swarm: the old Eternal Swarm now sits on top of it, so grant it too.
 	if has_skill(ETERNAL_SWARM_SKILL) and not has_skill(CRUSADING_SWARM_SKILL):
 		unlocked_skills.append(CRUSADING_SWARM_SKILL.id)

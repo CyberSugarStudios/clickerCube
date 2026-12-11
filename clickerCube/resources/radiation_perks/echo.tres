@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="RadiationPerkData" format=3 uid="uid://hncjwtdqnuiu"]
+
+[ext_resource type="Script" uid="uid://cu7qpnub6u21" path="res://scripts/data/radiation_perk_data.gd" id="1_rperk"]
+
+[resource]
+script = ExtResource("1_rperk")
+id = &"echo"
+display_name = "Echo"
+effect_text = "Each click hits {value} times instead of once. Every hit rolls its own crit."
+costs = Array[int]([10, 25, 50])
+values = Array[float]([2.0, 3.0, 4.0])
+metadata/_custom_type_script = "uid://cu7qpnub6u21"

@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://gq74vmpwdmne"]
 
 [ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_scorc"]
-[ext_resource type="Resource" uid="uid://usrf674ee6wm" path="res://resources/skills/gold_explode.tres" id="2_golde"]
+[ext_resource type="Resource" uid="uid://lb35my5c5alm" path="res://resources/skills/prismatic_blast.tres" id="2_golde"]
 [ext_resource type="Resource" uid="uid://fxign3wmxdpn" path="res://resources/skills/fiery_explosions.tres" id="3_fiery"]
 
 [resource]

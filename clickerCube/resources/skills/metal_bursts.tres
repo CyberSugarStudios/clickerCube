@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://ohecw6s3aekw"]
+
+[ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_skill"]
+[ext_resource type="Resource" uid="uid://gh31m8f7hw4n" path="res://resources/skills/metal_cubes.tres" id="2_metal"]
+[ext_resource type="Resource" uid="uid://bvn8mhpv1h07r" path="res://resources/skills/explosive_cubes.tres" id="3_explo"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"metal_bursts"
+display_name = "Metal Bursts"
+description = "Metal Cubes explode like Explosive Cubes, and pay 50% more credits."
+faction = 3
+tier = 2
+prereqs = Array[ExtResource("1_skill")]([ExtResource("2_metal"), ExtResource("3_explo")])
+metadata/_custom_type_script = "uid://cl8wswtdujur6"

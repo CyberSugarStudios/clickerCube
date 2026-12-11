@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CubeTypeData" format=3 uid="uid://4e44qk1ron58"]
+
+[ext_resource type="Material" uid="uid://5vhx7s35y04d" path="res://assets/materials/emerald_cube.tres" id="1_mat"]
+[ext_resource type="Script" uid="uid://cw20qndy85yp1" path="res://scripts/data/cube_type_data.gd" id="2_type"]
+
+[resource]
+script = ExtResource("2_type")
+id = &"emerald"
+display_name = "Emerald"
+hp_mult = 5.0
+credit_mult = 35.0
+material = ExtResource("1_mat")
+family = 2
+base_chance = 0.01
+metadata/_custom_type_script = "uid://cw20qndy85yp1"

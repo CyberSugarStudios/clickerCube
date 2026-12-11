@@ -329,9 +329,8 @@ func hit(cube: Cube) -> void:
 		return
 	#on the core, numbers pop where each beam meets the black hole, so they don't stack in the middle
 	damage_numbers.spawn_drone_number(damage, get_beam_end(cube), is_crit)
+	var burn_mult := GameState.get_drone_burn_mult()
 	if GameState.has_skill(GameState.DRONE_SPLASH_SKILL):
-		grid.apply_splash(cube.grid_pos, damage * GameState.splash_fraction)
-	if GameState.has_skill(GameState.INCENDIARY_DRONES_SKILL):
-		var burn_mult := GameState.DRONE_BURN_MULT
-		grid.ignite(cube, damage * GameState.BURN_DPS_FRACTION * burn_mult, GameState.BURN_SPREAD_CHANCE * burn_mult)
+		grid.apply_splash(cube.grid_pos, damage * GameState.splash_fraction, burn_mult)
+	grid.burn_from_hit(cube, damage, burn_mult)
 #endregion

@@ -6,6 +6,7 @@
 [resource]
 script = ExtResource("1_wgef1")
 id = &"explosive"
+display_name = "Explosive"
 hp_mult = 0.5
 credit_mult = 2.0
 material = ExtResource("1_1lp0b")

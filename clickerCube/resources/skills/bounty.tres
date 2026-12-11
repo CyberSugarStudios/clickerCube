@@ -1,13 +1,13 @@
 [gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://xofn0q2sh2pq"]
 
 [ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_bount"]
-[ext_resource type="Resource" uid="uid://cxe6fluwnk6t3" path="res://resources/skills/silver_cubes.tres" id="2_silve"]
+[ext_resource type="Resource" uid="uid://51wil52iodot" path="res://resources/skills/gem_cubes.tres" id="2_silve"]
 
 [resource]
 script = ExtResource("1_bount")
 id = &"bounty"
 display_name = "Bounty"
-description = "The last cube left in each layer pays 5x credits."
+description = "The last cube left in each layer pays 5x credits. The Bounty Payout upgrade raises it."
 faction = 4
 tier = 4
 cost = 2

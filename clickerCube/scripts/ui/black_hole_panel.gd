@@ -1,7 +1,7 @@
 extends Control
 class_name BlackHolePanel
 #opened from the black hole at the galaxy's center: Collapse with a reward preview,
-#Radiation, the lifetime bonus, and Radiation upgrades. Big Bang and Trials come later.
+#Radiation, the lifetime bonus, and what Radiation buys (cap raises and Radiation perks). Big Bang and Trials come later.
 
 #region - EXPORTS
 ##shop upgrades whose caps Radiation can raise, in the order they're listed
@@ -14,8 +14,10 @@ class_name BlackHolePanel
 	"Nothing leaves. It only waits.",
 ]
 @export var fade_in_time: float = 0.25
-@export var cap_label_width: float = 190.0
-@export var raise_button_width: float = 190.0
+##the Raise and Buy buttons in the Raise Caps and Radiation Perks lists
+@export var row_button_width: float = 200.0
+##the second line of each row, which says what it does
+@export var row_detail_color: Color = Color(0.72, 0.66, 0.86)
 ##the Collapse dialog's text wraps at this width
 @export var collapse_text_width: float = 720.0
 ##room for the Collapse dialog's title bar, buttons and a gap at the screen edges;
@@ -32,6 +34,7 @@ class_name BlackHolePanel
 @onready var collapse_label: Label = %CollapseLabel
 @onready var collapse_button: Button = %CollapseButton
 @onready var caps_list: VBoxContainer = %CapsList
+@onready var perks_list: VBoxContainer = %PerksList
 @onready var close_button: Button = %CloseButton
 @onready var confirm_collapse: ConfirmationDialog = $ConfirmCollapse
 @onready var collapse_scroll: ScrollContainer = $ConfirmCollapse/Content
@@ -41,8 +44,11 @@ class_name BlackHolePanel
 #endregion
 
 #region - VARS
-var cap_labels: Dictionary[UpgradeData, Label] = {}
+var cap_details: Dictionary[UpgradeData, Label] = {}
 var raise_buttons: Dictionary[UpgradeData, Button] = {}
+var perk_names: Dictionary[RadiationPerkData, Label] = {}
+var perk_details: Dictionary[RadiationPerkData, Label] = {}
+var perk_buttons: Dictionary[RadiationPerkData, Button] = {}
 var fade_tween: Tween
 #one choice per Reliquary you own, by Reliquary (0 is Reliquary I), filled each time the Collapse dialog opens
 var reliquary_choices: Dictionary[int, OptionButton] = {}
@@ -62,6 +68,7 @@ func _ready() -> void:
 	GameState.upgrades_changed.connect(refresh)
 	GameState.run_completed.connect(refresh.unbind(1))
 	build_cap_rows()
+	build_perk_rows()
 	refresh()
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -99,6 +106,7 @@ func refresh() -> void:
 		bonus, bonus, roundi(GameState.get_offline_efficiency() * 100.0)]
 	refresh_collapse()
 	refresh_cap_rows()
+	refresh_perk_rows()
 
 func refresh_collapse() -> void:
 	var currency := GameState.COLLAPSE_CURRENCY_NAME
@@ -114,6 +122,28 @@ func refresh_collapse() -> void:
 		collapse_label.text = "Finish this run to Collapse."
 #endregion
 
+#region - ROWS
+func make_row(list: VBoxContainer, title: String) -> Array:
+	#a two-line row: the name and a button on top, what it does underneath. Returns [name, detail, button]
+	var name_label := Label.new()
+	name_label.text = title
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var button := Button.new()
+	button.custom_minimum_size.x = row_button_width
+	var top := HBoxContainer.new()
+	top.add_child(name_label)
+	top.add_child(button)
+	var detail := Label.new()
+	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detail.add_theme_color_override(&"font_color", row_detail_color)
+	var row := VBoxContainer.new()
+	row.add_theme_constant_override(&"separation", 2)
+	row.add_child(top)
+	row.add_child(detail)
+	list.add_child(row)
+	return [name_label, detail, button]
+#endregion
+
 #region - RAISE CAPS
 func build_cap_rows() -> void:
 	for upgrade in raise_cap_upgrades:
@@ -123,38 +153,59 @@ func build_cap_rows() -> void:
 			#a listed upgrade without Cap Stages is a data mistake, so say so instead of quietly hiding its row
 			push_warning("%s is in Raise Caps but has no Cap Stages. Check its Level Caps in the Inspector." % upgrade.display_name)
 			continue
-		var row := HBoxContainer.new()
-		var name_label := Label.new()
-		name_label.text = upgrade.display_name
-		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var cap_label := Label.new()
-		cap_label.custom_minimum_size.x = cap_label_width
-		var raise_button := Button.new()
-		raise_button.custom_minimum_size.x = raise_button_width
+		var parts := make_row(caps_list, upgrade.display_name)
+		var raise_button: Button = parts[2]
 		raise_button.pressed.connect(_on_raise_pressed.bind(upgrade))
-		row.add_child(name_label)
-		row.add_child(cap_label)
-		row.add_child(raise_button)
-		caps_list.add_child(row)
-		cap_labels[upgrade] = cap_label
+		cap_details[upgrade] = parts[1]
 		raise_buttons[upgrade] = raise_button
 
 func refresh_cap_rows() -> void:
 	for upgrade in raise_buttons:
 		var raises := GameState.get_cap_raises(upgrade)
-		var cap_label := cap_labels[upgrade]
+		var detail := cap_details[upgrade]
 		var raise_button := raise_buttons[upgrade]
 		if GameState.is_cap_fully_raised(upgrade):
-			cap_label.text = "Max %s" % upgrade.get_cap_label(raises)
+			detail.text = "Max %s" % upgrade.get_cap_label(raises)
 			raise_button.text = "Fully raised"
 			raise_button.disabled = true
 		else:
-			cap_label.text = "Max %s (next %s)" % [upgrade.get_cap_label(raises), upgrade.get_cap_label(raises + 1)]
+			detail.text = "Max %s, next %s" % [upgrade.get_cap_label(raises), upgrade.get_cap_label(raises + 1)]
 			raise_button.text = "Raise: %d Radiation" % GameState.get_cap_raise_cost(upgrade)
 			raise_button.disabled = not GameState.can_raise_cap(upgrade)
 
 func _on_raise_pressed(upgrade: UpgradeData) -> void:
 	GameState.try_raise_cap(upgrade)
+#endregion
+
+#region - RADIATION PERKS
+func build_perk_rows() -> void:
+	for perk in GameState.RADIATION_PERKS:
+		var parts := make_row(perks_list, perk.display_name)
+		var buy_button: Button = parts[2]
+		buy_button.pressed.connect(_on_perk_pressed.bind(perk))
+		perk_names[perk] = parts[0]
+		perk_details[perk] = parts[1]
+		perk_buttons[perk] = buy_button
+
+func refresh_perk_rows() -> void:
+	for perk in perk_buttons:
+		var level := GameState.get_radiation_perk_level(perk)
+		var buy_button := perk_buttons[perk]
+		perk_names[perk].text = perk.get_level_name(level)
+		var lines: PackedStringArray = []
+		if level > 0:
+			lines.append("Now: " + perk.get_effect(level))
+		if perk.is_maxed(level):
+			buy_button.text = "Maxed"
+			buy_button.disabled = true
+		else:
+			lines.append(("Next: " if level > 0 else "") + perk.get_effect(level + 1))
+			buy_button.text = "Buy: %d Radiation" % perk.get_next_cost(level)
+			buy_button.disabled = not GameState.can_buy_radiation_perk(perk)
+		perk_details[perk].text = "\n".join(lines)
+
+func _on_perk_pressed(perk: RadiationPerkData) -> void:
+	GameState.try_buy_radiation_perk(perk)
 #endregion
 
 #region - COLLAPSE DIALOG

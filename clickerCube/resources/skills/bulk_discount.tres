@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://c7vwbrx0jy2dc"]
 
 [ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_kitd1"]
-[ext_resource type="Resource" uid="uid://o6dcy37rl2x1" path="res://resources/skills/gold_plating.tres" id="2_goldp"]
+[ext_resource type="Resource" uid="uid://5iewlsrks0ci" path="res://resources/skills/transmutation.tres" id="2_goldp"]
 
 [resource]
 script = ExtResource("1_kitd1")

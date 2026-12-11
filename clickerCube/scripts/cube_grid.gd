@@ -219,21 +219,25 @@ func get_layer_positions(layer: int) -> Array[Vector3i]:
 func choose_cube_type() -> CubeTypeData:
 	if GameState.has_skill(GameState.EXPLOSIVE_CUBES_SKILL) and randf() < GameState.explosive_chance:
 		return GameState.EXPLOSIVE_TYPE
-	var metal := choose_metal_type()
-	#Gold Plating: Copper and Silver Cubes can turn out golden instead
-	if metal and metal != GameState.GOLDEN_TYPE and GameState.has_skill(GameState.GOLD_PLATING_SKILL) \
-			and randf() < GameState.GOLD_PLATING_CHANCE:
-		return GameState.GOLDEN_TYPE
-	return metal
+	var rare := choose_rare_type()
+	#Transmutation: metal cubes can turn out as gems instead
+	if GameState.is_metal(rare) and GameState.has_skill(GameState.TRANSMUTATION_SKILL) \
+			and randf() < GameState.TRANSMUTATION_CHANCE:
+		return GameState.pick_weighted_type(GameState.GEM_TYPES)
+	return rare
 
-func choose_metal_type() -> CubeTypeData:
-	var chance_mult := GameState.get_metal_chance_mult()
-	if GameState.has_skill(GameState.GOLD_CUBE_SKILL) and randf() < GameState.gold_cube_chance * chance_mult:
-		return GameState.GOLDEN_TYPE
-	if GameState.has_skill(GameState.SILVER_SKILL) and randf() < GameState.BASE_SILVER_CHANCE * chance_mult:
-		return GameState.SILVER_TYPE
-	if GameState.has_skill(GameState.COPPER_SKILL) and randf() < GameState.BASE_COPPER_CHANCE * chance_mult:
-		return GameState.COPPER_TYPE
+func choose_rare_type() -> CubeTypeData:
+	#one roll for every metal and gem you own: each type takes a slice of 0..1 the size of its chance,
+	#and a roll past all the slices means a plain cube. If the slices add up past 1, they're scaled to fit
+	var types := GameState.get_rollable_rare_types()
+	var total := 0.0
+	for cube_type in types:
+		total += GameState.get_rare_chance(cube_type)
+	var roll := randf() * maxf(total, 1.0)
+	for cube_type in types:
+		roll -= GameState.get_rare_chance(cube_type)
+		if roll < 0.0:
+			return cube_type
 	return null
 
 func roll_cube_type(cube: Cube) -> void:
@@ -253,14 +257,42 @@ func apply_cube_type(cube: Cube, cube_type: CubeTypeData) -> void:
 	layer_hp[cube.layer] += extra
 	layer_max_hp[cube.layer] += extra
 
+func change_cube_type(cube: Cube, cube_type: CubeTypeData) -> void:
+	#turns a cube that's already in play into another type (Motherlode), keeping the share of HP it has left
+	var depth := grid_half - cube.layer
+	var old_max := cube.max_hp
+	var old_hp := cube.cur_hp
+	cube.cube_type = cube_type
+	cube.max_hp = get_cube_hp(depth) * GameState.get_type_hp_mult(cube_type)
+	cube.cur_hp = cube.max_hp * old_hp / old_max
+	cube.credit_reward = get_cube_credits(depth) * cube_type.credit_mult
+	total_hp += cube.cur_hp - old_hp
+	total_max_hp += cube.max_hp - old_max
+	layer_hp[cube.layer] += cube.cur_hp - old_hp
+	layer_max_hp[cube.layer] += cube.max_hp - old_max
+	#set_locked puts the new type's material on
+	cube.set_locked(cube.is_locked)
+	cube.play_hit_squash()
+	hp_dirty = true
+
+func apply_motherlode(layer: int) -> void:
+	#Motherlode: the last cube left in a layer turns into a Gold or Gem Cube, unless it already is one
+	if layer <= 0 or not GameState.has_skill(GameState.MOTHERLODE_SKILL):
+		return
+	var shell: Array = shells[layer]
+	if shell.size() != 1:
+		return
+	var last: Cube = shell[0]
+	if last.cube_type in GameState.MOTHERLODE_TYPES:
+		return
+	change_cube_type(last, GameState.pick_weighted_type(GameState.MOTHERLODE_TYPES))
+
 func get_cube_value(cube: Cube) -> float:
-	var value := cube.credit_reward
-	if cube.cube_type == GameState.GOLDEN_TYPE:
-		value *= 1.0 + GameState.gold_payout_bonus / GameState.GOLDEN_TYPE.credit_mult
+	var value := cube.credit_reward * GameState.get_rare_payout_mult(cube.cube_type)
 	if cube.cube_type and GameState.has_burst_for(cube.cube_type):
 		value *= GameState.BURST_CREDITS_MULT
 	if GameState.has_skill(GameState.BOUNTY_SKILL) and is_last_in_layer(cube):
-		value *= GameState.BOUNTY_MULT
+		value *= GameState.bounty_mult
 	if GameState.has_skill(GameState.SCORCHED_EARTH_SKILL) and burns.has(cube):
 		value *= GameState.SCORCHED_EARTH_MULT
 	return value
@@ -283,7 +315,8 @@ func _on_cube_broken(_credit_reward: float, cube: Cube) -> void:
 	cells.erase(cube.grid_pos)
 	burns.erase(cube)
 	if cube_explodes(cube):
-		explode_after_delay(cube.grid_pos, grid_generation, cube.layer)
+		explode_after_delay(cube.grid_pos, grid_generation, cube.layer, get_explosion_radius(cube))
+	apply_motherlode(cube.layer)
 
 	if not shells[active_layer].is_empty():
 		return
@@ -329,15 +362,22 @@ func cube_explodes(cube: Cube) -> bool:
 		return false
 	if cube.cube_type.explodes:
 		return true
-	#Copper, Silver and Gold Bursts
+	#Metal and Gem Bursts
 	return GameState.has_burst_for(cube.cube_type)
 
-func explode_after_delay(center: Vector3i, generation: int, layer: int) -> void:
+func get_explosion_radius(cube: Cube) -> int:
+	#Prismatic Blast: metal and gem explosions reach further
+	var radius := GameState.explosion_radius
+	if GameState.is_rare(cube.cube_type) and GameState.has_skill(GameState.PRISMATIC_BLAST_SKILL):
+		radius += GameState.PRISMATIC_RADIUS_BONUS
+	return radius
+
+func explode_after_delay(center: Vector3i, generation: int, layer: int, radius: int) -> void:
 	await get_tree().create_timer(explosion_delay).timeout
 	if generation != grid_generation:
 		return
 	var damage := GameState.click_damage * GameState.explosion_damage_mult
-	for cube in get_cubes_in_radius(center, GameState.explosion_radius):
+	for cube in get_cubes_in_radius(center, radius):
 		if cube.layer != layer:
 			continue
 		var hit := damage
@@ -349,7 +389,7 @@ func explode_after_delay(center: Vector3i, generation: int, layer: int) -> void:
 			damage_numbers.spawn(hit, cube.global_position, false)
 		if GameState.has_skill(GameState.FIERY_EXPLOSIONS_SKILL):
 			#Fiery Explosions: the fire burns for a share of the explosion's own damage
-			ignite(cube, damage * GameState.BURN_DPS_FRACTION, GameState.BURN_SPREAD_CHANCE)
+			burn_from_hit(cube, damage, 1.0)
 
 func get_cubes_in_radius(center: Vector3i, radius: int) -> Array[Cube]:
 	var found: Array[Cube] = []
@@ -363,12 +403,20 @@ func get_cubes_in_radius(center: Vector3i, radius: int) -> Array[Cube]:
 					found.append(cube)
 	return found
 
-func apply_splash(center: Vector3i, amount: float) -> void:
+func apply_splash(center: Vector3i, amount: float, burn_mult: float = 0.0) -> void:
+	#hits every cube touching the center; with a burn_mult (Incendiary Clicks or Drones) they catch fire too
 	for cube in get_cubes_in_radius(center, 1):
-		cube.take_damage(amount)
+		if cube.take_damage(amount):
+			burn_from_hit(cube, amount, burn_mult)
 #endregion
 
 #region - BURNING
+func burn_from_hit(cube: Cube, damage: float, burn_mult: float) -> void:
+	#a hit that sets its cube on fire: the fire's strength and spread follow the burn upgrades,
+	#scaled by burn_mult (1 for clicks and explosions, less for drones, 0 for no fire)
+	if burn_mult > 0.0:
+		ignite(cube, damage * GameState.burn_dps_fraction * burn_mult, GameState.burn_spread_chance * burn_mult)
+
 func ignite(cube: Cube, dps: float, spread_chance: float) -> void:
 	#sets a cube on fire, or refreshes its fire; a stronger fire replaces a weaker one
 	if not is_instance_valid(cube) or cube.is_broken or cube.is_locked or dps <= 0.0:
@@ -381,7 +429,7 @@ func ignite(cube: Cube, dps: float, spread_chance: float) -> void:
 		cube.set_burning(true)
 	burn.dps = maxf(burn.dps, dps)
 	burn.spread_chance = maxf(burn.spread_chance, spread_chance)
-	burn.time_left = GameState.BURN_DURATION
+	burn.time_left = GameState.burn_duration
 
 func tick_burns(delta: float) -> void:
 	#burning can break cubes and start new layers, so work on a copy of the list
@@ -408,6 +456,9 @@ func tick_burns(delta: float) -> void:
 
 func burn_tick(cube: Cube, burn: Burn) -> void:
 	var amount := burn.dps * GameState.BURN_TICK
+	#fire hurts Explosive Cubes more (only the plain Explosive type, not metal or gem cubes that burst)
+	if cube.cube_type == GameState.EXPLOSIVE_TYPE:
+		amount *= GameState.BURN_EXPLOSIVE_MULT
 	if randf() < burn.spread_chance:
 		spread_burn(cube, burn)
 	if cube.take_damage(amount) and damage_numbers:

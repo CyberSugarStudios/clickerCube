@@ -18,6 +18,7 @@ shader_parameter/jitter_amount = 0.05
 shader_parameter/kinks = 10.0
 shader_parameter/crackle_rate = 18.0
 shader_parameter/seed = 0.0
+shader_parameter/end_fade = 0.0
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_53m36"]
 top_radius = 0.015

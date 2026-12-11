@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://nfnp5fqqial2"]
+
+[ext_resource type="Shader" uid="uid://ikesgp3xqohv" path="res://shaders/gem.gdshader" id="1_gem"]
+
+[resource]
+shader = ExtResource("1_gem")
+shader_parameter/gem_color = Color(0.85, 0.04, 0.1, 1)
+shader_parameter/clarity = 0.3
+shader_parameter/glint_strength = 1.5
+shader_parameter/glint_amount = 0.35

@@ -11,4 +11,7 @@ base_cost = 75.0
 cost_growth = 1.3
 effect_per_level = 0.1
 required_skill = ExtResource("1_tkail")
+level_caps = Array[int]([10, 20, 30])
+raise_costs = Array[int]([5, 12])
+cap_labels = Array[String](["2x speed", "3x speed", "4x speed"])
 metadata/_custom_type_script = "uid://bq12hl8w5hnj5"

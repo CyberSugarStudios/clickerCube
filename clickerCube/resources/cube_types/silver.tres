@@ -6,7 +6,10 @@
 [resource]
 script = ExtResource("2_1svmp")
 id = &"silver"
+display_name = "Silver"
 hp_mult = 2.0
 credit_mult = 5.0
 material = ExtResource("1_jfh1p")
+family = 1
+base_chance = 0.04
 metadata/_custom_type_script = "uid://cw20qndy85yp1"

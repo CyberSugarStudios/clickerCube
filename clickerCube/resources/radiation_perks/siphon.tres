@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="RadiationPerkData" format=3 uid="uid://t1xvt7n0ixpy"]
+
+[ext_resource type="Script" uid="uid://cu7qpnub6u21" path="res://scripts/data/radiation_perk_data.gd" id="1_rperk"]
+
+[resource]
+script = ExtResource("1_rperk")
+id = &"siphon"
+display_name = "Siphon"
+effect_text = "Every finished run pays {value} more Core Shard{s}."
+costs = Array[int]([6, 15, 30])
+values = Array[float]([1.0, 2.0, 3.0])
+metadata/_custom_type_script = "uid://cu7qpnub6u21"

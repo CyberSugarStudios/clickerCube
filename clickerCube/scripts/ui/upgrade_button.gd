@@ -22,8 +22,11 @@ func refresh() -> void:
 	var level_text := "Lv %d" % level
 	if max_level >= 0:
 		level_text = "Lv %d/%d" % [level, max_level]
-	var cost := GameState.get_upgrade_cost(upgrade)
-	text = "%s (%s)\nCost: %s" % [upgrade.display_name, level_text, NumFormat.short(cost)]
+	#with Bulk Buying, one press can buy several levels; show how many and what they cost together
+	var count := GameState.get_buy_count(upgrade)
+	var cost := GameState.get_levels_cost(upgrade, count)
+	var count_text := " x%d" % count if GameState.get_buy_amount() != 1 else ""
+	text = "%s (%s)\nCost%s: %s" % [upgrade.display_name, level_text, count_text, NumFormat.short(cost)]
 	disabled = GameState.credits < cost
 
 func _on_pressed() -> void:

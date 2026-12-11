@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="UpgradeData" format=3 uid="uid://eh3tm6wkan6w"]
+
+[ext_resource type="Resource" uid="uid://g6ihjx0we3s3" path="res://resources/skills/incendiary_clicks.tres" id="1_skill"]
+[ext_resource type="Script" uid="uid://bq12hl8w5hnj5" path="res://scripts/data/upgrade_data.gd" id="2_upgr"]
+
+[resource]
+script = ExtResource("2_upgr")
+id = &"burn_spread"
+display_name = "Spread Chance"
+base_cost = 450.0
+cost_growth = 1.45
+effect_per_level = 0.01
+required_skill = ExtResource("1_skill")
+level_caps = Array[int]([7, 12, 17])
+raise_costs = Array[int]([4, 10])
+cap_labels = Array[String](["15%", "20%", "25%"])
+metadata/_custom_type_script = "uid://bq12hl8w5hnj5"

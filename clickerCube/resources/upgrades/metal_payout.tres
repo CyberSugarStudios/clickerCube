@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="UpgradeData" format=3 uid="uid://ykavl2djyf42"]
+
+[ext_resource type="Resource" uid="uid://gh31m8f7hw4n" path="res://resources/skills/metal_cubes.tres" id="1_skill"]
+[ext_resource type="Script" uid="uid://bq12hl8w5hnj5" path="res://scripts/data/upgrade_data.gd" id="2_upgr"]
+
+[resource]
+script = ExtResource("2_upgr")
+id = &"metal_payout"
+display_name = "Metal Payout"
+base_cost = 300.0
+cost_growth = 1.35
+effect_per_level = 0.1
+required_skill = ExtResource("1_skill")
+metadata/_custom_type_script = "uid://bq12hl8w5hnj5"

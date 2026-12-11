@@ -79,15 +79,30 @@ func hit_cube_at(screen_pos: Vector2) -> void:
 		return
 	if not cube.is_locked:
 		grid.player_target = cube
-	var is_crit := GameState.roll_crit()
+	#Echo: one click can hit several times; each hit rolls its own crit, splashes and burns
+	for _hit in GameState.get_click_hits():
+		if not hit_once(cube, result.position):
+			return
+
+func hit_once(cube: Cube, at: Vector3) -> bool:
+	#one click hit; false once the cube can't take more (broken or locked)
+	var is_crit := GameState.roll_click_crit()
 	var damage := GameState.get_click_damage(is_crit)
-	if not cube.take_damage(damage):
-		return
-	damage_numbers.spawn(damage, result.position, is_crit)
+	var total := damage
+	if cube.is_black_hole:
+		#Event Horizon
+		total *= GameState.get_core_click_mult()
+	else:
+		#Fracture: a share of the cube's max HP on top, never on the core
+		total += GameState.get_fracture_damage(cube.max_hp)
+	if not cube.take_damage(total):
+		return false
+	damage_numbers.spawn(total, at, is_crit)
+	var burn_mult := GameState.get_click_burn_mult()
 	if GameState.has_skill(GameState.SPLASH_SKILL):
-		grid.apply_splash(cube.grid_pos, damage * GameState.splash_fraction)
-	if GameState.has_skill(GameState.INCENDIARY_CLICKS_SKILL):
-		grid.ignite(cube, damage * GameState.BURN_DPS_FRACTION, GameState.BURN_SPREAD_CHANCE)
+		grid.apply_splash(cube.grid_pos, damage * GameState.splash_fraction, burn_mult)
+	grid.burn_from_hit(cube, damage, burn_mult)
+	return not cube.is_broken
 
 func queue_tap(screen_pos: Vector2) -> void:
 	pending_tap = true

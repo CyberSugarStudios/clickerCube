@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="RadiationPerkData" format=3 uid="uid://3fqak6majel0"]
+
+[ext_resource type="Script" uid="uid://cu7qpnub6u21" path="res://scripts/data/radiation_perk_data.gd" id="1_rperk"]
+
+[resource]
+script = ExtResource("1_rperk")
+id = &"fracture"
+display_name = "Fracture"
+effect_text = "Each click also deals {value}% of the cube's max HP. Doesn't work on the core."
+costs = Array[int]([2, 3, 5, 8, 13, 21, 34, 55, 89, 144])
+values = Array[float]([1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0])
+metadata/_custom_type_script = "uid://cu7qpnub6u21"

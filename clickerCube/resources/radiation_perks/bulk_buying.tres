@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="RadiationPerkData" format=3 uid="uid://xxga6epwliti"]
+
+[ext_resource type="Script" uid="uid://cu7qpnub6u21" path="res://scripts/data/radiation_perk_data.gd" id="1_rperk"]
+
+[resource]
+script = ExtResource("1_rperk")
+id = &"bulk_buying"
+display_name = "Bulk Buying"
+effect_text = "Adds x5, x10 and Max buttons to the shop."
+costs = Array[int]([10])
+values = Array[float]([1.0])
+metadata/_custom_type_script = "uid://cu7qpnub6u21"
