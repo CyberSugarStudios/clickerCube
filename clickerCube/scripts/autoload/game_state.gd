@@ -230,6 +230,8 @@ var current_layer: int = -1
 #the Stats panel (Telemetry): whether it's open, and which of its sections are folded shut
 var stats_open: bool = true
 var stats_closed_sections: Array[String] = []
+#the perk each Reliquary was last set to keep, lowest first (empty for none); the Collapse dialog starts on these
+var reliquary_memory: Array[StringName] = []
 #endregion
 
 #region - VARS: RUNTIME ONLY (not saved)
@@ -894,6 +896,7 @@ func to_save_data() -> Dictionary:
 		"skill_ranks": skill_ranks,
 		"stats_open": stats_open,
 		"stats_closed_sections": stats_closed_sections,
+		"reliquary_memory": reliquary_memory,
 		"current_grid_size": current_grid_size,
 		"current_layer": current_layer,
 	}
@@ -961,6 +964,9 @@ func load_save_data(data: Dictionary) -> void:
 	stats_closed_sections.clear()
 	for section in data.get("stats_closed_sections", []):
 		stats_closed_sections.append(str(section))
+	reliquary_memory.clear()
+	for id in data.get("reliquary_memory", []):
+		reliquary_memory.append(StringName(str(id)))
 
 	current_grid_size = int(data.get("current_grid_size", 0))
 	current_layer = int(data.get("current_layer", -1))

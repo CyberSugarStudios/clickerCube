@@ -238,11 +238,11 @@ func get_collapse_text() -> String:
 
 func get_kept_lines() -> PackedStringArray:
 	var lines := PackedStringArray()
-	var perk_names := PackedStringArray()
+	var kept_names := PackedStringArray()
 	for skill in GameState.get_kept_perks():
-		perk_names.append(skill.display_name)
-	if not perk_names.is_empty():
-		lines.append(", ".join(perk_names))
+		kept_names.append(skill.display_name)
+	if not kept_names.is_empty():
+		lines.append(", ".join(kept_names))
 	if GameState.has_skill(GameState.FAITHFUL_DRONES_SKILL):
 		lines.append("Clicker Drones (Faithful Drones)")
 	if GameState.has_skill(GameState.PILGRIMAGE_SKILL):
@@ -289,22 +289,51 @@ func refresh_reliquary_options(first: int) -> void:
 	for i in reliquary_choices:
 		var choice := reliquary_choices[i]
 		if i >= first:
-			var previous := get_choice_id(choice)
+			#land on the remembered pick if it's on the list, else on what was showing, else on the first
+			#perk no other Reliquary remembers (so a fallback doesn't bump the others off their picks)
+			var wanted: Array[StringName] = [get_remembered_pick(i), get_choice_id(choice)]
 			choice.clear()
 			for skill in GameState.get_reliquary_options(i, kept):
 				choice.add_item(skill.display_name)
 				choice.set_item_metadata(choice.item_count - 1, skill.id)
-				if skill.id == previous:
-					choice.select(choice.item_count - 1)
 			choice.disabled = choice.item_count == 0
 			if choice.item_count == 0:
 				choice.add_item("Nothing it can keep")
 				choice.set_item_metadata(0, &"")
-			elif choice.selected < 0:
-				choice.select(0)
+			else:
+				choice.select(find_item(choice, wanted, i))
 		var picked := get_choice_id(choice)
 		if picked != &"":
 			kept.append(picked)
+
+func find_item(choice: OptionButton, wanted: Array[StringName], reliquary: int) -> int:
+	for id in wanted:
+		for item in choice.item_count:
+			if id != &"" and choice.get_item_metadata(item) == id:
+				return item
+	for item in choice.item_count:
+		if not is_remembered_by_another(choice.get_item_metadata(item), reliquary):
+			return item
+	return 0
+
+func is_remembered_by_another(id: StringName, reliquary: int) -> bool:
+	for i in GameState.reliquary_memory.size():
+		if i != reliquary and GameState.reliquary_memory[i] == id:
+			return true
+	return false
+
+func get_remembered_pick(reliquary: int) -> StringName:
+	if reliquary >= GameState.reliquary_memory.size():
+		return &""
+	return GameState.reliquary_memory[reliquary]
+
+func remember_pick(reliquary: int, id: StringName) -> void:
+	#a remembered pick stays until you choose another, even through Collapses where it isn't on the list
+	if id == &"":
+		return
+	if GameState.reliquary_memory.size() <= reliquary:
+		GameState.reliquary_memory.resize(reliquary + 1)
+	GameState.reliquary_memory[reliquary] = id
 
 func get_choice_id(choice: OptionButton) -> StringName:
 	if choice.selected < 0:
@@ -313,6 +342,8 @@ func get_choice_id(choice: OptionButton) -> StringName:
 	return id if id is StringName else &""
 
 func _on_reliquary_selected(_index: int, reliquary: int) -> void:
+	#only your own choices are remembered, not where a list fell back to because its pick was missing
+	remember_pick(reliquary, get_choice_id(reliquary_choices[reliquary]))
 	refresh_reliquary_options(reliquary + 1)
 
 func get_reliquary_picks() -> Array[StringName]:
@@ -325,5 +356,10 @@ func get_reliquary_picks() -> Array[StringName]:
 
 func _on_collapse_confirmed() -> void:
 	hide()
-	GameState.collapse(get_reliquary_picks())
+	var picks := get_reliquary_picks()
+	#collapsing with a Reliquary left on its default counts as choosing it, if it had nothing remembered yet
+	for i in picks.size():
+		if get_remembered_pick(i) == &"":
+			remember_pick(i, picks[i])
+	GameState.collapse(picks)
 #endregion

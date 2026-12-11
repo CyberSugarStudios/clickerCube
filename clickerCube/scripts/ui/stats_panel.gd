@@ -311,8 +311,10 @@ func num(value: float) -> String:
 	return NumFormat.short(value)
 
 func pct(fraction: float) -> String:
-	#one decimal below 10%, whole numbers above
+	#one decimal below 10%, whole numbers above, and "<0.1%" for a sliver that would round to nothing
 	var value := fraction * 100.0
+	if value > 0.0 and value < 0.05:
+		return "<0.1%"
 	if value < 10.0 and not is_equal_approx(value, roundf(value)):
 		return "%.1f%%" % value
 	return "%d%%" % roundi(value)
@@ -322,10 +324,10 @@ func mult(value: float) -> String:
 
 func trim(value: float) -> String:
 	#up to two decimals, without trailing zeros ("2", "2.5", "2.25")
-	var snapped := snappedf(value, 0.01)
-	if is_equal_approx(snapped, roundf(snapped)):
-		return str(roundi(snapped))
-	return String.num(snapped, 2)
+	var rounded := snappedf(value, 0.01)
+	if is_equal_approx(rounded, roundf(rounded)):
+		return str(roundi(rounded))
+	return String.num(rounded, 2)
 
 func ordinal(value: int) -> String:
 	var suffix := "th"
