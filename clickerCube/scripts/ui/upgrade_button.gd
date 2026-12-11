@@ -25,8 +25,12 @@ func refresh() -> void:
 	#with Bulk Buying, one press can buy several levels; show how many and what they cost together
 	var count := GameState.get_buy_count(upgrade)
 	var cost := GameState.get_levels_cost(upgrade, count)
-	var count_text := " x%d" % count if GameState.get_buy_amount() != 1 else ""
-	text = "%s (%s)\nCost%s: %s" % [upgrade.display_name, level_text, count_text, NumFormat.short(cost)]
+	var count_text := " x%d" % count if GameState.get_buy_amount() != 1 and not upgrade.has_level_names() else ""
+	#upgrades that unlock something each level say what the next level unlocks instead
+	var name_text := "%s (%s)" % [upgrade.display_name, level_text]
+	if upgrade.has_level_names():
+		name_text = upgrade.get_level_name(level)
+	text = "%s\nCost%s: %s" % [name_text, count_text, NumFormat.short(cost)]
 	disabled = GameState.credits < cost
 
 func _on_pressed() -> void:

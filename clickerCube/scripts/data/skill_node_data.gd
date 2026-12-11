@@ -3,6 +3,7 @@ class_name SkillNodeData
 
 ##galaxy columns left to right
 enum Faction { RELIGIOUS, RELIGIOUS_MILITANT, MILITANT, MILITANT_ECONOMIC, ECONOMIC }
+const ROMAN: Array[String] = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
 
 @export var id: StringName
 @export var display_name: String
@@ -10,6 +11,9 @@ enum Faction { RELIGIOUS, RELIGIOUS_MILITANT, MILITANT, MILITANT_ECONOMIC, ECONO
 @export var faction: Faction = Faction.MILITANT
 @export_range(1, 5, 1, "or_greater") var tier: int = 1
 @export var cost: int = 1
+##for perks bought more than once: the Core Shard cost of each rank, lowest first.
+##Leave empty for a one-time perk, which costs Cost
+@export var rank_costs: Array[int] = []
 @export var prereqs: Array[SkillNodeData] = []
 
 func is_bridge() -> bool:
@@ -18,3 +22,18 @@ func is_bridge() -> bool:
 func is_kept_through_collapse() -> bool:
 	#religious perks, and the bridges that are half Religious, survive every Collapse
 	return faction == Faction.RELIGIOUS or faction == Faction.RELIGIOUS_MILITANT
+
+func get_max_rank() -> int:
+	return maxi(rank_costs.size(), 1)
+
+func get_rank_cost(owned_ranks: int) -> int:
+	#what the next rank costs, given how many are owned; one-time perks just cost Cost
+	if rank_costs.is_empty():
+		return cost
+	return rank_costs[clampi(owned_ranks, 0, rank_costs.size() - 1)]
+
+func get_rank_name(rank: int) -> String:
+	#"Coffers II"; one-time perks, and perks you don't own yet, just use their name
+	if get_max_rank() <= 1 or rank <= 0:
+		return display_name
+	return "%s %s" % [display_name, ROMAN[rank - 1] if rank <= ROMAN.size() else str(rank)]

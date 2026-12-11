@@ -97,23 +97,26 @@ const GOLDEN_TYPE: CubeTypeData = preload("res://resources/cube_types/golden.tre
 const RUBY_TYPE: CubeTypeData = preload("res://resources/cube_types/ruby.tres")
 const EMERALD_TYPE: CubeTypeData = preload("res://resources/cube_types/emerald.tres")
 const DIAMOND_TYPE: CubeTypeData = preload("res://resources/cube_types/diamond.tres")
-#rarest first, the order a new cube rolls them in. Each type's base_chance sets how common it is
-#(Copper to Diamond is 16:8:4:3:2:1)
-const METAL_TYPES: Array[CubeTypeData] = [GOLDEN_TYPE, SILVER_TYPE, COPPER_TYPE]
-const GEM_TYPES: Array[CubeTypeData] = [DIAMOND_TYPE, EMERALD_TYPE, RUBY_TYPE]
-#Motherlode turns the last cube of a layer into one of these, weighted by their base chances
+#lowest tier first: the perk unlocks the first, and each level of Metal Tiers or Gem Tiers adds the next.
+#Each type's base_chance sets how common it is (Copper to Diamond is 16:8:4:3:2:1)
+const METAL_TIERS: Array[CubeTypeData] = [COPPER_TYPE, SILVER_TYPE, GOLDEN_TYPE]
+const GEM_TIERS: Array[CubeTypeData] = [RUBY_TYPE, EMERALD_TYPE, DIAMOND_TYPE]
+#Motherlode turns the last cube of a layer into one of these (the ones you've unlocked), weighted by base chance
 const MOTHERLODE_TYPES: Array[CubeTypeData] = [DIAMOND_TYPE, EMERALD_TYPE, RUBY_TYPE, GOLDEN_TYPE]
+const METAL_TIER_UPGRADE: UpgradeData = preload("res://resources/upgrades/metal_tier.tres")
+const GEM_TIER_UPGRADE: UpgradeData = preload("res://resources/upgrades/gem_tier.tres")
 const METAL_CHANCE_UPGRADE: UpgradeData = preload("res://resources/upgrades/metal_chance.tres")
 const METAL_PAYOUT_UPGRADE: UpgradeData = preload("res://resources/upgrades/metal_payout.tres")
 const GEM_CHANCE_UPGRADE: UpgradeData = preload("res://resources/upgrades/gem_chance.tres")
 const GEM_PAYOUT_UPGRADE: UpgradeData = preload("res://resources/upgrades/gem_payout.tres")
 const BOUNTY_PAYOUT_UPGRADE: UpgradeData = preload("res://resources/upgrades/bounty_payout.tres")
-#perks and upgrades replaced in the Metal and Gem rework: old saves move to the new ones,
+#perks and upgrades replaced in the Metal and Gem rework (and Tithe II and III, now Coffers ranks):
+#old saves move to the new ones,
 #and an old perk file still in the project is skipped (with a warning) instead of showing up twice
 const RENAMED_SKILLS: Dictionary[StringName, StringName] = {
 	&"copper_cubes": &"metal_cubes", &"silver_cubes": &"gem_cubes", &"gold_cubes": &"motherlode",
 	&"gold_plating": &"transmutation", &"copper_bursts": &"metal_bursts", &"silver_bursts": &"gem_bursts",
-	&"gold_explode": &"prismatic_blast",
+	&"gold_explode": &"prismatic_blast", &"tithe_ii": &"coffers", &"tithe_iii": &"coffers",
 }
 const RENAMED_UPGRADES: Dictionary[StringName, StringName] = {
 	&"gold_cube_chance": &"metal_chance", &"gold_cube_payout": &"metal_payout",
@@ -135,9 +138,8 @@ const EXPLOSIVE_RADIUS_UPGRADE: UpgradeData = preload("res://resources/upgrades/
 const SKILLS_DIR: String = "res://resources/skills/"
 const FAITHFUL_DRONES_SKILL: SkillNodeData = preload("res://resources/skills/faithful_drones.tres")
 const LONG_VIGIL_SKILL: SkillNodeData = preload("res://resources/skills/long_vigil.tres")
+const COFFERS_SKILL: SkillNodeData = preload("res://resources/skills/coffers.tres")
 const TITHE_SKILL: SkillNodeData = preload("res://resources/skills/tithe.tres")
-const TITHE_II_SKILL: SkillNodeData = preload("res://resources/skills/tithe_ii.tres")
-const TITHE_III_SKILL: SkillNodeData = preload("res://resources/skills/tithe_iii.tres")
 const RELIQUARY_SKILL: SkillNodeData = preload("res://resources/skills/reliquary.tres")
 const RELIQUARY_II_SKILL: SkillNodeData = preload("res://resources/skills/reliquary_ii.tres")
 const RELIQUARY_III_SKILL: SkillNodeData = preload("res://resources/skills/reliquary_iii.tres")
@@ -152,13 +154,19 @@ const GOLDEN_CORE_SKILL: SkillNodeData = preload("res://resources/skills/golden_
 const BULK_DISCOUNT_SKILL: SkillNodeData = preload("res://resources/skills/bulk_discount.tres")
 const LONG_VIGIL_HOURS: float = 2.0
 const LONG_VIGIL_EFFICIENCY: float = 0.1
-#each Tithe keeps this share of your credits through a Collapse; the highest one you own counts
-const TITHE_SKILLS: Array[SkillNodeData] = [TITHE_SKILL, TITHE_II_SKILL, TITHE_III_SKILL]
-const TITHE_FRACTIONS: Array[float] = [0.05, 0.25, 0.5]
-#each Reliquary keeps one Militant or Economic perk from its own band of tiers (min, max).
-#A pick from Reliquary II or III must build on a perk that is also kept, at the top of the band below
+#each rank of Coffers keeps this share of your credits through a Collapse
+const COFFERS_FRACTIONS: Array[float] = [0.05, 0.25, 0.5]
+#saves from before Coffers had Tithe I-III as three perks; they become Coffers ranks 1-3
+const OLD_TITHE_IDS: Array[StringName] = [&"tithe", &"tithe_ii", &"tithe_iii"]
+#Tithe: every second, earn this share of what a plain cube in the current layer is worth
+const BASE_TITHE_RATE: float = 0.1
+#how often Tithe pays out, in seconds
+const TITHE_TICK: float = 0.5
+const TITHE_RATE_UPGRADE: UpgradeData = preload("res://resources/upgrades/tithe_rate.tres")
+#each Reliquary keeps one owned Militant or Economic perk from tier 1 up to its max tier.
+#Picks don't need their prerequisites kept, and each Reliquary picks a different perk
 const RELIQUARY_SKILLS: Array[SkillNodeData] = [RELIQUARY_SKILL, RELIQUARY_II_SKILL, RELIQUARY_III_SKILL]
-const RELIQUARY_TIERS: Array[Vector2i] = [Vector2i(1, 3), Vector2i(4, 6), Vector2i(7, 9)]
+const RELIQUARY_TIERS: Array[Vector2i] = [Vector2i(1, 3), Vector2i(1, 6), Vector2i(1, 9)]
 const OFFERING_SHARDS: int = 1
 const PILGRIMAGE_START_RUN: int = 3
 const HALLOWED_RADIATION_MULT: float = 1.25
@@ -214,6 +222,8 @@ var radiation_perk_levels: Dictionary[StringName, int] = {}
 #the shop's Bulk Buying setting: 1, 5, 10 or BULK_MAX
 var bulk_amount: int = 1
 var unlocked_skills: Array[StringName] = []
+#how many ranks you own of perks that can be bought more than once (Coffers); owned perks missing here are rank 1
+var skill_ranks: Dictionary[StringName, int] = {}
 var current_grid_size: int = 0
 var current_layer: int = -1
 #endregion
@@ -248,6 +258,8 @@ var explosive_chance: float = BASE_EXPLOSIVE_CHANCE
 var explosion_damage_mult: float = BASE_EXPLOSION_DAMAGE_MULT
 var explosion_radius: int = BASE_EXPLOSION_RADIUS
 var offline_cap_hours: float = BASE_OFFLINE_HOURS
+#Tithe: the share of a plain cube's credits earned every second (0 without Tithe)
+var tithe_rate: float = 0.0
 #endregion
 
 func _ready() -> void:
@@ -290,6 +302,10 @@ func recalc_stats() -> void:
 	explosive_chance = BASE_EXPLOSIVE_CHANCE + get_level(EXPLOSIVE_CHANCE_UPGRADE) * EXPLOSIVE_CHANCE_UPGRADE.effect_per_level
 	explosion_damage_mult = BASE_EXPLOSION_DAMAGE_MULT + get_level(EXPLOSIVE_DAMAGE_UPGRADE) * EXPLOSIVE_DAMAGE_UPGRADE.effect_per_level
 	explosion_radius = BASE_EXPLOSION_RADIUS + int(get_level(EXPLOSIVE_RADIUS_UPGRADE) * EXPLOSIVE_RADIUS_UPGRADE.effect_per_level)
+
+	tithe_rate = 0.0
+	if has_skill(TITHE_SKILL):
+		tithe_rate = BASE_TITHE_RATE + get_level(TITHE_RATE_UPGRADE) * TITHE_RATE_UPGRADE.effect_per_level
 
 	offline_cap_hours = BASE_OFFLINE_HOURS + get_level(OFFLINE_TIME_UPGRADE) * OFFLINE_TIME_UPGRADE.effect_per_level
 	if has_skill(LONG_VIGIL_SKILL):
@@ -406,6 +422,9 @@ func get_buy_count(upgrade: UpgradeData) -> int:
 	var room := cap - level if cap >= 0 else BULK_MAX_LEVELS
 	if room <= 0:
 		return 0
+	#upgrades that unlock something each level (Metal Tiers) always buy one, so the button's name stays true
+	if upgrade.has_level_names():
+		return 1
 	var amount := get_buy_amount()
 	if amount != BULK_MAX:
 		return mini(amount, room)
@@ -532,21 +551,40 @@ func needs_skill(skill: SkillNodeData, required: SkillNodeData) -> bool:
 func has_skill(skill: SkillNodeData) -> bool:
 	return skill.id in unlocked_skills
 
+func get_skill_rank(skill: SkillNodeData) -> int:
+	#0 if you don't own it; one-time perks are rank 1 once bought
+	if not has_skill(skill):
+		return 0
+	var rank: int = skill_ranks.get(skill.id, 1)
+	return maxi(rank, 1)
+
+func is_skill_maxed(skill: SkillNodeData) -> bool:
+	return get_skill_rank(skill) >= skill.get_max_rank()
+
+func get_skill_cost(skill: SkillNodeData) -> int:
+	#the Core Shard cost of the next rank (or of the perk itself)
+	return skill.get_rank_cost(get_skill_rank(skill))
+
 func prereqs_met(skill: SkillNodeData) -> bool:
-	#kept perks count right away; Reliquary only lets you keep perks whose chain below is kept too
+	#kept perks count right away, even when Reliquary kept them without their prerequisites
 	for required: SkillNodeData in skill.prereqs:
 		if not has_skill(required):
 			return false
 	return true
 
 func can_buy_skill(skill: SkillNodeData) -> bool:
-	return not has_skill(skill) and prereqs_met(skill) and core_shards >= skill.cost
+	return not is_skill_maxed(skill) and prereqs_met(skill) and core_shards >= get_skill_cost(skill)
 
 func try_buy_skill(skill: SkillNodeData) -> bool:
 	if not can_buy_skill(skill):
 		return false
-	core_shards -= skill.cost
-	unlocked_skills.append(skill.id)
+	core_shards -= get_skill_cost(skill)
+	if has_skill(skill):
+		skill_ranks[skill.id] = get_skill_rank(skill) + 1
+	else:
+		unlocked_skills.append(skill.id)
+		if skill.get_max_rank() > 1:
+			skill_ranks[skill.id] = 1
 	recalc_stats()
 	core_shards_changed.emit(core_shards)
 	skills_changed.emit()
@@ -597,14 +635,35 @@ func is_gem(cube_type: CubeTypeData) -> bool:
 func is_rare(cube_type: CubeTypeData) -> bool:
 	return is_metal(cube_type) or is_gem(cube_type)
 
+func get_unlocked_tiers(skill: SkillNodeData, tiers: Array[CubeTypeData], tier_upgrade: UpgradeData) -> Array[CubeTypeData]:
+	#the perk unlocks the lowest tier, and each level of its tier upgrade adds the next one
+	if not has_skill(skill):
+		return []
+	return tiers.slice(0, mini(1 + get_level(tier_upgrade), tiers.size()))
+
+func get_unlocked_metals() -> Array[CubeTypeData]:
+	return get_unlocked_tiers(METAL_SKILL, METAL_TIERS, METAL_TIER_UPGRADE)
+
+func get_unlocked_gems() -> Array[CubeTypeData]:
+	return get_unlocked_tiers(GEM_SKILL, GEM_TIERS, GEM_TIER_UPGRADE)
+
 func get_rollable_rare_types() -> Array[CubeTypeData]:
-	#the rare cubes a new cube can turn out as, rarest first: gems with Gem Cubes, metals with Metal Cubes
+	#the rare cubes a new cube can turn out as, rarest first: unlocked gems, then unlocked metals
 	var types: Array[CubeTypeData] = []
-	if has_skill(GEM_SKILL):
-		types.append_array(GEM_TYPES)
-	if has_skill(METAL_SKILL):
-		types.append_array(METAL_TYPES)
+	types.append_array(get_unlocked_metals())
+	types.append_array(get_unlocked_gems())
+	types.reverse()
 	return types
+
+func get_motherlode_types() -> Array[CubeTypeData]:
+	#Gold and the gems, if unlocked. Kept without them (through Reliquary), Motherlode falls back
+	#to whatever metals you have, so it always does something when you have any rare cube
+	var types: Array[CubeTypeData] = []
+	var unlocked := get_rollable_rare_types()
+	for cube_type in MOTHERLODE_TYPES:
+		if cube_type in unlocked:
+			types.append(cube_type)
+	return types if not types.is_empty() else unlocked
 
 func get_rare_chance(cube_type: CubeTypeData) -> float:
 	#how likely a new cube is to be this type: its base chance, times Metal or Gem Chance, times Prospecting
@@ -614,7 +673,10 @@ func get_rare_chance(cube_type: CubeTypeData) -> float:
 	return cube_type.base_chance * mult
 
 func pick_weighted_type(types: Array[CubeTypeData]) -> CubeTypeData:
-	#one of these types at random, weighted by their base chances (so Ruby is 3x as likely as Diamond)
+	#one of these types at random, weighted by their base chances (so Ruby is 3x as likely as Diamond).
+	#null if the list is empty
+	if types.is_empty():
+		return null
 	var total := 0.0
 	for cube_type in types:
 		total += cube_type.base_chance
@@ -714,44 +776,26 @@ func get_base_kept_ids() -> Array[StringName]:
 	return kept
 
 func get_reliquary_options(reliquary: int, kept: Array[StringName]) -> Array[SkillNodeData]:
-	#owned Militant or Economic perks in this Reliquary's band that it may keep, given what's already kept
-	#(the base perks plus the picks of the Reliquaries below it)
+	#owned Militant or Economic perks within this Reliquary's tiers that aren't kept already
+	#(by the base perks or the Reliquaries below it). Their prerequisites don't need to be kept
 	var options: Array[SkillNodeData] = []
 	var tiers := RELIQUARY_TIERS[reliquary]
-	var below_top := RELIQUARY_TIERS[reliquary - 1].y if reliquary > 0 else 0
 	for skill in all_skills:
 		if skill.tier < tiers.x or skill.tier > tiers.y:
 			continue
 		if skill.is_bridge() or skill.is_kept_through_collapse() or not has_skill(skill):
 			continue
-		if kept.has(skill.id) or not builds_on_kept(skill, below_top, kept):
+		if kept.has(skill.id):
 			continue
 		options.append(skill)
 	return options
 
-func builds_on_kept(skill: SkillNodeData, below_top: int, kept: Array[StringName]) -> bool:
-	#follows the prerequisites down to the first perk at or below the band below (tier 3 for Reliquary II,
-	#tier 6 for Reliquary III); that perk must be kept. Reliquary I has no band below, so anything goes
-	for required: SkillNodeData in skill.prereqs:
-		if required.tier <= below_top:
-			if not kept.has(required.id):
-				return false
-		elif not builds_on_kept(required, below_top, kept):
-			return false
-	return true
-
-func get_tithe_skill() -> SkillNodeData:
-	#the highest Tithe you own, or null
-	for i in range(TITHE_SKILLS.size() - 1, -1, -1):
-		if has_skill(TITHE_SKILLS[i]):
-			return TITHE_SKILLS[i]
-	return null
-
-func get_tithe_credits() -> float:
-	var tithe := get_tithe_skill()
-	if tithe == null:
+func get_coffers_credits() -> float:
+	#the credits Coffers keeps through a Collapse at its current rank
+	var rank := get_skill_rank(COFFERS_SKILL)
+	if rank <= 0:
 		return 0.0
-	return credits * TITHE_FRACTIONS[TITHE_SKILLS.find(tithe)]
+	return credits * COFFERS_FRACTIONS[mini(rank, COFFERS_FRACTIONS.size()) - 1]
 
 func get_kept_drone_count() -> int:
 	#Eternal Swarm keeps every drone bought, Crusading Swarm keeps half (rounded up)
@@ -775,7 +819,7 @@ func collapse(reliquary_picks: Array[StringName] = []) -> void:
 			if skill.id == reliquary_picks[i]:
 				kept_skills.append(skill.id)
 				break
-	var kept_credits := get_tithe_credits()
+	var kept_credits := get_coffers_credits()
 	var kept_drones := get_kept_drone_count()
 
 	var reward := get_collapse_reward()
@@ -790,6 +834,10 @@ func collapse(reliquary_picks: Array[StringName] = []) -> void:
 	if kept_drones > 0:
 		upgrade_levels[BUY_DRONE_UPGRADE.id] = kept_drones
 	unlocked_skills = kept_skills
+	#ranks only stay for the perks that stay
+	for id in skill_ranks.keys():
+		if id not in kept_skills:
+			skill_ranks.erase(id)
 	run_number = 1
 	if has_skill(PILGRIMAGE_SKILL):
 		#Pilgrimage skips the first runs, but still pays their Core Shards
@@ -829,6 +877,7 @@ func to_save_data() -> Dictionary:
 		"radiation_perks": radiation_perk_levels,
 		"bulk_amount": bulk_amount,
 		"unlocked_skills": unlocked_skills,
+		"skill_ranks": skill_ranks,
 		"current_grid_size": current_grid_size,
 		"current_layer": current_layer,
 	}
@@ -869,10 +918,25 @@ func load_save_data(data: Dictionary) -> void:
 		bulk_amount = 1
 
 	unlocked_skills.clear()
+	skill_ranks.clear()
+	var ranks: Dictionary = data.get("skill_ranks", {})
+	for id in ranks:
+		skill_ranks[StringName(id)] = int(ranks[id])
+	# Saves from before Coffers (they have no skill ranks): Tithe I-III become Coffers ranks 1-3,
+	# and "tithe" is now the passive-income perk, so it can't be read as an id there.
+	var from_before_coffers := not data.has("skill_ranks")
+	var old_tithe_rank := 0
 	for id in data.get("unlocked_skills", []):
-		var skill_id: StringName = RENAMED_SKILLS.get(StringName(id), StringName(id))
+		var skill_id := StringName(id)
+		if from_before_coffers and skill_id in OLD_TITHE_IDS:
+			old_tithe_rank = maxi(old_tithe_rank, OLD_TITHE_IDS.find(skill_id) + 1)
+			continue
+		skill_id = RENAMED_SKILLS.get(skill_id, skill_id)
 		if skill_id not in unlocked_skills:
 			unlocked_skills.append(skill_id)
+	if old_tithe_rank > 0:
+		unlocked_skills.append(COFFERS_SKILL.id)
+		skill_ranks[COFFERS_SKILL.id] = old_tithe_rank
 	# Saves from before Crusading Swarm: the old Eternal Swarm now sits on top of it, so grant it too.
 	if has_skill(ETERNAL_SWARM_SKILL) and not has_skill(CRUSADING_SWARM_SKILL):
 		unlocked_skills.append(CRUSADING_SWARM_SKILL.id)

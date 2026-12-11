@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://mwxl6p21v5jk"]
+
+[ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"coffers"
+display_name = "Coffers"
+description = "Keep 5% of your credits through a Collapse. Buy it again to keep 25%, and a third time to keep 50%."
+faction = 0
+cost = 2
+rank_costs = Array[int]([2, 5, 9])
+metadata/_custom_type_script = "uid://cl8wswtdujur6"

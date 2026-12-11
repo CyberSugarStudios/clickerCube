@@ -7,7 +7,7 @@
 script = ExtResource("1_skill")
 id = &"motherlode"
 display_name = "Motherlode"
-description = "The last cube left in each layer turns into a Gold Cube or a Gem Cube."
+description = "The last cube left in each layer turns into a Gold or Gem Cube, from the ones you've unlocked."
 faction = 4
 tier = 5
 cost = 3

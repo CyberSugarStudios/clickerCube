@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://bwqcaehdoqvg"]
 
 [ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_offer"]
-[ext_resource type="Resource" uid="uid://c0irsqdggkgbo" path="res://resources/skills/tithe.tres" id="2_tithe"]
+[ext_resource type="Resource" uid="uid://mwxl6p21v5jk" path="res://resources/skills/coffers.tres" id="2_coffe"]
 
 [resource]
 script = ExtResource("1_offer")
@@ -11,5 +11,5 @@ description = "+1 Core Shard for every run you finish."
 faction = 0
 tier = 2
 cost = 2
-prereqs = Array[ExtResource("1_offer")]([ExtResource("2_tithe")])
+prereqs = Array[ExtResource("1_offer")]([ExtResource("2_coffe")])
 metadata/_custom_type_script = "uid://cl8wswtdujur6"

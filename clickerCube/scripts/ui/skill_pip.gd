@@ -35,7 +35,6 @@ var base_style: StyleBoxFlat
 #endregion
 
 func _ready() -> void:
-	text = skill.display_name
 	autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	base_style = get_theme_stylebox(&"normal") as StyleBoxFlat
 	if base_style == null:
@@ -47,12 +46,18 @@ func _ready() -> void:
 
 #region - STATE
 func refresh() -> void:
+	#perks with ranks show how many you own, e.g. "Coffers (1/3)"
+	var max_rank := skill.get_max_rank()
+	text = skill.display_name
+	if max_rank > 1:
+		text = "%s (%d/%d)" % [skill.display_name, GameState.get_skill_rank(skill), max_rank]
 	tooltip_text = build_tooltip()
 	self_modulate = Color.WHITE
 	if GameState.has_skill(skill):
+		#owned perks keep their glow; one with ranks left stays pressable while you can afford the next
 		var color := Factions.get_color(skill.faction)
 		apply_style(color, OWNED_FILL_TINT, color.lightened(0.5))
-		disabled = true
+		disabled = not GameState.can_buy_skill(skill)
 	elif not GameState.prereqs_met(skill):
 		apply_style(ACCENT_LOCKED, FILL_TINT, TEXT_LOCKED)
 		self_modulate = LOCKED_DIM
@@ -101,8 +106,15 @@ func set_pip_size(pip_size: Vector2, font_size: int) -> void:
 #endregion
 
 func build_tooltip() -> String:
-	var info := "%s\n%s\n\n%s, Tier %d\nCost: %d Core Shards" % [
-		skill.display_name, skill.description, Factions.get_display_name(skill.faction), skill.tier, skill.cost]
+	var rank := GameState.get_skill_rank(skill)
+	var info := "%s\n%s\n\n%s, Tier %d" % [
+		skill.get_rank_name(rank), skill.description, Factions.get_display_name(skill.faction), skill.tier]
+	if skill.get_max_rank() <= 1:
+		info += "\nCost: %d Core Shards" % skill.cost
+	elif GameState.is_skill_maxed(skill):
+		info += "\nRank %d of %d (max)" % [rank, skill.get_max_rank()]
+	else:
+		info += "\nRank %d of %d, next rank: %d Core Shards" % [rank, skill.get_max_rank(), GameState.get_skill_cost(skill)]
 	if skill.is_kept_through_collapse():
 		info += "\nKept through Collapse"
 	return info

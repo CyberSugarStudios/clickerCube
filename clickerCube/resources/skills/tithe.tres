@@ -1,12 +1,15 @@
 [gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://c0irsqdggkgbo"]
 
-[ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_d4pbf"]
+[ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_skill"]
+[ext_resource type="Resource" uid="uid://ch6ay0ekf65la" path="res://resources/skills/reliquary.tres" id="2_reliq"]
 
 [resource]
-script = ExtResource("1_d4pbf")
+script = ExtResource("1_skill")
 id = &"tithe"
 display_name = "Tithe"
-description = "Keep 5% of your credits through a Collapse."
+description = "Every second, earn 10% of the credits a cube in your current layer is worth. Tithe Rate in the shop raises it."
 faction = 0
-cost = 2
+tier = 5
+cost = 5
+prereqs = Array[ExtResource("1_skill")]([ExtResource("2_reliq")])
 metadata/_custom_type_script = "uid://cl8wswtdujur6"

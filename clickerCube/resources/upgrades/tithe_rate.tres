@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="UpgradeData" format=3 uid="uid://ripcb77xyvto"]
+
+[ext_resource type="Resource" uid="uid://c0irsqdggkgbo" path="res://resources/skills/tithe.tres" id="1_skill"]
+[ext_resource type="Script" uid="uid://bq12hl8w5hnj5" path="res://scripts/data/upgrade_data.gd" id="2_upgr"]
+
+[resource]
+script = ExtResource("2_upgr")
+id = &"tithe_rate"
+display_name = "Tithe Rate"
+base_cost = 500.0
+cost_growth = 1.45
+effect_per_level = 0.05
+required_skill = ExtResource("1_skill")
+level_caps = Array[int]([10, 20, 30])
+raise_costs = Array[int]([5, 12])
+cap_labels = Array[String](["60%/s", "110%/s", "160%/s"])
+metadata/_custom_type_script = "uid://bq12hl8w5hnj5"

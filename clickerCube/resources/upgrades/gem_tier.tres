@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="UpgradeData" format=3 uid="uid://e3f1s2j5lctb"]
+
+[ext_resource type="Resource" uid="uid://51wil52iodot" path="res://resources/skills/gem_cubes.tres" id="1_skill"]
+[ext_resource type="Script" uid="uid://bq12hl8w5hnj5" path="res://scripts/data/upgrade_data.gd" id="2_upgr"]
+
+[resource]
+script = ExtResource("2_upgr")
+id = &"gem_tier"
+display_name = "Gem Tiers"
+base_cost = 3000.0
+cost_growth = 5.0
+max_level = 2
+required_skill = ExtResource("1_skill")
+level_names = Array[String](["Unlock Emerald Cubes", "Unlock Diamond Cubes"])
+metadata/_custom_type_script = "uid://bq12hl8w5hnj5"

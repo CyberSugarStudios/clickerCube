@@ -254,8 +254,9 @@ func get_kept_lines() -> PackedStringArray:
 			swarm = GameState.ETERNAL_SWARM_SKILL
 		lines.append("%d of %d bought drones (%s)" % [
 			kept_drones, GameState.get_level(GameState.BUY_DRONE_UPGRADE), swarm.display_name])
-	if GameState.get_tithe_credits() > 0.0:
-		lines.append("%s credits (%s)" % [NumFormat.short(GameState.get_tithe_credits()), GameState.get_tithe_skill().display_name])
+	if GameState.get_coffers_credits() > 0.0:
+		var coffers_name := GameState.COFFERS_SKILL.get_rank_name(GameState.get_skill_rank(GameState.COFFERS_SKILL))
+		lines.append("%s credits (%s)" % [NumFormat.short(GameState.get_coffers_credits()), coffers_name])
 	return lines
 
 func fill_reliquary_choices() -> void:

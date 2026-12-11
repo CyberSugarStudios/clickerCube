@@ -6,5 +6,7 @@
 shader = ExtResource("1_gem")
 shader_parameter/gem_color = Color(0.05, 0.75, 0.3, 1)
 shader_parameter/clarity = 0.3
+shader_parameter/facet_scale = 1.7
+shader_parameter/frosted_amount = 0.3
 shader_parameter/glint_strength = 1.5
 shader_parameter/glint_amount = 0.35

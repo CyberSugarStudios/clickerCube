@@ -11,6 +11,9 @@ class_name UpgradeData
 ##the cap for upgrades without cap stages, 0 = no cap. Ignored once Level Caps has entries
 @export var max_level: int = 0
 @export var required_skill: SkillNodeData
+##for upgrades that unlock something each level: what the shop button says before each purchase,
+##in place of the name and level (e.g. "Unlock Silver Cubes"). These upgrades buy one level at a time
+@export var level_names: Array[String] = []
 
 @export_group("Cap Stages")
 ##the max level at each stage: the first is where it starts, each Radiation raise moves to the next one
@@ -43,6 +46,15 @@ func get_raise_cost(raises: int) -> int:
 	if raise_costs.is_empty():
 		return 0
 	return raise_costs[clampi(raises, 0, raise_costs.size() - 1)]
+
+func has_level_names() -> bool:
+	return not level_names.is_empty()
+
+func get_level_name(level: int) -> String:
+	#what buying the level after `level` does, or the plain name when there's no list
+	if level_names.is_empty():
+		return display_name
+	return level_names[clampi(level, 0, level_names.size() - 1)]
 
 func get_cap_label(raises: int) -> String:
 	if cap_labels.is_empty():

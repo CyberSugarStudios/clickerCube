@@ -7,7 +7,7 @@
 script = ExtResource("1_skill")
 id = &"gem_cubes"
 display_name = "Gem Cubes"
-description = "Cubes can spawn as Ruby, Emerald or Diamond Cubes: even rarer than Gold, and worth far more."
+description = "Cubes can spawn as Ruby Cubes: even rarer than Gold, and worth far more. Buy Gem Tiers in the shop to add Emerald, then Diamond."
 faction = 4
 tier = 3
 cost = 2

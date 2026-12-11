@@ -6,6 +6,6 @@
 script = ExtResource("1_skill")
 id = &"metal_cubes"
 display_name = "Metal Cubes"
-description = "Cubes can spawn as Copper, Silver or Gold Cubes. Each is rarer, tougher and worth more than the last."
+description = "Cubes can spawn as Copper Cubes. Buy Metal Tiers in the shop to add Silver, then Gold: each is rarer, tougher and worth more than the last."
 faction = 4
 metadata/_custom_type_script = "uid://cl8wswtdujur6"

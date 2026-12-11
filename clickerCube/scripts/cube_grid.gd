@@ -42,6 +42,8 @@ var grid_size: int = 1
 var grid_half: int = 0
 var active_layer: int = 0
 var grid_generation: int = 0
+#seconds of Tithe not paid out yet
+var tithe_timer: float = 0.0
 var shells: Array[Array] = []
 var cells: Dictionary[Vector3i, Cube] = {}
 var total_hp: float = 0.0
@@ -60,6 +62,13 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	tick_burns(delta)
+	#Tithe: pays out a few times a second, a share of a cube in the current layer for each second
+	tithe_timer += delta
+	if tithe_timer >= GameState.TITHE_TICK:
+		var tithe := get_tithe_per_second()
+		if tithe > 0.0:
+			GameState.add_credits(tithe * tithe_timer)
+		tithe_timer = 0.0
 	if hp_dirty:
 		hp_dirty = false
 		hp_changed.emit()
@@ -196,6 +205,12 @@ func get_cube_hp(depth: int) -> float:
 func get_cube_credits(depth: int) -> float:
 	return base_cube_credits * pow(credit_growth_per_depth, depth)
 
+func get_tithe_per_second() -> float:
+	#what Tithe pays each second (before credit bonuses): nothing between runs, when no layer is up
+	if GameState.tithe_rate <= 0.0 or active_layer < 0:
+		return 0.0
+	return get_cube_credits(grid_half - active_layer) * GameState.tithe_rate
+
 func get_credits_per_hp() -> float:
 	if active_layer < 0:
 		return 0.0
@@ -220,10 +235,11 @@ func choose_cube_type() -> CubeTypeData:
 	if GameState.has_skill(GameState.EXPLOSIVE_CUBES_SKILL) and randf() < GameState.explosive_chance:
 		return GameState.EXPLOSIVE_TYPE
 	var rare := choose_rare_type()
-	#Transmutation: metal cubes can turn out as gems instead
-	if GameState.is_metal(rare) and GameState.has_skill(GameState.TRANSMUTATION_SKILL) \
+	#Transmutation: metal cubes can turn out as one of your unlocked gems instead
+	var gems := GameState.get_unlocked_gems()
+	if GameState.is_metal(rare) and not gems.is_empty() and GameState.has_skill(GameState.TRANSMUTATION_SKILL) \
 			and randf() < GameState.TRANSMUTATION_CHANCE:
-		return GameState.pick_weighted_type(GameState.GEM_TYPES)
+		return GameState.pick_weighted_type(gems)
 	return rare
 
 func choose_rare_type() -> CubeTypeData:
@@ -276,16 +292,17 @@ func change_cube_type(cube: Cube, cube_type: CubeTypeData) -> void:
 	hp_dirty = true
 
 func apply_motherlode(layer: int) -> void:
-	#Motherlode: the last cube left in a layer turns into a Gold or Gem Cube, unless it already is one
+	#Motherlode: the last cube left in a layer turns into an unlocked Gold or Gem Cube, unless it already is one
 	if layer <= 0 or not GameState.has_skill(GameState.MOTHERLODE_SKILL):
 		return
 	var shell: Array = shells[layer]
 	if shell.size() != 1:
 		return
 	var last: Cube = shell[0]
-	if last.cube_type in GameState.MOTHERLODE_TYPES:
+	var types := GameState.get_motherlode_types()
+	if types.is_empty() or last.cube_type in types:
 		return
-	change_cube_type(last, GameState.pick_weighted_type(GameState.MOTHERLODE_TYPES))
+	change_cube_type(last, GameState.pick_weighted_type(types))
 
 func get_cube_value(cube: Cube) -> float:
 	var value := cube.credit_reward * GameState.get_rare_payout_mult(cube.cube_type)
