@@ -224,6 +224,8 @@ var choice_seed: int = 0
 var upgrade_levels: Dictionary[StringName, int] = {}
 #drones bought of each type, by DroneTypeData id (not counting Clicker Drone's free one); see Drones
 var drone_counts: Dictionary[StringName, int] = {}
+#Clicker Drone's free Basic Drone was sold; it comes back at the next Collapse
+var free_drone_sold: bool = false
 #how many times Radiation raised each upgrade's cap; survives Collapse
 var cap_raises: Dictionary[StringName, int] = {}
 #levels of each Radiation perk bought; survives Collapse
@@ -806,6 +808,7 @@ func collapse(reliquary_picks: Array[StringName] = []) -> void:
 	cycle_shards_earned = 0
 	upgrade_levels.clear()
 	drone_counts = kept_drones
+	free_drone_sold = false
 	unlocked_skills = kept_skills
 	#ranks only stay for the perks that stay
 	for id in skill_ranks.keys():
@@ -852,6 +855,7 @@ func to_save_data() -> Dictionary:
 		"cycle_shards_earned": cycle_shards_earned,
 		"upgrade_levels": upgrade_levels,
 		"drone_counts": drone_counts,
+		"free_drone_sold": free_drone_sold,
 		"cap_raises": cap_raises,
 		"radiation_perks": radiation_perk_levels,
 		"bulk_amount": bulk_amount,
@@ -895,6 +899,7 @@ func load_save_data(data: Dictionary) -> void:
 	for id in drones:
 		drone_counts[StringName(id)] = int(drones[id])
 	upgrade_levels.erase(BUY_DRONE_UPGRADE.id)
+	free_drone_sold = bool(data.get("free_drone_sold", false))
 
 	cap_raises.clear()
 	var raises: Dictionary = data.get("cap_raises", {})

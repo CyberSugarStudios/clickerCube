@@ -63,7 +63,7 @@ func build() -> void:
 		layout.add_child(make_type_section(type))
 	layout.add_child(HSeparator.new())
 	layout.add_child(make_label(("Every drone bought raises the next one's price, whatever its type. Selling gives back %d%% "
-		+ "of the last one's price; your first Basic Drone can't be sold.") % roundi(Drones.SELL_REFUND * 100.0),
+		+ "of the last one's price; the free Basic Drone sells last, for nothing.") % roundi(Drones.SELL_REFUND * 100.0),
 		text_font_size, faded_color, true))
 
 func make_panel_style() -> StyleBoxFlat:
@@ -184,7 +184,7 @@ func refresh() -> void:
 			sell.tooltip_text = ""
 		else:
 			sell.text = "Sell"
-			sell.tooltip_text = "Your first drone can't be sold." if type == Drones.BASIC and Drones.get_owned(type) > 0 else "None to sell."
+			sell.tooltip_text = "None to sell."
 
 func get_count_text(count: int) -> String:
 	#" x5" when a press buys or sells more than one

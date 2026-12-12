@@ -231,10 +231,12 @@ func add_drone_stats() -> void:
 					"How many you own, and attacks per second for each. " + type.description)
 	var tethers := Drones.get_tether_count()
 	if tethers > 1:
-		add("Tethers", str(tethers), "Beams for each Basic Drone and capsules for each Explosive Drone, every attack.")
+		add("Tethers", str(tethers), "Every attack: beams for each Basic Drone, capsules for each Explosive Drone, "
+			+ "and side-by-side flame streams for each Incendiary Drone.")
 	if Drones.get_owned(Drones.INCENDIARY) > 0:
-		add("Incendiary run", "%d cubes" % Drones.get_hits_per_attack(Drones.INCENDIARY),
-			"Cubes each Incendiary strafing run hits: one more than your tethers.")
+		add("Incendiary strafe", "%d cubes" % Drones.get_strafe_length(),
+			"Cubes each Incendiary strafing run reaches: 3, times your Drone Click Rate speed-up. Each flame stream's "
+				+ "hit is shared across them, but every cube burns as if hit in full.")
 	add("Damage per hit", num(Drones.get_damage(Drones.BASIC)), "A Basic Drone's beam.")
 	for type in Drones.TYPES:
 		if Drones.get_owned(type) > 0 and not is_equal_approx(type.damage_mult, 1.0):

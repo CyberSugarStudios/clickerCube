@@ -3,7 +3,8 @@ class_name Drones
 #drones come in types (DroneTypeData), bought and sold in the shop's Drones menu. Clicker Drone gives one free
 #Basic Drone, and its perks unlock the other types. GameState.drone_counts holds how many of each were bought.
 #Every type shares one price curve (Buy Drone's) that rises with each drone bought, times the type's price_mult;
-#selling gives back half of what the last drone cost. Everything here is static
+#selling gives back half of what the last drone cost. The free drone sells last, for nothing, and comes back at
+#the next Collapse. Everything here is static
 
 #region - CONSTS
 const BASIC: DroneTypeData = preload("res://resources/drone_types/basic.tres")
@@ -13,6 +14,8 @@ const EXPLOSIVE: DroneTypeData = preload("res://resources/drone_types/explosive.
 const TYPES: Array[DroneTypeData] = [BASIC, INCENDIARY, EXPLOSIVE]
 #selling gives back this share of what the last drone cost
 const SELL_REFUND: float = 0.5
+#cubes an Incendiary strafing run reaches before Drone Click Rate speeds drones up
+const STRAFE_CUBES: int = 3
 #endregion
 
 #region - COUNTS
@@ -28,14 +31,20 @@ static func get_bought_total() -> int:
 		total += get_bought(type)
 	return total
 
+static func has_free_drone() -> bool:
+	#Clicker Drone's free Basic Drone, until it's sold
+	return has_drones() and not GameState.free_drone_sold
+
 static func get_owned(type: DroneTypeData) -> int:
 	#the ones bought, plus the free Basic Drone from Clicker Drone
 	if not has_drones():
 		return 0
-	return get_bought(type) + (1 if type == BASIC else 0)
+	return get_bought(type) + (1 if type == BASIC and has_free_drone() else 0)
 
 static func get_total() -> int:
-	return 1 + get_bought_total() if has_drones() else 0
+	if not has_drones():
+		return 0
+	return get_bought_total() + (1 if has_free_drone() else 0)
 
 static func is_unlocked(type: DroneTypeData) -> bool:
 	return has_drones() and (type.required_skill == null or GameState.has_skill(type.required_skill))
@@ -96,17 +105,16 @@ static func buy(type: DroneTypeData) -> bool:
 	return true
 
 static func get_sell_count(type: DroneTypeData) -> int:
-	#drones the next press sells: the bulk amount (Max sells them all), up to how many were bought.
-	#The free Basic Drone from Clicker Drone can't be sold
+	#drones the next press sells: the bulk amount (Max sells them all), up to how many you own
 	var amount := GameState.get_buy_amount()
-	var bought := get_bought(type)
-	return bought if amount == GameState.BULK_MAX else mini(amount, bought)
+	var owned := get_owned(type)
+	return owned if amount == GameState.BULK_MAX else mini(amount, owned)
 
 static func get_refund(type: DroneTypeData, count: int) -> float:
-	#half of what each of the last `count` drones would cost right now
+	#half of what each of the last `count` drones would cost right now; the free drone (sold last) gives nothing
 	var bought := get_bought_total()
 	var total := 0.0
-	for i in count:
+	for i in mini(count, get_bought(type)):
 		total += get_price(type, bought - 1 - i) * SELL_REFUND
 	return total
 
@@ -115,7 +123,10 @@ static func sell(type: DroneTypeData) -> bool:
 	if count <= 0:
 		return false
 	GameState.credits += get_refund(type, count)
-	GameState.drone_counts[type.id] = get_bought(type) - count
+	var from_bought := mini(count, get_bought(type))
+	GameState.drone_counts[type.id] = get_bought(type) - from_bought
+	if count > from_bought:
+		GameState.free_drone_sold = true
 	announce()
 	return true
 
@@ -151,18 +162,18 @@ static func get_crit_mult() -> float:
 	#half your crit multiplier, but never below x2
 	return maxf(GameState.crit_mult * GameState.MERC_CRIT_SHARE, GameState.MERC_MIN_CRIT_MULT)
 
-static func get_hits_per_attack(type: DroneTypeData) -> int:
-	#one per tether (beams or capsules); a strafing run (Flame drones) crosses one cube more
-	if type.attack_style == DroneTypeData.AttackStyle.FLAME:
-		return get_tether_count() + 1
-	return get_tether_count()
+static func get_strafe_length() -> int:
+	#cubes an Incendiary strafing run reaches: 3, times how much Drone Click Rate speeds drones up, rounded down
+	var speed := GameState.BASE_DRONE_CLICK_INTERVAL / GameState.drone_click_interval
+	return floori(STRAFE_CUBES * speed + 0.001)
 
 static func get_average_damage(type: DroneTypeData) -> float:
-	#the average damage of one attack including crits and every hit, for offline earnings
+	#the average damage of one attack including crits and every tether's hit (beam, capsule or flame stream; a
+	#strafing run shares each stream's hit across its cubes), for offline earnings
 	var damage := get_damage(type)
 	if GameState.has_skill(GameState.MERC_CONTRACTS_SKILL):
 		damage *= 1.0 + GameState.crit_chance * GameState.MERC_CRIT_SHARE * (get_crit_mult() - 1.0)
-	return damage * get_hits_per_attack(type)
+	return damage * get_tether_count()
 
 static func get_dps() -> float:
 	#what all your drones deal per second on average, crits and every hit included (not splash or fire)

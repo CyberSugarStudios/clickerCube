@@ -7,7 +7,7 @@
 script = ExtResource("1_dtype")
 id = &"incendiary"
 display_name = "Incendiary Drone"
-description = "Strafes rows of cubes that aren't burning with a flamethrower, setting each one it hits on fire (half a click's burn). Runs cross one cube more than your tethers."
+description = "Strafes unlit rows with a flamethrower: its hit is shared by the 3+ cubes it crosses (more with fire rate), and each catches fire. Once all burn, it flames one nonstop."
 required_skill = ExtResource("2_incen")
 price_mult = 1.5
 burn_mult = 0.5

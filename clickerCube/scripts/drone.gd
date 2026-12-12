@@ -2,7 +2,8 @@ extends Node3D
 class_name Drone
 #one drone of its type (see DroneTypeData): it flies around the cube and attacks on a timer. Beam drones latch
 #tethers onto a target, Capsule drones (Explosive) lob capsules that burst, and Flame drones (Incendiary) make
-#strafing runs over rows of cubes with a flamethrower. How it picks targets and what its hits do come from its type
+#strafing runs over rows of cubes with a flamethrower, or flame one cube nonstop once everything burns. How it
+#picks targets and what its hits do come from its type
 
 #region - CONSTS
 #once a drone is this close to its place around the core (radians), it locks there and stops moving
@@ -27,8 +28,8 @@ const CAPSULE_SCENE: PackedScene = preload("res://scenes/fx/capsule_shot.tscn")
 @export var body_material: Material
 
 @export_group("Strafing Runs")
-##Flame drones fly this high over the line through the centers of a run's cubes
-@export var strafe_height: float = 1.1
+##Flame drones fly this far out from the centers of the cubes they flame (half a cube of it is inside the cube)
+@export var strafe_height: float = 2.0
 ##seconds a run spends over each cube; runs are sped up to fit in 90% of the time between attacks
 @export var strafe_time_per_cube: float = 0.2
 ##a run starts once the drone is this close to its start (radians)
@@ -92,15 +93,14 @@ var beam_materials: Array[ShaderMaterial] = []
 var beam_targets: Array[Cube] = []
 var tether_target: Cube
 var tether_reveal: float = 0.0
-#Flame drones: the run being flown, from its first cube to its last. The drone flies over a straight line
-#from half a cube before the first to half a cube past the last (grid space), hitting each as it passes
-var flame: FlameJet
+#Flame drones: a flame stream per tether, made as they're needed
+var flames: Array[FlameJet] = []
+#the strafing run being flown; null while holding on one cube (once everything burns)
+var run: StrafeRuns.Run
+#every cube the run burns, so other fire drones leave them alone
 var run_cubes: Array[Cube] = []
-var run_from: Vector3
-var run_to: Vector3
-var run_on_core: bool = false
+#path cubes the sweep has passed so far
 var run_hits: int = 0
-var run_hit_count: int = 1
 var sweeping: bool = false
 var sweep_progress: float = 0.0
 var sweep_time: float = 0.0
@@ -123,14 +123,10 @@ func _ready() -> void:
 		beams.append(beam)
 		beam_materials.append(give_own_material(beam))
 	hide_beams()
-	if drone_type.attack_style == DroneTypeData.AttackStyle.FLAME:
-		flame = FLAME_SCENE.instantiate() as FlameJet
-		add_child(flame)
-		flame.position = Vector3(0.0, 0.0, flame_nose_offset)
 
 func _process(delta: float) -> void:
 	if drone_type.attack_style == DroneTypeData.AttackStyle.FLAME:
-		process_strafing(delta)
+		process_flame(delta)
 		return
 	if not is_valid_cube(target):
 		pick_target()
@@ -316,99 +312,140 @@ func get_hover_dir(cube: Cube) -> Vector3:
 	return cube.position.normalized()
 #endregion
 
-#region - STRAFING RUNS
-func process_strafing(delta: float) -> void:
-	#Flame drones: fly to the start of a run, then sweep along it with the flame on, hitting the cubes as
-	#they pass over them. The attack timer starts each run and keeps running between them
-	if not sweeping and not run_cubes.any(is_valid_cube):
-		plan_run()
-	if run_cubes.is_empty():
-		#nothing to strafe (the grid is empty or being rebuilt): wait at orbit height
-		target = null
-		flame.set_on(false)
+#region - FLAMETHROWER
+func process_flame(delta: float) -> void:
+	#Flame drones: while there are cubes to light, a strafing run over them for each attack; once everything
+	#burns (or the core is all that's left), they hover over one cube and flame it nonstop
+	if not sweeping and (run == null or not run.has_live_cube()):
+		set_run(StrafeRuns.plan(self, Drones.get_strafe_length(), Drones.get_tether_count()))
+	if run:
+		strafe(delta)
+	else:
+		hold_fire(delta)
+
+func set_run(new_run: StrafeRuns.Run) -> void:
+	run = new_run
+	run_cubes.clear()
+	if run:
+		run_cubes = run.get_cubes()
+	run_hits = 0
+	sweep_progress = 0.0
+	beam_targets.clear()
+
+func strafe(delta: float) -> void:
+	#fly to the start of the run, then (once the attack timer is up) sweep along it with the flame on, hitting
+	#each band of cubes as the drone passes over it. The timer starts with the sweep and runs on between runs
+	click_timer = maxf(click_timer - delta, 0.0)
+	locked_on_core = false
+	var count := run.path.size()
+	if sweeping:
+		sweep_progress = minf(sweep_progress + delta / sweep_time, 1.0)
+		var point := run.get_point(sweep_progress * count)
+		ease_radius(point.length() + strafe_height, delta)
+		dir = point.normalized()
+		while run_hits < count and sweep_progress * count >= run_hits + 0.5:
+			strafe_hit(run_hits)
+			run_hits += 1
+	else:
+		var start := run.get_point(0.0)
+		#far runs are flown to at orbit height, clearing the layer's edges; near ones drop down to strafe
+		var far := dir.angle_to(start.normalized()) > strafe_climb_angle
+		ease_radius(get_orbit_radius() if far else start.length() + strafe_height, delta)
+		move_toward_dir(start.normalized(), delta, 0.0)
+		if dir.angle_to(start.normalized()) < strafe_start_angle and click_timer <= 0.0:
+			sweeping = true
+			click_timer = Drones.get_interval(drone_type)
+			sweep_time = minf(strafe_time_per_cube * count, click_timer * 0.9)
+	#the band under the flame now; by index, so a freed cube goes straight to is_live
+	var along := sweep_progress * count
+	var under := clampi(floori(along), 0, count - 1)
+	var current: Variant = run.path[under]
+	target = null
+	if is_live(current):
+		target = current
+	var to_world := get_parent() as Node3D
+	place_body(false, to_world.to_global(run.get_point(along)), delta)
+	var finished := sweeping and sweep_progress >= 1.0
+	var aims: Array[Vector3] = []
+	if sweeping and not finished:
+		for offset in run.band_offsets[under]:
+			aims.append(to_world.to_global(run.get_side_point(along, offset)))
+	set_flames(aims)
+	if finished:
+		sweeping = false
+		set_run(null)
+
+func strafe_hit(index: int) -> void:
+	#each stream's hit is shared by every cube on the run, but each cube catches fire as if hit in full.
+	#One number shows what the whole band took
+	var is_crit := Drones.roll_crit()
+	var full := Drones.get_damage(drone_type, is_crit)
+	var share := full / run.path.size()
+	var total := 0.0
+	var band: Array = run.bands[index]
+	for i in band.size():
+		var cube: Variant = band[i]
+		if not is_live(cube) or not (cube as Cube).take_damage(share, LiveStats.DamageSource.DRONE):
+			continue
+		total += share
+		if drone_type.splash:
+			grid.apply_splash((cube as Cube).grid_pos, share * GameState.splash_fraction, drone_type.burn_mult)
+		grid.burn_from_hit(cube, full, drone_type.burn_mult)
+	if total > 0.0:
+		var point := (get_parent() as Node3D).to_global(run.points[index + 1])
+		damage_numbers.spawn_drone_number(total, point, is_crit, drone_type.number_color, drone_type.crit_number_color)
+
+func hold_fire(delta: float) -> void:
+	#nothing to light: hover over one cube (the nearest no other drone is on) and flame it nonstop, with a
+	#stream per tether on it and the cubes touching it, hitting in full on the attack timer
+	if not is_valid_cube(target):
+		target = pick_best(grid.get_active_cubes(), Callable())
+	if target == null:
+		#the grid is empty or being rebuilt: wait at orbit height
+		set_flames([])
+		beam_targets.clear()
 		click_timer = maxf(click_timer - delta, 0.0)
 		ease_radius(get_orbit_radius(), delta)
 		place_body(false, grid.global_position, delta)
 		return
-	#the cube under the flame now; by index, so a freed cube goes straight to is_instance_valid
-	var current: Variant = run_cubes[get_run_cube_index(mini(run_hits, run_hit_count - 1))]
-	target = null
-	if is_live(current):
-		target = current
-	if sweeping:
-		sweep(delta)
-	else:
-		approach_run(delta)
-	var aim := (get_parent() as Node3D).to_global(get_run_point())
-	if run_on_core:
-		aim = get_core_end(aim)
-	place_body(run_on_core, aim, delta)
-	flame.set_on(sweeping)
-	if sweeping:
-		flame.aim(aim)
-
-func plan_run() -> void:
-	run_cubes = StrafeRuns.plan(self, Drones.get_hits_per_attack(drone_type))
-	run_hits = 0
-	sweep_progress = 0.0
-	if run_cubes.is_empty():
-		return
-	run_hit_count = Drones.get_hits_per_attack(drone_type)
-	run_on_core = is_core(run_cubes[0])
-	var first := run_cubes[0].position
-	var last := run_cubes[run_cubes.size() - 1].position
-	var step := (last - first) / (run_cubes.size() - 1) if run_cubes.size() > 1 else Vector3.ZERO
-	run_from = first - step * 0.5
-	run_to = last + step * 0.5
-
-func get_run_point() -> Vector3:
-	#where the flame points now, in grid space: along the run's line as the sweep goes
-	return run_from.lerp(run_to, sweep_progress)
-
-func get_run_cube_index(hit_index: int) -> int:
-	#which cube a run's hit lands on. A run makes one hit per cube; a short run (at a face's edge, a gap, or
-	#the core) spreads its hits over the cubes it has, so an attack always lands every hit
-	@warning_ignore("integer_division")
-	return hit_index * run_cubes.size() / run_hit_count
-
-func approach_run(delta: float) -> void:
-	click_timer = maxf(click_timer - delta, 0.0)
-	var in_place := false
-	if run_on_core:
+	var on_core := is_core(target)
+	var in_range := true
+	if on_core:
 		hold_core_slot(delta)
-		in_place = locked_on_core
 	else:
 		locked_on_core = false
-		var start := run_from.normalized()
-		#far runs are flown to at orbit height, clearing the layer's edges; near ones drop down to strafe
-		var far := dir.angle_to(start) > strafe_climb_angle
-		ease_radius(get_orbit_radius() if far else run_from.length() + strafe_height, delta)
-		move_toward_dir(start, delta, 0.0)
-		in_place = dir.angle_to(start) < strafe_start_angle
-	if in_place and click_timer <= 0.0:
-		sweeping = true
-		sweep_progress = 0.0
-		click_timer = Drones.get_interval(drone_type)
-		sweep_time = minf(strafe_time_per_cube * run_cubes.size(), click_timer * 0.9)
-
-func sweep(delta: float) -> void:
-	click_timer = maxf(click_timer - delta, 0.0)
-	sweep_progress = minf(sweep_progress + delta / sweep_time, 1.0)
-	if run_on_core:
-		hold_core_slot(delta)
+		ease_radius(target.position.length() + strafe_height, delta)
+		var hover := get_hover_dir(target)
+		move_toward_dir(hover, delta, settle_angle)
+		in_range = dir.angle_to(hover) < attack_range
+		apply_separation(delta)
+	var count := Drones.get_tether_count()
+	if not in_range:
+		beam_targets.clear()
+	elif beam_targets.size() != count or has_invalid_beam_target() or beam_targets[0] != target:
+		beam_targets = pick_beam_targets(count)
+	place_body(on_core, get_beam_end(target), delta)
+	var aims: Array[Vector3] = []
+	for cube in beam_targets:
+		aims.append(get_beam_end(cube))
+	set_flames(aims)
+	if in_range:
+		tick_click(delta)
 	else:
-		#a straight line over the cubes, strafe_height above them
-		ease_radius(get_run_point().length() + strafe_height, delta)
-		dir = get_run_point().normalized()
-	#each hit lands as the flame passes the middle of its share of the run
-	while run_hits < run_hit_count and sweep_progress >= (run_hits + 0.5) / run_hit_count:
-		var cube: Variant = run_cubes[get_run_cube_index(run_hits)]
-		if is_live(cube):
-			hit(cube)
-		run_hits += 1
-	if sweep_progress >= 1.0:
-		sweeping = false
-		run_cubes.clear()
+		click_timer = maxf(click_timer - delta, 0.0)
+
+func set_flames(aims: Array[Vector3]) -> void:
+	#a flame stream to each aim point (world space), the rest off
+	while flames.size() < aims.size():
+		var jet := FLAME_SCENE.instantiate() as FlameJet
+		add_child(jet)
+		jet.position = Vector3(0.0, 0.0, flame_nose_offset)
+		flames.append(jet)
+	for i in flames.size():
+		var on := i < aims.size()
+		flames[i].set_on(on)
+		if on:
+			flames[i].aim(aims[i])
 #endregion
 
 #region - CORE RINGS
@@ -463,6 +500,10 @@ func move_toward_dir(goal: Vector3, delta: float, settle: float) -> void:
 	#full speed when far away, easing to a stop `settle` radians from the goal
 	var gap := dir.angle_to(goal)
 	if gap <= settle:
+		return
+	if gap < 0.001:
+		#close enough to snap: slerping between nearly parallel directions loses precision
+		dir = goal
 		return
 	var speed := move_speed * drone_type.move_speed_mult * clampf((gap - settle) / maxf(settle, 0.05), 0.0, 1.0)
 	dir = dir.slerp(goal, minf(1.0, speed * delta / gap))

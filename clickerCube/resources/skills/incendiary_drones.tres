@@ -7,7 +7,7 @@
 script = ExtResource("1_incen")
 id = &"incendiary_drones"
 display_name = "Incendiary Drones"
-description = "Unlocks Incendiary Drones: they make strafing runs with a flamethrower, hitting a row of cubes and setting them on fire at half a click's burn. They go for cubes that aren't burning yet."
+description = "Unlocks Incendiary Drones: they strafe rows of cubes that aren't burning with a flamethrower, sharing each hit across 3 cubes (more with a faster fire rate) and setting every one on fire at half a click's burn. Once everything burns, they flame one cube nonstop."
 tier = 5
 cost = 3
 prereqs = Array[ExtResource("1_incen")]([ExtResource("2_splas")])

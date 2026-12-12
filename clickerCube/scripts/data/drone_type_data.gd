@@ -10,8 +10,9 @@ class_name DroneTypeData
 enum Targeting { NEAREST, SPREAD, HEAVIEST }
 ##how a drone attacks
 ##BEAM: lightning tethers, one per tether perk, that latch on before each hit.
-##FLAME: strafing runs with a flamethrower over a row of cubes, one more than its tethers, hitting each
-##cube it passes over. Rows with cubes that aren't burning (and no other fire drone is headed for) come first.
+##FLAME: a flamethrower with a stream per tether. While cubes aren't burning, each attack is a strafing run over
+##rows of them (side by side, one per stream), turning over the edges; each stream's hit is shared across the run,
+##but every cube burns as if hit in full (see StrafeRuns). Once everything burns, it flames one cube nonstop.
 ##CAPSULE: a capsule per tether that arcs to the cube and bursts, landing its hit when it does
 enum AttackStyle { BEAM, FLAME, CAPSULE }
 

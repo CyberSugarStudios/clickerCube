@@ -26,10 +26,10 @@ particles_anim_loop = false
 
 [sub_resource type="QuadMesh" id="QuadMesh_2yu5t"]
 material = SubResource("StandardMaterial3D_etje5")
-size = Vector2(0.24, 0.24)
+size = Vector2(0.26, 0.26)
 
 [sub_resource type="Curve" id="Curve_en3h6"]
-_data = [Vector2(0, 0.45), 0.0, 0.0, 0, 0, Vector2(0.5, 0.95), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+_data = [Vector2(0, 0.4), 0.0, 0.0, 0, 0, Vector2(0.5, 1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
 point_count = 3
 
 [sub_resource type="Gradient" id="Gradient_jjcdf"]
@@ -50,8 +50,8 @@ colors = PackedColorArray(1, 0.75, 0.25, 0.9, 1, 0.4, 0.06, 0.8, 0.35, 0.08, 0.0
 
 [node name="FlameJet" type="CPUParticles3D" unique_id=78254474]
 emitting = false
-amount = 56
-lifetime = 0.22
+amount = 64
+lifetime = 0.26
 mesh = SubResource("QuadMesh_2yu5t")
 direction = Vector3(0, 0, 1)
 spread = 8.0
