@@ -247,13 +247,13 @@ func get_kept_lines() -> PackedStringArray:
 		lines.append("Clicker Drones (Faithful Drones)")
 	if GameState.has_skill(GameState.PILGRIMAGE_SKILL):
 		lines.append("You start on run %d (Pilgrimage)" % GameState.PILGRIMAGE_START_RUN)
-	var kept_drones := GameState.get_kept_drone_count()
+	var kept_drones := Drones.get_kept_total()
 	if kept_drones > 0:
 		var swarm: SkillNodeData = GameState.CRUSADING_SWARM_SKILL
 		if GameState.has_skill(GameState.ETERNAL_SWARM_SKILL):
 			swarm = GameState.ETERNAL_SWARM_SKILL
 		lines.append("%d of %d bought drones (%s)" % [
-			kept_drones, GameState.get_level(GameState.BUY_DRONE_UPGRADE), swarm.display_name])
+			kept_drones, Drones.get_bought_total(), swarm.display_name])
 	if GameState.get_coffers_credits() > 0.0:
 		var coffers_name := GameState.COFFERS_SKILL.get_rank_name(GameState.get_skill_rank(GameState.COFFERS_SKILL))
 		lines.append("%s credits (%s)" % [NumFormat.short(GameState.get_coffers_credits()), coffers_name])

@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="DroneTypeData" format=3 uid="uid://2cocpwe0lfn4"]
+
+[ext_resource type="Script" uid="uid://73r0mm5tj1kr" path="res://scripts/data/drone_type_data.gd" id="1_dtype"]
+
+[resource]
+script = ExtResource("1_dtype")
+id = &"basic"
+display_name = "Basic Drone"
+description = "Hits the nearest free cube until it breaks."
+metadata/_custom_type_script = "uid://73r0mm5tj1kr"

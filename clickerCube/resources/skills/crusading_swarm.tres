@@ -8,7 +8,7 @@
 script = ExtResource("1_crswm")
 id = &"crusading_swarm"
 display_name = "Crusading Swarm"
-description = "Keep half of the drones you bought (rounded up) through a Collapse."
+description = "Keep half of the drones you bought (rounded up, the priciest types first) through a Collapse. Types whose perk isn't kept come back as Basic Drones."
 faction = 1
 tier = 4
 cost = 3

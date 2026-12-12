@@ -7,7 +7,7 @@
 script = ExtResource("1_vlchp")
 id = &"faithful_drones"
 display_name = "Faithful Drones"
-description = "After a Collapse, you start with Clicker Drones and one drone."
+description = "After a Collapse, you start with Clicker Drone and its Basic Drone."
 faction = 1
 tier = 2
 cost = 2

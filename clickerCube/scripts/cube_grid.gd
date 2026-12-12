@@ -192,7 +192,7 @@ func zoom_camera_to(visible_size: int) -> void:
 	if camera_tween:
 		camera_tween.kill()
 	var target_z := visible_size * 1.6 + 1.0
-	if visible_size <= 1 and GameState.get_drone_count() > 0:
+	if visible_size <= 1 and Drones.get_total() > 0:
 		target_z = maxf(target_z, core_camera_distance)
 	camera_tween = create_tween()
 	camera_tween.tween_property(camera, "position:z", target_z, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)

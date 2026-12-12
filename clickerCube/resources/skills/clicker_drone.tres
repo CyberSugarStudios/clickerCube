@@ -7,7 +7,7 @@
 script = ExtResource("1_rs8nd")
 id = &"clicker_drone"
 display_name = "Clicker Drone"
-description = "A drone joins your efforts, hovering around the cube and clicking automatically."
+description = "A Basic Drone joins your efforts, hovering around the cube and clicking automatically. Buy more drones from Drones in the shop."
 tier = 3
 cost = 2
 prereqs = Array[ExtResource("1_rs8nd")]([ExtResource("2_incen")])

@@ -1,0 +1,181 @@
+extends RefCounted
+class_name Drones
+#drones come in types (DroneTypeData), bought and sold in the shop's Drones menu. Clicker Drone gives one free
+#Basic Drone, and its perks unlock the other types. GameState.drone_counts holds how many of each were bought.
+#Every type shares one price curve (Buy Drone's) that rises with each drone bought, times the type's price_mult;
+#selling gives back half of what the last drone cost. Everything here is static
+
+#region - CONSTS
+const BASIC: DroneTypeData = preload("res://resources/drone_types/basic.tres")
+const INCENDIARY: DroneTypeData = preload("res://resources/drone_types/incendiary.tres")
+const EXPLOSIVE: DroneTypeData = preload("res://resources/drone_types/explosive.tres")
+#in the order the Drones menu lists them
+const TYPES: Array[DroneTypeData] = [BASIC, INCENDIARY, EXPLOSIVE]
+#selling gives back this share of what the last drone cost
+const SELL_REFUND: float = 0.5
+#endregion
+
+#region - COUNTS
+static func has_drones() -> bool:
+	return GameState.has_skill(GameState.CLICKER_DRONE_SKILL)
+
+static func get_bought(type: DroneTypeData) -> int:
+	return GameState.drone_counts.get(type.id, 0)
+
+static func get_bought_total() -> int:
+	var total := 0
+	for type in TYPES:
+		total += get_bought(type)
+	return total
+
+static func get_owned(type: DroneTypeData) -> int:
+	#the ones bought, plus the free Basic Drone from Clicker Drone
+	if not has_drones():
+		return 0
+	return get_bought(type) + (1 if type == BASIC else 0)
+
+static func get_total() -> int:
+	return 1 + get_bought_total() if has_drones() else 0
+
+static func is_unlocked(type: DroneTypeData) -> bool:
+	return has_drones() and (type.required_skill == null or GameState.has_skill(type.required_skill))
+#endregion
+
+#region - BUYING AND SELLING
+static func get_price(type: DroneTypeData, bought_before: int) -> float:
+	#what a drone of this type costs once `bought_before` drones (of any type) have been bought, with Bulk Discount
+	return GameState.get_level_cost(GameState.BUY_DRONE_UPGRADE, bought_before) * type.price_mult
+
+static func get_buy_count(type: DroneTypeData) -> int:
+	#drones the next press buys: the shop's bulk amount, or with Max as many as you can afford
+	#(at least 1, so there's a price to show)
+	var amount := GameState.get_buy_amount()
+	if amount != GameState.BULK_MAX:
+		return amount
+	var bought := get_bought_total()
+	var count := 0
+	var total := 0.0
+	while count < GameState.BULK_MAX_LEVELS:
+		total += get_price(type, bought + count)
+		if total > GameState.credits:
+			break
+		count += 1
+	return maxi(count, 1)
+
+static func get_buy_cost(type: DroneTypeData, count: int) -> float:
+	var bought := get_bought_total()
+	var total := 0.0
+	for i in count:
+		total += get_price(type, bought + i)
+	return total
+
+static func buy(type: DroneTypeData) -> bool:
+	if not is_unlocked(type):
+		return false
+	var count := get_buy_count(type)
+	var cost := get_buy_cost(type, count)
+	if GameState.credits < cost:
+		return false
+	GameState.credits -= cost
+	GameState.drone_counts[type.id] = get_bought(type) + count
+	announce()
+	return true
+
+static func get_sell_count(type: DroneTypeData) -> int:
+	#drones the next press sells: the bulk amount (Max sells them all), up to how many were bought.
+	#The free Basic Drone from Clicker Drone can't be sold
+	var amount := GameState.get_buy_amount()
+	var bought := get_bought(type)
+	return bought if amount == GameState.BULK_MAX else mini(amount, bought)
+
+static func get_refund(type: DroneTypeData, count: int) -> float:
+	#half of what each of the last `count` drones would cost right now
+	var bought := get_bought_total()
+	var total := 0.0
+	for i in count:
+		total += get_price(type, bought - 1 - i) * SELL_REFUND
+	return total
+
+static func sell(type: DroneTypeData) -> bool:
+	var count := get_sell_count(type)
+	if count <= 0:
+		return false
+	GameState.credits += get_refund(type, count)
+	GameState.drone_counts[type.id] = get_bought(type) - count
+	announce()
+	return true
+
+static func announce() -> void:
+	#the shop, the Drones menu, the drones themselves and the Stats panel all follow these
+	GameState.credits_changed.emit(GameState.credits)
+	GameState.upgrades_changed.emit()
+#endregion
+
+#region - STATS
+static func get_tether_count() -> int:
+	#Dual, Tri and Quad-Tethers: one more beam (and hit) per drone attack each
+	if GameState.has_skill(GameState.QUAD_TETHERS_SKILL):
+		return 4
+	if GameState.has_skill(GameState.TRI_TETHERS_SKILL):
+		return 3
+	return 2 if GameState.has_skill(GameState.DUAL_TETHERS_SKILL) else 1
+
+static func get_interval(type: DroneTypeData) -> float:
+	#seconds between this type's attacks
+	return GameState.drone_click_interval * type.interval_mult
+
+static func get_damage(is_crit: bool = false) -> float:
+	#one beam's hit; the same for every type
+	var damage := GameState.click_damage * GameState.drone_damage_mult
+	return damage * get_crit_mult() if is_crit else damage
+
+static func roll_crit() -> bool:
+	#drones only crit with Mercenary Contracts, at half your crit chance
+	return GameState.has_skill(GameState.MERC_CONTRACTS_SKILL) and randf() < GameState.crit_chance * GameState.MERC_CRIT_SHARE
+
+static func get_crit_mult() -> float:
+	#half your crit multiplier, but never below x2
+	return maxf(GameState.crit_mult * GameState.MERC_CRIT_SHARE, GameState.MERC_MIN_CRIT_MULT)
+
+static func get_average_damage() -> float:
+	#the average damage of one attack including crits and every beam, for offline earnings
+	var damage := get_damage()
+	if GameState.has_skill(GameState.MERC_CONTRACTS_SKILL):
+		damage *= 1.0 + GameState.crit_chance * GameState.MERC_CRIT_SHARE * (get_crit_mult() - 1.0)
+	return damage * get_tether_count()
+
+static func get_dps() -> float:
+	#what all your drones deal per second on average, crits and every beam included (not splash or fire)
+	var dps := 0.0
+	for type in TYPES:
+		dps += get_owned(type) * get_average_damage() / get_interval(type)
+	return dps
+#endregion
+
+#region - COLLAPSE
+static func get_kept_total() -> int:
+	#Eternal Swarm keeps every drone bought, Crusading Swarm keeps half (rounded up)
+	var bought := get_bought_total()
+	if GameState.has_skill(GameState.ETERNAL_SWARM_SKILL):
+		return bought
+	if GameState.has_skill(GameState.CRUSADING_SWARM_SKILL):
+		return ceili(bought / 2.0)
+	return 0
+
+static func get_kept_counts(kept_skills: Array[StringName]) -> Dictionary[StringName, int]:
+	#the drones a Collapse keeps, by type: the priciest types first. A type whose perk isn't kept comes back as
+	#Basic Drones
+	var left := get_kept_total()
+	var kept: Dictionary[StringName, int] = {}
+	var by_price := TYPES.duplicate()
+	by_price.sort_custom(func(a: DroneTypeData, b: DroneTypeData) -> bool: return a.price_mult > b.price_mult)
+	for type: DroneTypeData in by_price:
+		var count := mini(get_bought(type), left)
+		if count <= 0:
+			continue
+		left -= count
+		var stays := type.required_skill == null or type.required_skill.id in kept_skills
+		var kept_as := type if stays else BASIC
+		kept[kept_as.id] = kept.get(kept_as.id, 0) + count
+	return kept
+#endregion

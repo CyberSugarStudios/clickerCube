@@ -34,7 +34,6 @@ const BASE_DRONE_DAMAGE_MULT: float = 0.5
 #drones never hit harder than your clicks
 const MAX_DRONE_DAMAGE_MULT: float = 1.0
 const BASE_DRONE_CLICK_INTERVAL: float = 2.0
-const DRONE_SPLASH_INTERVAL_MULT: float = 1.5
 const CLICKER_DRONE_SKILL: SkillNodeData = preload("res://resources/skills/clicker_drone.tres")
 const DRONE_SPLASH_SKILL: SkillNodeData = preload("res://resources/skills/drone_splash.tres")
 const BUY_DRONE_UPGRADE: UpgradeData = preload("res://resources/upgrades/buy_new_drone.tres")
@@ -60,8 +59,6 @@ const BASE_BURN_DURATION: float = 6.0
 const BURN_TICK: float = 0.5
 #chance on each burn tick to set one touching cube on fire, before Spread Chance
 const BASE_BURN_SPREAD_CHANCE: float = 0.08
-#Incendiary Drones burn at this share of a click burn's damage and spread chance
-const DRONE_BURN_MULT: float = 0.5
 #fire hurts Explosive Cubes this much more (not metal or gem cubes that explode through Bursts)
 const BURN_EXPLOSIVE_MULT: float = 2.0
 #Scorched Earth: burning cubes pay this much more
@@ -222,6 +219,8 @@ var run_lean: CoreShards.Kind = CoreShards.Kind.RED
 var run_seed: int = 0
 var choice_seed: int = 0
 var upgrade_levels: Dictionary[StringName, int] = {}
+#drones bought of each type, by DroneTypeData id (not counting Clicker Drone's free one); see Drones
+var drone_counts: Dictionary[StringName, int] = {}
 #how many times Radiation raised each upgrade's cap; survives Collapse
 var cap_raises: Dictionary[StringName, int] = {}
 #levels of each Radiation perk bought; survives Collapse
@@ -298,8 +297,6 @@ func recalc_stats() -> void:
 
 	drone_damage_mult = minf(BASE_DRONE_DAMAGE_MULT + get_level(DRONE_DAMAGE_UPGRADE) * DRONE_DAMAGE_UPGRADE.effect_per_level, MAX_DRONE_DAMAGE_MULT)
 	drone_click_interval = BASE_DRONE_CLICK_INTERVAL / (1.0 + get_level(DRONE_SPEED_UPGRADE) * DRONE_SPEED_UPGRADE.effect_per_level)
-	if has_skill(DRONE_SPLASH_SKILL):
-		drone_click_interval *= DRONE_SPLASH_INTERVAL_MULT
 
 	metal_chance_mult = 1.0 + get_level(METAL_CHANCE_UPGRADE) * METAL_CHANCE_UPGRADE.effect_per_level
 	gem_chance_mult = 1.0 + get_level(GEM_CHANCE_UPGRADE) * GEM_CHANCE_UPGRADE.effect_per_level
@@ -338,7 +335,7 @@ func get_credit_mult() -> float:
 	if has_skill(APPRAISAL_SKILL):
 		mult *= APPRAISAL_MULT
 	if has_skill(SPOILS_OF_WAR_SKILL):
-		mult *= 1.0 + SPOILS_PER_DRONE * get_drone_count()
+		mult *= 1.0 + SPOILS_PER_DRONE * Drones.get_total()
 	return mult
 
 func get_lifetime_bonus_percent(extra_radiation: int = 0) -> int:
@@ -391,10 +388,6 @@ func get_core_click_mult() -> float:
 func get_click_burn_mult() -> float:
 	#Incendiary Clicks: clicks and their splash set cubes on fire at full strength
 	return 1.0 if has_skill(INCENDIARY_CLICKS_SKILL) else 0.0
-
-func get_drone_burn_mult() -> float:
-	#Incendiary Drones: drone hits and their splash burn at a share of a click's strength
-	return DRONE_BURN_MULT if has_skill(INCENDIARY_DRONES_SKILL) else 0.0
 #endregion
 
 #region - UPGRADES
@@ -591,47 +584,6 @@ func try_buy_skill(skill: SkillNodeData, first_part: int = -1) -> bool:
 	return true
 #endregion
 
-#region - DRONES
-func get_drone_tether_count() -> int:
-	#Dual, Tri and Quad-Tethers: one more beam (and hit) per drone click each
-	if has_skill(QUAD_TETHERS_SKILL):
-		return 4
-	if has_skill(TRI_TETHERS_SKILL):
-		return 3
-	return 2 if has_skill(DUAL_TETHERS_SKILL) else 1
-
-func get_drone_count() -> int:
-	if not has_skill(CLICKER_DRONE_SKILL):
-		return 0
-	return 1 + get_level(BUY_DRONE_UPGRADE)
-
-func get_drone_damage(is_crit: bool = false) -> float:
-	var damage := click_damage * drone_damage_mult
-	return damage * get_drone_crit_mult() if is_crit else damage
-
-func roll_drone_crit() -> bool:
-	#drones only crit with Mercenary Contracts, at half your crit chance
-	return has_skill(MERC_CONTRACTS_SKILL) and randf() < crit_chance * MERC_CRIT_SHARE
-
-func get_drone_crit_mult() -> float:
-	#half your crit multiplier, but never below x2
-	return maxf(crit_mult * MERC_CRIT_SHARE, MERC_MIN_CRIT_MULT)
-
-func get_drone_dps() -> float:
-	#what all your drones deal per second on average, crits and every tether included
-	var drones := get_drone_count()
-	if drones == 0:
-		return 0.0
-	return drones * get_drone_average_damage() / drone_click_interval
-
-func get_drone_average_damage() -> float:
-	#the average damage of one drone click including crits and every tether, for offline earnings
-	var damage := get_drone_damage()
-	if has_skill(MERC_CONTRACTS_SKILL):
-		damage *= 1.0 + crit_chance * MERC_CRIT_SHARE * (get_drone_crit_mult() - 1.0)
-	return damage * get_drone_tether_count()
-#endregion
-
 #region - METAL & GEM CUBES
 func is_metal(cube_type: CubeTypeData) -> bool:
 	return cube_type != null and cube_type.family == CubeTypeData.Family.METAL
@@ -813,15 +765,6 @@ func get_coffers_credits() -> float:
 		return 0.0
 	return credits * COFFERS_FRACTIONS[mini(rank, COFFERS_FRACTIONS.size()) - 1]
 
-func get_kept_drone_count() -> int:
-	#Eternal Swarm keeps every drone bought, Crusading Swarm keeps half (rounded up)
-	var bought := get_level(BUY_DRONE_UPGRADE)
-	if has_skill(ETERNAL_SWARM_SKILL):
-		return bought
-	if has_skill(CRUSADING_SWARM_SKILL):
-		return ceili(bought / 2.0)
-	return 0
-
 func collapse(reliquary_picks: Array[StringName] = []) -> void:
 	if not can_collapse():
 		return
@@ -836,7 +779,7 @@ func collapse(reliquary_picks: Array[StringName] = []) -> void:
 				kept_skills.append(skill.id)
 				break
 	var kept_credits := get_coffers_credits()
-	var kept_drones := get_kept_drone_count()
+	var kept_drones := Drones.get_kept_counts(kept_skills)
 
 	var reward := get_collapse_reward()
 	radiation += reward
@@ -847,8 +790,7 @@ func collapse(reliquary_picks: Array[StringName] = []) -> void:
 	core_shards = [0, 0, 0]
 	cycle_shards_earned = 0
 	upgrade_levels.clear()
-	if kept_drones > 0:
-		upgrade_levels[BUY_DRONE_UPGRADE.id] = kept_drones
+	drone_counts = kept_drones
 	unlocked_skills = kept_skills
 	#ranks only stay for the perks that stay
 	for id in skill_ranks.keys():
@@ -895,6 +837,7 @@ func to_save_data() -> Dictionary:
 		"lifetime_radiation": lifetime_radiation,
 		"cycle_shards_earned": cycle_shards_earned,
 		"upgrade_levels": upgrade_levels,
+		"drone_counts": drone_counts,
 		"cap_raises": cap_raises,
 		"radiation_perks": radiation_perk_levels,
 		"bulk_amount": bulk_amount,
@@ -931,6 +874,13 @@ func load_save_data(data: Dictionary) -> void:
 	var levels: Dictionary = data.get("upgrade_levels", {})
 	for id in levels:
 		upgrade_levels[RENAMED_UPGRADES.get(StringName(id), StringName(id))] = int(levels[id])
+
+	# Saves from before drone types bought drones as a shop upgrade: they're all Basic Drones now.
+	drone_counts.clear()
+	var drones: Dictionary = data.get("drone_counts", {Drones.BASIC.id: upgrade_levels.get(BUY_DRONE_UPGRADE.id, 0)})
+	for id in drones:
+		drone_counts[StringName(id)] = int(drones[id])
+	upgrade_levels.erase(BUY_DRONE_UPGRADE.id)
 
 	cap_raises.clear()
 	var raises: Dictionary = data.get("cap_raises", {})

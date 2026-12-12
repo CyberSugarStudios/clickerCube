@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="DroneTypeData" format=3 uid="uid://5jp1yxpmiju6"]
+
+[ext_resource type="Script" uid="uid://73r0mm5tj1kr" path="res://scripts/data/drone_type_data.gd" id="1_dtype"]
+[ext_resource type="Resource" uid="uid://rwd6pyq1ha73" path="res://resources/skills/drone_splash.tres" id="2_dsplh"]
+
+[resource]
+script = ExtResource("1_dtype")
+id = &"explosive"
+display_name = "Explosive Drone"
+description = "Slower, but each hit also damages every touching cube. Goes after the cube with the most HP around it."
+required_skill = ExtResource("2_dsplh")
+price_mult = 2.0
+interval_mult = 1.5
+splash = true
+targeting = 2
+body_color = Color(0.82, 0.72, 0.24, 1)
+beam_color = Color(1, 0.88, 0.2, 1)
+metadata/_custom_type_script = "uid://73r0mm5tj1kr"

@@ -27,7 +27,7 @@ func _ready() -> void:
 func calculate_offline_credits(seconds: float) -> float:
 	if seconds < MIN_SECONDS:
 		return 0.0
-	return GameState.get_drone_dps() * seconds * grid.get_credits_per_hp() * GameState.get_offline_efficiency()
+	return Drones.get_dps() * seconds * grid.get_credits_per_hp() * GameState.get_offline_efficiency()
 
 func calculate_offline_tithe(seconds: float) -> float:
 	#Tithe keeps paying while you're away, at the same efficiency as drones

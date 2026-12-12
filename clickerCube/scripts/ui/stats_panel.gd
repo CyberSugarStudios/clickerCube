@@ -216,21 +216,28 @@ func add_click_stats() -> void:
 		"Over the last %d seconds." % LiveStats.WINDOW)
 
 func add_drone_stats() -> void:
-	var drones := GameState.get_drone_count()
+	var drones := Drones.get_total()
 	if drones == 0:
 		return
 	start_section("Drones")
 	add("Drones", str(drones))
-	var tethers := GameState.get_drone_tether_count()
+	if Drones.get_owned(Drones.BASIC) == drones:
+		add("Attacks per second", trim(1.0 / Drones.get_interval(Drones.BASIC)), "For each drone.")
+	else:
+		#with more than one type, a row each: how many, and how often each one attacks
+		for type in Drones.TYPES:
+			if Drones.get_owned(type) > 0:
+				add("  %ss" % type.display_name, "%d at %s/s" % [Drones.get_owned(type), trim(1.0 / Drones.get_interval(type))],
+					"How many you own, and attacks per second for each. " + type.description)
+	var tethers := Drones.get_tether_count()
 	if tethers > 1:
 		add("Beams each", str(tethers))
-	add("Damage per beam", num(GameState.get_drone_damage()))
+	add("Damage per beam", num(Drones.get_damage()))
 	if GameState.has_skill(GameState.MERC_CONTRACTS_SKILL):
 		add("Crit chance", pct(GameState.crit_chance * GameState.MERC_CRIT_SHARE), "Mercenary Contracts.")
-		add("Crit damage", mult(GameState.get_drone_crit_mult()))
-	add("Attacks per second", trim(1.0 / GameState.drone_click_interval), "For each drone.")
-	add("Drone damage per second", num(GameState.get_drone_dps()),
-		"What all your drones deal on average, crits and every beam included.")
+		add("Crit damage", mult(Drones.get_crit_mult()))
+	add("Drone damage per second", num(Drones.get_dps()),
+		"What all your drones deal on average, crits and every beam included (not splash or fire).")
 
 func add_income_stats() -> void:
 	start_section("Income")
@@ -242,7 +249,7 @@ func add_income_stats() -> void:
 	add("Credit bonus", mult(credit_mult), "Lifetime Radiation, Appraisal and Spoils of War, on all credits.")
 	if grid:
 		add("Plain block worth", num(grid.get_layer_cube_credits() * credit_mult), "A plain block in this layer, with your credit bonus.")
-	if GameState.get_drone_count() > 0 or GameState.tithe_rate > 0.0:
+	if Drones.get_total() > 0 or GameState.tithe_rate > 0.0:
 		add("Offline efficiency", pct(GameState.get_offline_efficiency()))
 		add("Offline limit", "%s h" % trim(GameState.offline_cap_hours))
 
@@ -302,7 +309,7 @@ func is_source_unlocked(source: LiveStats.DamageSource) -> bool:
 	if source == LiveStats.DamageSource.SPLASH:
 		return GameState.has_skill(GameState.SPLASH_SKILL) or GameState.has_skill(GameState.DRONE_SPLASH_SKILL)
 	if source == LiveStats.DamageSource.DRONE:
-		return GameState.get_drone_count() > 0
+		return Drones.get_total() > 0
 	if source == LiveStats.DamageSource.BURN:
 		return GameState.has_skill(GameState.INCENDIARY_CLICKS_SKILL) or GameState.has_skill(GameState.INCENDIARY_DRONES_SKILL) \
 			or GameState.has_skill(GameState.FIERY_EXPLOSIONS_SKILL)

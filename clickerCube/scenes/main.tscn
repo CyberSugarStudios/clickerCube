@@ -15,7 +15,6 @@
 [ext_resource type="Script" uid="uid://0oljupp01s1h" path="res://scripts/ui/damage_numbers.gd" id="7_choun"]
 [ext_resource type="Resource" uid="uid://dv4b3vha2g54i" path="res://resources/upgrades/drone_damage.tres" id="7_eb6dy"]
 [ext_resource type="PackedScene" uid="uid://c1fulq17puwt3" path="res://scenes/ui/galaxy_screen.tscn" id="7_tipki"]
-[ext_resource type="Resource" uid="uid://bqtgnq3g0k7yn" path="res://resources/upgrades/buy_new_drone.tres" id="8_trceg"]
 [ext_resource type="Resource" uid="uid://v1jy4dr61olo" path="res://resources/upgrades/drone_speed.tres" id="9_a8y0u"]
 [ext_resource type="Resource" uid="uid://sj5wobpq0rjv" path="res://resources/upgrades/metal_chance.tres" id="11_jbj1t"]
 [ext_resource type="Resource" uid="uid://ykavl2djyf42" path="res://resources/upgrades/metal_payout.tres" id="12_muem4"]
@@ -37,6 +36,8 @@
 [ext_resource type="Resource" uid="uid://e3f1s2j5lctb" path="res://resources/upgrades/gem_tier.tres" id="32_gtier"]
 [ext_resource type="Resource" uid="uid://ripcb77xyvto" path="res://resources/upgrades/tithe_rate.tres" id="33_tithe"]
 [ext_resource type="Script" uid="uid://365uu6l7n5vx" path="res://scripts/ui/stats_panel.gd" id="34_stats"]
+[ext_resource type="Script" uid="uid://1rdhikspqmwv" path="res://scripts/ui/drone_shop_button.gd" id="35_drnbt"]
+[ext_resource type="Script" uid="uid://skgm5appcy2v" path="res://scripts/ui/drone_menu.gd" id="36_drnmn"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_ggfnh"]
 shader = ExtResource("1_og1vs")
@@ -158,9 +159,10 @@ upgrade = ExtResource("5_tipki")
 layout_mode = 2
 upgrade = ExtResource("6_85g3d")
 
-[node name="NewDroneButton" parent="UI/ShopPanel/ShopLayout/UpgradeScroll/UpgradeList" unique_id=1527565188 instance=ExtResource("3_jyhfs")]
+[node name="DronesButton" type="Button" parent="UI/ShopPanel/ShopLayout/UpgradeScroll/UpgradeList" unique_id=1527565188 node_paths=PackedStringArray("menu")]
 layout_mode = 2
-upgrade = ExtResource("8_trceg")
+script = ExtResource("35_drnbt")
+menu = NodePath("../../../../../DroneMenu")
 
 [node name="DroneDamageButton" parent="UI/ShopPanel/ShopLayout/UpgradeScroll/UpgradeList" unique_id=988456290 instance=ExtResource("3_jyhfs")]
 layout_mode = 2
@@ -388,6 +390,16 @@ horizontal_scroll_mode = 0
 [node name="Sections" type="VBoxContainer" parent="UI/StatsPanel/Layout/Scroll" unique_id=1481394380]
 layout_mode = 2
 size_flags_horizontal = 3
+
+[node name="DroneMenu" type="Control" parent="UI" unique_id=1304637037 node_paths=PackedStringArray("shop_panel")]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("36_drnmn")
+shop_panel = NodePath("../ShopPanel")
 
 [node name="GalaxyScreen" parent="UI" unique_id=1617890461 instance=ExtResource("7_tipki")]
 visible = false
