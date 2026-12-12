@@ -5,6 +5,7 @@
 [ext_resource type="PackedScene" uid="uid://w4ysmy0ap5t0" path="res://scenes/ui/black_hole_panel.tscn" id="3_bhpnl"]
 [ext_resource type="Script" uid="uid://lbnvwr423o1y" path="res://scripts/ui/black_hole_choice.gd" id="4_bhchc"]
 [ext_resource type="Script" uid="uid://lltir4asm10v" path="res://scripts/ui/bridge_pay_dialog.gd" id="5_brpay"]
+[ext_resource type="Script" uid="uid://5g806146yhtj" path="res://scripts/ui/exchange_dialog.gd" id="6_exchg"]
 
 [node name="GalaxyScreen" type="Control" unique_id=1617890461]
 layout_mode = 3
@@ -70,6 +71,20 @@ grow_vertical = 0
 theme_override_font_sizes/font_size = 20
 text = "Continue"
 
+[node name="ExchangeButton" type="Button" parent="." unique_id=1703434938]
+custom_minimum_size = Vector2(160, 44)
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -98.0
+offset_right = 176.0
+offset_bottom = -54.0
+grow_vertical = 0
+theme_override_font_sizes/font_size = 20
+text = "Exchange"
+
 [node name="InfoLabel" type="Label" parent="." unique_id=224480482]
 layout_mode = 1
 anchors_preset = 10
@@ -90,3 +105,7 @@ script = ExtResource("4_bhchc")
 [node name="BridgePayDialog" type="ConfirmationDialog" parent="." unique_id=926498933]
 oversampling_override = 1.0
 script = ExtResource("5_brpay")
+
+[node name="ExchangeDialog" type="ConfirmationDialog" parent="." unique_id=377356313]
+oversampling_override = 1.0
+script = ExtResource("6_exchg")

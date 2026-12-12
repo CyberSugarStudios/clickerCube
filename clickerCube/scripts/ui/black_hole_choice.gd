@@ -1,7 +1,8 @@
 extends ConfirmationDialog
 class_name BlackHoleChoice
-#opened by Continue after run 1: three black holes for the next run, each paying its Core Shards mostly in one
-#color (Purple, Red, Yellow, left to right). Picking one starts the run; Back returns to the galaxy
+#opened by Continue after run 1: black holes for the next run, each paying its Core Shards mostly in one color
+#(Purple, Red, Yellow, left to right). A color whose tree is full gets no black hole (see CoreShards.get_open_kinds),
+#and a note says so. Picking one starts the run; Back returns to the galaxy
 
 signal picked(lean: CoreShards.Kind)
 
@@ -15,28 +16,38 @@ signal picked(lean: CoreShards.Kind)
 @export var icon_radius: float = 7.0
 ##rows for colors a black hole pays none of are faded to this
 @export var empty_row_alpha: float = 0.35
+@export var note_color: Color = Color(0.68, 0.76, 0.86)
 #endregion
 
 #region - VARS
 var cards: HBoxContainer
+var note_label: Label
 #endregion
 
 func _ready() -> void:
 	cancel_button_text = "Back"
 	#the cards are the choice, so there's no OK
 	get_ok_button().hide()
+	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override(&"separation", card_gap)
+	add_child(layout)
 	cards = HBoxContainer.new()
+	cards.alignment = BoxContainer.ALIGNMENT_CENTER
 	cards.add_theme_constant_override(&"separation", card_gap)
-	add_child(cards)
+	layout.add_child(cards)
+	note_label = make_label("", total_font_size, note_color)
+	layout.add_child(note_label)
 
 func open() -> void:
 	for card in cards.get_children():
 		cards.remove_child(card)
 		card.queue_free()
-	var choices := CoreShards.get_choices()
-	for lean in choices.size():
-		add_card(lean as CoreShards.Kind, choices[lean])
-	title = "Run %d: Choose a Black Hole" % CoreShards.get_next_run()
+	var open_kinds := CoreShards.get_open_kinds()
+	for lean in open_kinds:
+		add_card(lean, CoreShards.get_choice(lean))
+	title = "Run %d: %s" % [CoreShards.get_next_run(), "Choose a Black Hole" if open_kinds.size() > 1 else "Black Hole"]
+	note_label.text = get_note(open_kinds)
+	note_label.visible = not note_label.text.is_empty()
 	reset_size()
 	popup_centered()
 
@@ -60,7 +71,7 @@ func add_card(lean: CoreShards.Kind, mix: Array[int]) -> void:
 		var row := HBoxContainer.new()
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(ShardIcon.new(CoreShards.get_faction(kind), icon_radius))
+		row.add_child(ShardIcon.new(kind, icon_radius))
 		row.add_child(make_label("%d %s" % [mix[kind], CoreShards.NAMES[kind]], row_font_size, CoreShards.get_color(kind)))
 		if mix[kind] == 0:
 			row.modulate.a = empty_row_alpha
@@ -78,6 +89,19 @@ func style_card(card: Button, color: Color) -> void:
 		style.shadow_color = Color(color, 0.3)
 		card.add_theme_stylebox_override(state, style)
 
+func get_note(open_kinds: Array[CoreShards.Kind]) -> String:
+	#why a color is missing: "No Purple black holes: the Religious tree is full"
+	var closed: PackedStringArray = []
+	var trees: PackedStringArray = []
+	for kind: CoreShards.Kind in CoreShards.Kind.values():
+		if kind not in open_kinds:
+			closed.append(CoreShards.NAMES[kind])
+			trees.append(Factions.get_display_name(CoreShards.get_faction(kind)))
+	if closed.is_empty():
+		return ""
+	return "No %s black holes: the %s %s full" % [
+		" or ".join(closed), " and ".join(trees), "tree is" if trees.size() == 1 else "trees are"]
+
 func make_label(text: String, font_size: int, color: Color) -> Label:
 	var label := Label.new()
 	label.text = text
@@ -90,17 +114,3 @@ func make_label(text: String, font_size: int, color: Color) -> Label:
 func _on_card_pressed(lean: CoreShards.Kind) -> void:
 	hide()
 	picked.emit(lean)
-
-class ShardIcon extends Control:
-	#a shard's faction symbol (ring, triangle or diamond), drawn rather than typed, so it needs no font glyph
-	var faction: int
-	var radius: float
-
-	func _init(shard_faction: int, icon_radius: float) -> void:
-		faction = shard_faction
-		radius = icon_radius
-		custom_minimum_size = Vector2(radius, radius) * 2.0
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func _draw() -> void:
-		Factions.draw_shape(self, faction, size / 2.0, radius)

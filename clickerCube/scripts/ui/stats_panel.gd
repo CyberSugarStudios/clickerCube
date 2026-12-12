@@ -1,5 +1,5 @@
 extends PanelContainer
-#the Stats panel under the HP bars, unlocked by the Telemetry Radiation perk: live damage, income, odds
+#the Stats panel just under the three HP bars (left of the Restart and Abandon buttons), unlocked by the Telemetry Radiation perk: live damage, income, odds
 #and progress. The header button opens and closes the whole panel and each section folds on its own;
 #both are saved. Measured numbers ("per second") come from LiveStats, averaged over its last WINDOW seconds
 
@@ -12,9 +12,9 @@ const CLOSED_ARROW: String = "▶"
 
 #region - EXPORTS
 @export var grid: CubeGrid
-##the panel sits just below this (the HP bars), and follows it if it grows
+##the panel sits just below this (the last HP bar), lined up with its left edge, and follows it if it moves
 @export var below: Control
-@export var gap: float = 8.0
+@export var gap: float = 6.0
 ##room kept free at the bottom of the screen; past that, the stats scroll
 @export var bottom_margin: float = 8.0
 ##seconds between updates while the panel is open
@@ -52,7 +52,7 @@ func _ready() -> void:
 	sections_box.minimum_size_changed.connect(queue_fit)
 	get_viewport().size_changed.connect(queue_fit)
 	if below:
-		below.resized.connect(follow_below)
+		below.item_rect_changed.connect(follow_below)
 	follow_below()
 	refresh()
 
@@ -107,9 +107,9 @@ func make_label(color: Color, align: HorizontalAlignment, expand: bool) -> Label
 	return label
 
 func follow_below() -> void:
-	#sit just under the HP bars, lined up with their left edge
+	#the bar is inside the HP bars box, so go by where it is on screen
 	if below:
-		position = Vector2(below.position.x, below.position.y + below.size.y + gap)
+		global_position = below.global_position + Vector2(0.0, below.size.y + gap)
 	queue_fit()
 
 func queue_fit() -> void:

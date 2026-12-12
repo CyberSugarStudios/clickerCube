@@ -2,8 +2,9 @@ extends RefCounted
 class_name CoreShards
 #Core Shards come in three colors, one per faction: Purple (Religious), Red (Militant) and Yellow (Economic).
 #A faction's perks only take its own color; a bridge perk takes either of its two, in any mix.
-#Run 1 pays in Red. Every later run is one of three black holes offered at Continue, each leaning toward a
-#different color. GameState holds the amounts; everything here is static
+#Run 1 pays in Red. Every later run is one of the black holes offered at Continue, each leaning toward a
+#different color, but only toward colors whose tree still has perks to buy. Any color trades for another at
+#EXCHANGE_RATE to 1. GameState holds the amounts; everything here is static
 
 #region - CONSTS
 #the order of GameState.core_shards
@@ -14,6 +15,8 @@ const SHORT_NAMES: Array[String] = ["P", "R", "Y"]
 #a black hole's own color gets about this share of its shards, and always more than either other color
 const LEAN_MIN: float = 0.4
 const LEAN_MAX: float = 0.75
+#shards of one color it takes to get one of another
+const EXCHANGE_RATE: int = 2
 #endregion
 
 #region - COLORS AND FACTIONS
@@ -120,6 +123,28 @@ static func add(mix: Array[int]) -> void:
 		GameState.core_shards[kind] += mix[kind]
 #endregion
 
+#region - EXCHANGE
+static func get_max_exchange(from: Kind) -> int:
+	#the most shards of another color this color can be traded for
+	@warning_ignore("integer_division")
+	return GameState.core_shards[from] / EXCHANGE_RATE
+
+static func can_exchange() -> bool:
+	for kind: Kind in Kind.values():
+		if get_max_exchange(kind) > 0:
+			return true
+	return false
+
+static func exchange(from: Kind, to: Kind, amount: int) -> bool:
+	#trades EXCHANGE_RATE shards of one color for each shard of another. Returns false, trading nothing, if it can't
+	if from == to or amount <= 0 or amount > get_max_exchange(from):
+		return false
+	GameState.core_shards[from] -= amount * EXCHANGE_RATE
+	GameState.core_shards[to] += amount
+	GameState.core_shards_changed.emit(get_total())
+	return true
+#endregion
+
 #region - BLACK HOLES
 static func split(total: int, lean: Kind, seed_value: int) -> Array[int]:
 	#one black hole's shards: most in its own color, the rest scattered over the other two
@@ -162,16 +187,38 @@ static func get_choice_seed(lean: Kind) -> int:
 	#each black hole offered at Continue rolls its split from the saved seed, so reloading can't reroll them
 	return hash([GameState.choice_seed, lean])
 
-static func get_choices() -> Array[Array]:
-	#the three black holes offered for the next run, one leaning toward each color, in Kind order
-	var choices: Array[Array] = []
-	for lean: Kind in Kind.values():
-		choices.append(get_mix(get_next_run(), lean, get_choice_seed(lean)))
-	return choices
+static func get_choice(lean: Kind) -> Array[int]:
+	#what the black hole leaning toward this color would pay for the next run
+	return get_mix(get_next_run(), lean, get_choice_seed(lean))
+
+static func is_tree_full(faction: int) -> bool:
+	#every perk in this faction's column is bought, to its last rank for perks with ranks
+	for skill in GameState.all_skills:
+		if skill.faction == faction and not GameState.is_skill_maxed(skill):
+			return false
+	return true
+
+static func get_open_kinds() -> Array[Kind]:
+	#the colors black holes can lean toward, in Kind order: those whose faction's tree still has perks to buy.
+	#A bridge with perks left keeps both its colors open once both their trees are full, so it can still be paid.
+	#Once every tree is full, all three are open again
+	var kinds: Array[Kind] = []
+	for kind: Kind in Kind.values():
+		if not is_tree_full(get_faction(kind)):
+			kinds.append(kind)
+	for bridge: int in [Factions.RELIGIOUS_MILITANT, Factions.MILITANT_ECONOMIC]:
+		var bridge_kinds := get_kinds(bridge)
+		if is_tree_full(bridge) or bridge_kinds.any(func(kind: Kind) -> bool: return kind in kinds):
+			continue
+		kinds.append_array(bridge_kinds)
+	if kinds.is_empty():
+		kinds.assign(Kind.values())
+	kinds.sort()
+	return kinds
 
 static func get_random_lean() -> Kind:
-	#Auto-Continue and offline time pick a black hole at random
-	return Kind.values().pick_random()
+	#Auto-Continue and offline time pick one of the open black holes at random
+	return get_open_kinds().pick_random()
 #endregion
 
 #region - SAVES
