@@ -298,7 +298,7 @@ func change_cube_type(cube: Cube, cube_type: CubeTypeData) -> void:
 	hp_dirty = true
 
 func apply_motherlode(layer: int) -> void:
-	#Motherlode: the last cube left in a layer turns into an unlocked Gold or Gem Cube, unless it already is one
+	#Motherlode: the last cube left in a layer turns into an unlocked Gold, Iridium or Gem Cube, unless it already is one
 	if layer <= 0 or not GameState.has_skill(GameState.MOTHERLODE_SKILL):
 		return
 	var shell: Array = shells[layer]

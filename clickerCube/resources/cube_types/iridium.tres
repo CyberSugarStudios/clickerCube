@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CubeTypeData" format=3 uid="uid://dtquoo40te86"]
+
+[ext_resource type="Material" uid="uid://6xgpad4nqr3o" path="res://assets/materials/iridium_cube.tres" id="1_mat"]
+[ext_resource type="Script" uid="uid://cw20qndy85yp1" path="res://scripts/data/cube_type_data.gd" id="2_type"]
+
+[resource]
+script = ExtResource("2_type")
+id = &"iridium"
+display_name = "Iridium"
+hp_mult = 3.5
+credit_mult = 15.0
+material = ExtResource("1_mat")
+family = 1
+base_chance = 0.015
+metadata/_custom_type_script = "uid://cw20qndy85yp1"

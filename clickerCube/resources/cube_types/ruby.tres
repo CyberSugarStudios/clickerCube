@@ -7,9 +7,9 @@
 script = ExtResource("2_type")
 id = &"ruby"
 display_name = "Ruby"
-hp_mult = 4.0
-credit_mult = 20.0
+hp_mult = 7.0
+credit_mult = 65.0
 material = ExtResource("1_mat")
 family = 2
-base_chance = 0.015
+base_chance = 0.004
 metadata/_custom_type_script = "uid://cw20qndy85yp1"

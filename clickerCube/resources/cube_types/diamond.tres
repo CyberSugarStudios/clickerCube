@@ -7,9 +7,9 @@
 script = ExtResource("2_type")
 id = &"diamond"
 display_name = "Diamond"
-hp_mult = 6.5
-credit_mult = 60.0
+hp_mult = 8.0
+credit_mult = 90.0
 material = ExtResource("1_mat")
 family = 2
-base_chance = 0.005
+base_chance = 0.002
 metadata/_custom_type_script = "uid://cw20qndy85yp1"

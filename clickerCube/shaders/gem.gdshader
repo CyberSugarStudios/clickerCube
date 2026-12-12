@@ -1,5 +1,5 @@
 shader_type spatial;
-// Ruby, Emerald and Diamond Cubes, made to look like rough, uncut gems. Each face is broken into
+// The gem cubes (Amethyst, Emerald, Sapphire, Ruby and Diamond), made to look like rough, uncut gems. Each face is broken into
 // irregular facets (pieces of a 3D Voronoi pattern) that lean at random angles, with bright ridges where
 // facets meet, a few frosted facets that aren't polished, and a cloudy inside that shifts as the cube turns.
 // The middle of each face is a little see-through and the edges are solid. Every cube gets its own pattern.
@@ -31,6 +31,9 @@ uniform float glint_amount : hint_range(0.0, 1.0) = 0.35;
 uniform float glint_twinkle_speed : hint_range(0.0, 10.0) = 2.5;
 // A soft light from inside the gem, so it reads against dark space.
 uniform float inner_glow : hint_range(0.0, 2.0) = 0.4;
+// "Fire", like a diamond's: glints and ridges flash in rainbow colors instead of white, a color per facet.
+// 0 = plain white flashes, 1 = full color.
+uniform float fire : hint_range(0.0, 1.0) = 0.0;
 // How quickly the faces turn solid toward their edges.
 uniform float edge_sharpness : hint_range(0.5, 8.0) = 3.0;
 
@@ -52,6 +55,11 @@ vec3 hash33(vec3 p3) {
 	p3 = fract(p3 * vec3(0.1031, 0.1030, 0.0973));
 	p3 += dot(p3, p3.yxz + 33.33);
 	return fract((p3.xxy + p3.yxx) * p3.zyx);
+}
+
+// A fully saturated color from the rainbow, 0 to 1 going red, yellow, green, cyan, blue, magenta, red.
+vec3 rainbow(float hue) {
+	return clamp(abs(mod(hue * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
 }
 
 // Smooth 3D noise, 0 to 1.
@@ -151,6 +159,8 @@ void fragment() {
 	float glint = pow(facing, 40.0) * can_glint * twinkle;
 
 	vec3 pale = mix(gem_color, vec3(1.0), 0.3);
+	// With fire, each facet flashes its own rainbow color.
+	vec3 flash = mix(vec3(1.0), rainbow(hash13(id + 71.0)) * 1.4, fire);
 	ALBEDO = mix(gem_color, pale, frosted * 0.6) * shade;
 	ROUGHNESS = mix(0.08, 0.55, frosted);
 	METALLIC = 0.0;
@@ -159,6 +169,6 @@ void fragment() {
 	alpha = mix(alpha, 0.92, frosted);
 	ALPHA = max(alpha, ridge * 0.85);
 	EMISSION = gem_color * inner_glow * (0.5 + edge) * shade * inside
-		+ pale * ridge * ridge_brightness * (1.0 - frosted * 0.5)
-		+ vec3(glint * glint_strength);
+		+ mix(pale, flash, fire * 0.6) * ridge * ridge_brightness * (1.0 - frosted * 0.5)
+		+ flash * glint * glint_strength;
 }

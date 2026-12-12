@@ -91,15 +91,19 @@ const PRISMATIC_RADIUS_BONUS: int = 1
 const COPPER_TYPE: CubeTypeData = preload("res://resources/cube_types/copper.tres")
 const SILVER_TYPE: CubeTypeData = preload("res://resources/cube_types/silver.tres")
 const GOLDEN_TYPE: CubeTypeData = preload("res://resources/cube_types/golden.tres")
-const RUBY_TYPE: CubeTypeData = preload("res://resources/cube_types/ruby.tres")
+const IRIDIUM_TYPE: CubeTypeData = preload("res://resources/cube_types/iridium.tres")
+const AMETHYST_TYPE: CubeTypeData = preload("res://resources/cube_types/amethyst.tres")
 const EMERALD_TYPE: CubeTypeData = preload("res://resources/cube_types/emerald.tres")
+const SAPPHIRE_TYPE: CubeTypeData = preload("res://resources/cube_types/sapphire.tres")
+const RUBY_TYPE: CubeTypeData = preload("res://resources/cube_types/ruby.tres")
 const DIAMOND_TYPE: CubeTypeData = preload("res://resources/cube_types/diamond.tres")
 #lowest tier first: the perk unlocks the first, and each level of Metal Tiers or Gem Tiers adds the next.
-#Each type's base_chance sets how common it is (Copper to Diamond is 16:8:4:3:2:1)
-const METAL_TIERS: Array[CubeTypeData] = [COPPER_TYPE, SILVER_TYPE, GOLDEN_TYPE]
-const GEM_TIERS: Array[CubeTypeData] = [RUBY_TYPE, EMERALD_TYPE, DIAMOND_TYPE]
+#Each type's base_chance sets how common it is: Copper to Iridium is 4:3:2:1, Amethyst to Diamond 8:5:3:2:1
+const METAL_TIERS: Array[CubeTypeData] = [COPPER_TYPE, SILVER_TYPE, GOLDEN_TYPE, IRIDIUM_TYPE]
+const GEM_TIERS: Array[CubeTypeData] = [AMETHYST_TYPE, EMERALD_TYPE, SAPPHIRE_TYPE, RUBY_TYPE, DIAMOND_TYPE]
 #Motherlode turns the last cube of a layer into one of these (the ones you've unlocked), weighted by base chance
-const MOTHERLODE_TYPES: Array[CubeTypeData] = [DIAMOND_TYPE, EMERALD_TYPE, RUBY_TYPE, GOLDEN_TYPE]
+const MOTHERLODE_TYPES: Array[CubeTypeData] = [DIAMOND_TYPE, RUBY_TYPE, SAPPHIRE_TYPE, EMERALD_TYPE, AMETHYST_TYPE,
+	IRIDIUM_TYPE, GOLDEN_TYPE]
 const METAL_TIER_UPGRADE: UpgradeData = preload("res://resources/upgrades/metal_tier.tres")
 const GEM_TIER_UPGRADE: UpgradeData = preload("res://resources/upgrades/gem_tier.tres")
 const METAL_CHANCE_UPGRADE: UpgradeData = preload("res://resources/upgrades/metal_chance.tres")
@@ -627,7 +631,7 @@ func get_rollable_rare_types() -> Array[CubeTypeData]:
 	return types
 
 func get_motherlode_types() -> Array[CubeTypeData]:
-	#Gold and the gems, if unlocked. Kept without them (through Reliquary), Motherlode falls back
+	#Gold, Iridium and the gems, if unlocked. Kept without them (through Reliquary), Motherlode falls back
 	#to whatever metals you have, so it always does something when you have any rare cube
 	var types: Array[CubeTypeData] = []
 	var unlocked := get_rollable_rare_types()
@@ -644,7 +648,7 @@ func get_rare_chance(cube_type: CubeTypeData) -> float:
 	return cube_type.base_chance * mult
 
 func pick_weighted_type(types: Array[CubeTypeData]) -> CubeTypeData:
-	#one of these types at random, weighted by their base chances (so Ruby is 3x as likely as Diamond).
+	#one of these types at random, weighted by their base chances (so Amethyst is 8x as likely as Diamond).
 	#null if the list is empty
 	if types.is_empty():
 		return null
