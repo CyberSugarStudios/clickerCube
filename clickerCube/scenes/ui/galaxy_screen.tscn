@@ -3,6 +3,8 @@
 [ext_resource type="Script" uid="uid://kjo0fr48as43" path="res://scripts/ui/galaxy_screen.gd" id="1_np6nu"]
 [ext_resource type="Script" uid="uid://bxac4o5y03s1k" path="res://scripts/ui/skill_tree.gd" id="2_y8wt7"]
 [ext_resource type="PackedScene" uid="uid://w4ysmy0ap5t0" path="res://scenes/ui/black_hole_panel.tscn" id="3_bhpnl"]
+[ext_resource type="Script" uid="uid://lbnvwr423o1y" path="res://scripts/ui/black_hole_choice.gd" id="4_bhchc"]
+[ext_resource type="Script" uid="uid://lltir4asm10v" path="res://scripts/ui/bridge_pay_dialog.gd" id="5_brpay"]
 
 [node name="GalaxyScreen" type="Control" unique_id=1617890461]
 layout_mode = 3
@@ -22,7 +24,7 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0.06735597, 4.7077892e-06, 0.06735519, 1)
 
-[node name="SkillTree" type="Control" parent="." unique_id=1141269167]
+[node name="SkillTree" type="Control" parent="." unique_id=1141269167 node_paths=PackedStringArray("bridge_pay_dialog")]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -31,6 +33,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("2_y8wt7")
+bridge_pay_dialog = NodePath("../BridgePayDialog")
 
 [node name="BlackHoleButton" type="Button" parent="." unique_id=1529861869]
 custom_minimum_size = Vector2(96, 96)
@@ -79,3 +82,11 @@ horizontal_alignment = 1
 
 [node name="BlackHolePanel" parent="." unique_id=1633004817 instance=ExtResource("3_bhpnl")]
 layout_mode = 1
+
+[node name="BlackHoleChoice" type="ConfirmationDialog" parent="." unique_id=1100225195]
+oversampling_override = 1.0
+script = ExtResource("4_bhchc")
+
+[node name="BridgePayDialog" type="ConfirmationDialog" parent="." unique_id=926498933]
+oversampling_override = 1.0
+script = ExtResource("5_brpay")

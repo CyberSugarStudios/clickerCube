@@ -207,7 +207,8 @@ const OFFLINE_TIME_UPGRADE: UpgradeData = preload("res://resources/upgrades/offl
 
 #region - VARS: SAVED PROGRESS
 var credits: float = 0.0
-var core_shards: int = 0
+#unspent Core Shards by color, in CoreShards.Kind order: Purple, Red, Yellow
+var core_shards: Array[int] = [0, 0, 0]
 var run_number: int = 1
 var run_waiting: bool = false
 var run_abandoned: bool = false
@@ -215,6 +216,11 @@ var collapse_count: int = 0
 var radiation: int = 0
 var lifetime_radiation: int = 0
 var cycle_shards_earned: int = 0
+#the black hole this run is (the color it leans toward and the seed of its split), and the seed of the three
+#offered at the next Continue; see CoreShards
+var run_lean: CoreShards.Kind = CoreShards.Kind.RED
+var run_seed: int = 0
+var choice_seed: int = 0
 var upgrade_levels: Dictionary[StringName, int] = {}
 #how many times Radiation raised each upgrade's cap; survives Collapse
 var cap_raises: Dictionary[StringName, int] = {}
@@ -275,7 +281,7 @@ func _ready() -> void:
 		push_warning("DEBUG_SHARDS_MULT is %s" % DEBUG_SHARDS_MULT)
 	load_skill_catalog()
 	if OS.is_debug_build():
-		warn_extra_prereqs()
+		SkillNodeData.warn_extra_prereqs(all_skills)
 	recalc_stats()
 
 func _process(_delta: float) -> void:
@@ -542,21 +548,6 @@ func load_skill_catalog() -> void:
 		all_skills.append(skill)
 		skills_by_id[skill.id] = skill
 
-func warn_extra_prereqs() -> void:
-	#every prereq draws a line in the galaxy tree, so a perk only lists what another of its prereqs doesn't already need
-	for skill in all_skills:
-		for required: SkillNodeData in skill.prereqs:
-			for other: SkillNodeData in skill.prereqs:
-				if other.id != required.id and needs_skill(other, required):
-					push_warning("%s doesn't need to list %s: %s already requires it" % [skill.id, required.id, other.id])
-
-func needs_skill(skill: SkillNodeData, required: SkillNodeData) -> bool:
-	#true if `required` is anywhere below `skill` in the tree
-	for prereq: SkillNodeData in skill.prereqs:
-		if prereq.id == required.id or needs_skill(prereq, required):
-			return true
-	return false
-
 func has_skill(skill: SkillNodeData) -> bool:
 	return skill.id in unlocked_skills
 
@@ -582,12 +573,12 @@ func prereqs_met(skill: SkillNodeData) -> bool:
 	return true
 
 func can_buy_skill(skill: SkillNodeData) -> bool:
-	return not is_skill_maxed(skill) and prereqs_met(skill) and core_shards >= get_skill_cost(skill)
+	return not is_skill_maxed(skill) and prereqs_met(skill) and CoreShards.can_afford(get_skill_cost(skill), skill.faction)
 
-func try_buy_skill(skill: SkillNodeData) -> bool:
-	if not can_buy_skill(skill):
+func try_buy_skill(skill: SkillNodeData, first_part: int = -1) -> bool:
+	#first_part: for a bridge, how much of its first color to pay with (-1 for an even split)
+	if not can_buy_skill(skill) or not CoreShards.pay(get_skill_cost(skill), skill.faction, first_part):
 		return false
-	core_shards -= get_skill_cost(skill)
 	if has_skill(skill):
 		skill_ranks[skill.id] = get_skill_rank(skill) + 1
 	else:
@@ -595,7 +586,7 @@ func try_buy_skill(skill: SkillNodeData) -> bool:
 		if skill.get_max_rank() > 1:
 			skill_ranks[skill.id] = 1
 	recalc_stats()
-	core_shards_changed.emit(core_shards)
+	core_shards_changed.emit(CoreShards.get_total())
 	skills_changed.emit()
 	return true
 #endregion
@@ -740,11 +731,14 @@ func get_run_shards(run: int) -> int:
 	return shards * DEBUG_SHARDS_MULT
 
 func complete_run() -> void:
+	#pays this black hole's shards and rolls the three offered at the next Continue
 	run_waiting = true
-	var earned := get_run_shards(run_number)
-	core_shards += earned
+	var mix := CoreShards.get_run_mix()
+	CoreShards.add(mix)
+	var earned := CoreShards.sum(mix)
 	cycle_shards_earned += earned
-	core_shards_changed.emit(core_shards)
+	choice_seed = randi()
+	core_shards_changed.emit(CoreShards.get_total())
 	run_completed.emit(earned)
 
 func abandon_run() -> void:
@@ -752,12 +746,18 @@ func abandon_run() -> void:
 	run_abandoned = true
 	run_completed.emit(0)
 
-func start_next_run() -> void:
+func start_next_run(lean: int = -1) -> void:
+	#lean is the black hole picked at Continue; -1 (Auto-Continue, offline time) picks one at random
 	if not run_abandoned:
 		run_number += 1
+	choose_black_hole(lean)
 	run_waiting = false
 	run_abandoned = false
 	run_started.emit()
+
+func choose_black_hole(lean: int) -> void:
+	run_lean = CoreShards.get_random_lean() if lean < 0 else lean as CoreShards.Kind
+	run_seed = CoreShards.get_choice_seed(run_lean)
 
 func set_grid_progress(size: int, layer: int) -> void:
 	current_grid_size = size
@@ -844,7 +844,7 @@ func collapse(reliquary_picks: Array[StringName] = []) -> void:
 	collapse_count += 1
 
 	credits = kept_credits
-	core_shards = 0
+	core_shards = [0, 0, 0]
 	cycle_shards_earned = 0
 	upgrade_levels.clear()
 	if kept_drones > 0:
@@ -858,9 +858,12 @@ func collapse(reliquary_picks: Array[StringName] = []) -> void:
 	if has_skill(PILGRIMAGE_SKILL):
 		#Pilgrimage skips the first runs, but still pays their Core Shards
 		for run in range(1, PILGRIMAGE_START_RUN):
-			core_shards += get_run_shards(run)
-		cycle_shards_earned = core_shards
+			CoreShards.add(CoreShards.get_mix(run, CoreShards.get_random_lean(), randi()))
+		cycle_shards_earned = CoreShards.get_total()
 		run_number = PILGRIMAGE_START_RUN
+	#no Continue comes before the first run, so its black hole is picked at random (run 1 pays Red anyway)
+	choice_seed = randi()
+	choose_black_hole(-1)
 	run_waiting = false
 	run_abandoned = false
 	current_grid_size = 0
@@ -868,7 +871,7 @@ func collapse(reliquary_picks: Array[StringName] = []) -> void:
 	recalc_stats()
 
 	credits_changed.emit(credits)
-	core_shards_changed.emit(core_shards)
+	core_shards_changed.emit(CoreShards.get_total())
 	radiation_changed.emit(radiation)
 	upgrades_changed.emit()
 	skills_changed.emit()
@@ -881,6 +884,9 @@ func to_save_data() -> Dictionary:
 	return {
 		"credits": credits,
 		"core_shards": core_shards,
+		"run_lean": run_lean,
+		"run_seed": run_seed,
+		"choice_seed": choice_seed,
 		"run_number": run_number,
 		"run_waiting": run_waiting,
 		"run_abandoned": run_abandoned,
@@ -904,7 +910,10 @@ func to_save_data() -> Dictionary:
 func load_save_data(data: Dictionary) -> void:
 	# Saves from before the Credits rename stored credits as "gold".
 	credits = float(data.get("credits", data.get("gold", 0.0)))
-	core_shards = int(data.get("core_shards", 0))
+	core_shards = CoreShards.from_save(data.get("core_shards", 0))
+	run_lean = int(data.get("run_lean", CoreShards.get_random_lean())) as CoreShards.Kind
+	run_seed = int(data.get("run_seed", randi()))
+	choice_seed = int(data.get("choice_seed", randi()))
 	run_number = int(data.get("run_number", 1))
 	run_waiting = bool(data.get("run_waiting", false))
 	run_abandoned = bool(data.get("run_abandoned", false))
@@ -975,6 +984,7 @@ func load_save_data(data: Dictionary) -> void:
 	if run_waiting:
 		if not run_abandoned:
 			run_number += 1
+		choose_black_hole(-1)
 		run_waiting = false
 		run_abandoned = false
 		current_grid_size = 0

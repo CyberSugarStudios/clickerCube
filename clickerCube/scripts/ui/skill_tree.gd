@@ -23,6 +23,8 @@ const PIP_FONT_MAX: int = 13
 #endregion
 
 #region - EXPORTS
+##asks how to pay for a bridge perk, which takes either of its two factions' Core Shards
+@export var bridge_pay_dialog: BridgePayDialog
 #room above the headers for the info text, and below the tree for the black hole
 @export var top_margin: float = 40.0
 @export var header_height: float = 26.0
@@ -42,8 +44,12 @@ func _ready() -> void:
 		pip.skill = skill
 		add_child(pip)
 		pips.append(pip)
+		if bridge_pay_dialog:
+			pip.bridge_buy_requested.connect(bridge_pay_dialog.open)
 		tier_count = maxi(tier_count, skill.tier)
 	GameState.skills_changed.connect(queue_redraw)
+	#the headers show each faction's Core Shards
+	GameState.core_shards_changed.connect(queue_redraw.unbind(1))
 	resized.connect(layout_pips)
 	layout_pips()
 
@@ -95,7 +101,7 @@ func _draw() -> void:
 	draw_prereq_lines()
 
 func draw_columns() -> void:
-	#a faint band in each faction's color, with its symbol and name on top, in the buttons' font
+	#a faint band in each faction's color, with its symbol, name and Core Shards on top, in the buttons' font
 	var font := get_theme_font(&"font", &"Button")
 	var font_size := HEADER_FONT_SIZE
 	var column_width := get_column_width()
@@ -106,13 +112,20 @@ func draw_columns() -> void:
 		var band := Rect2(left + BAND_INSET, top_margin, column_width - BAND_INSET * 2.0, get_tree_bottom() - top_margin)
 		draw_rect(band, Color(color, BAND_ALPHA))
 
-		var title := Factions.get_header(column)
+		var title := get_header_text(column)
 		var title_width := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 		var symbol_width := Factions.get_symbol_width(column, HEADER_SYMBOL_RADIUS)
 		var x := left + (column_width - symbol_width - HEADER_SYMBOL_GAP - title_width) / 2.0
 		Factions.draw_symbol(self, column, Vector2(x + symbol_width / 2.0, header_middle), HEADER_SYMBOL_RADIUS)
 		var baseline := header_middle + (font.get_ascent(font_size) - font.get_descent(font_size)) / 2.0
 		draw_string(font, Vector2(x + symbol_width + HEADER_SYMBOL_GAP, baseline), title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+
+func get_header_text(column: int) -> String:
+	#"Religious: 3 Purple"; bridges spend their neighbors' shards, so they just say "Bridge"
+	if Factions.is_bridge(column):
+		return Factions.get_header(column)
+	var kind := CoreShards.get_kind(column)
+	return "%s: %d %s" % [Factions.get_header(column), GameState.core_shards[kind], CoreShards.NAMES[kind]]
 
 func draw_prereq_lines() -> void:
 	#each line runs between the facing edges of the two pips, so none of it hides behind a button

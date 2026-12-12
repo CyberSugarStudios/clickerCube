@@ -3,6 +3,9 @@ class_name SkillPip
 #one perk on the galaxy tree; owned perks glow in their faction's color, and every pip is opaque
 #so the prerequisite lines never show through it
 
+#a bridge that can be paid in more than one mix of its two colors asks how, through the tree's pay dialog
+signal bridge_buy_requested(skill: SkillNodeData)
+
 #region - CONSTS
 const FILL := Color(0.03, 0.05, 0.1)
 const ACCENT_AVAILABLE := Color(0.3, 0.85, 1.0)
@@ -109,12 +112,14 @@ func build_tooltip() -> String:
 	var rank := GameState.get_skill_rank(skill)
 	var info := "%s\n%s\n\n%s, Tier %d" % [
 		skill.get_rank_name(rank), skill.description, Factions.get_display_name(skill.faction), skill.tier]
+	#"3 Red Core Shards", or for a bridge "4 Purple or Red Core Shards, in any mix"
+	var shards := "%s Core Shards%s" % [CoreShards.describe_kinds(skill.faction), ", in any mix" if skill.is_bridge() else ""]
 	if skill.get_max_rank() <= 1:
-		info += "\nCost: %d Core Shards" % skill.cost
+		info += "\nCost: %d %s" % [skill.cost, shards]
 	elif GameState.is_skill_maxed(skill):
 		info += "\nRank %d of %d (max)" % [rank, skill.get_max_rank()]
 	else:
-		info += "\nRank %d of %d, next rank: %d Core Shards" % [rank, skill.get_max_rank(), GameState.get_skill_cost(skill)]
+		info += "\nRank %d of %d, next rank: %d %s" % [rank, skill.get_max_rank(), GameState.get_skill_cost(skill), shards]
 	if skill.is_kept_through_collapse():
 		info += "\nKept through Collapse"
 	return info
@@ -133,4 +138,10 @@ func _draw() -> void:
 	Factions.draw_symbol(self, skill.faction, Vector2(size.x / 2.0, 0.0), SYMBOL_RADIUS)
 
 func _on_pressed() -> void:
+	#a bridge you could pay for in more than one mix asks how first; everything else is bought right away
+	if skill.is_bridge():
+		var split_range := CoreShards.get_split_range(GameState.get_skill_cost(skill), skill.faction)
+		if split_range.y > split_range.x:
+			bridge_buy_requested.emit(skill)
+			return
 	GameState.try_buy_skill(skill)

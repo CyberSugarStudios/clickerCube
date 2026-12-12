@@ -164,14 +164,16 @@ func show_section(section: String, list: Array) -> void:
 			value_label.text = row[1]
 			name_label.tooltip_text = row[2]
 			value_label.tooltip_text = row[2]
+			value_label.add_theme_color_override(&"font_color", row[3])
 
 func start_section(section: String) -> void:
 	adding_to = section
 	if not rows.has(section):
 		rows[section] = []
 
-func add(stat_name: String, value: String, tooltip: String = "") -> void:
-	rows[adding_to].append([stat_name, value, tooltip])
+func add(stat_name: String, value: String, tooltip: String = "", color: Color = Color.TRANSPARENT) -> void:
+	#the value is drawn in value_color unless the row brings its own (the Core Shard colors)
+	rows[adding_to].append([stat_name, value, tooltip, value_color if color == Color.TRANSPARENT else color])
 #endregion
 
 #region - THE STATS
@@ -280,8 +282,12 @@ func add_progress_stats() -> void:
 	add("Run", str(GameState.run_number))
 	if grid and grid.active_layer >= 0:
 		add("Layer", "%d of %d" % [grid.grid_half - grid.active_layer + 1, grid.grid_half + 1], "Counting from the outside in.")
-	add("Core Shards", str(GameState.core_shards))
-	add("Shards for this run", str(GameState.get_run_shards(GameState.run_number)))
+	for kind: CoreShards.Kind in CoreShards.Kind.values():
+		var faction := Factions.get_display_name(CoreShards.get_faction(kind))
+		add("%s Shards" % CoreShards.NAMES[kind], str(GameState.core_shards[kind]),
+			"Spent on %s perks and the bridges beside them." % faction, CoreShards.get_color(kind))
+	var pays := CoreShards.get_run_mix()
+	add("This run pays", CoreShards.describe(pays, true), "%s Core Shards, when its core breaks." % CoreShards.describe(pays))
 	if GameState.run_number >= GameState.COLLAPSE_MIN_RUN:
 		add("Collapse pays", "%d Radiation" % GameState.get_collapse_reward(), "If you Collapse now.")
 	else:

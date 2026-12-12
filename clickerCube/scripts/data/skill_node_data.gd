@@ -37,3 +37,18 @@ func get_rank_name(rank: int) -> String:
 	if get_max_rank() <= 1 or rank <= 0:
 		return display_name
 	return "%s %s" % [display_name, ROMAN[rank - 1] if rank <= ROMAN.size() else str(rank)]
+
+func needs(required: SkillNodeData) -> bool:
+	#true if `required` is anywhere below this perk in the tree
+	for prereq: SkillNodeData in prereqs:
+		if prereq.id == required.id or prereq.needs(required):
+			return true
+	return false
+
+static func warn_extra_prereqs(skills: Array[SkillNodeData]) -> void:
+	#every prereq draws a line in the galaxy tree, so a perk only lists what another of its prereqs doesn't already need
+	for skill in skills:
+		for required: SkillNodeData in skill.prereqs:
+			for other: SkillNodeData in skill.prereqs:
+				if other.id != required.id and other.needs(required):
+					push_warning("%s doesn't need to list %s: %s already requires it" % [skill.id, required.id, other.id])
