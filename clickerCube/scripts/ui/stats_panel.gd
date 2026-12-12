@@ -7,7 +7,7 @@ extends PanelContainer
 #top to bottom; a section only shows once it has something in it
 const SECTIONS: Array[String] = ["Damage", "Clicking", "Drones", "Income", "Special Cubes", "Fire", "Progress"]
 const OPEN_ARROW: String = "▼"
-const CLOSED_ARROW: String = "►"
+const CLOSED_ARROW: String = "▶"
 #endregion
 
 #region - EXPORTS
