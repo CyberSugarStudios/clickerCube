@@ -7,17 +7,22 @@ class_name DamageNumber
 @export var crit_color: Color = Color.RED
 @export var drone_crit_color: Color = Color(0.75, 0.4, 1.0)
 
-func setup(amount: float, screen_pos: Vector2, is_crit: bool, color: Color = Color.WHITE, small: bool = false) -> void:
+func setup(amount: float, screen_pos: Vector2, is_crit: bool, color: Color = Color.WHITE, small: bool = false,
+		crit_tint: Color = Color.TRANSPARENT) -> void:
+	#crit_tint replaces the crit color when it's set (each drone type has its own)
 	text = NumFormat.short(amount)
 	var jitter := Vector2(randf_range(-15.0, 15.0), 0.0)
 	position = screen_pos - custom_minimum_size / 2.0 + jitter
 	if is_crit:
 		add_theme_font_size_override("font_size", 40)
-		add_theme_color_override("font_color", drone_crit_color if small else crit_color)
+		if crit_tint.a > 0.0:
+			add_theme_color_override("font_color", crit_tint)
+		else:
+			add_theme_color_override("font_color", drone_crit_color if small else crit_color)
 	else:
 		add_theme_color_override("font_color", color)
 	if small:
-		#drone numbers are small cyan, and drone crits are a little bigger and purple
+		#drone numbers are small and in their type's color, and drone crits are a little bigger
 		add_theme_font_size_override("font_size", 24 if is_crit else 16)
 		add_theme_constant_override("outline_size", 4)
 		rise_distance *= 0.5

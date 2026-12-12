@@ -5,7 +5,7 @@ class_name DroneTypeData
 
 ##how a drone picks its next cube
 ##NEAREST: the closest cube no other drone is on, hit until it breaks.
-##SPREAD: hit once, then the closest cube its type hasn't hit yet in this layer, until it's hit them all.
+##SPREAD: hit once, then the closest cube that isn't on fire, preferring ones its type hasn't hit yet in this layer.
 ##HEAVIEST: the cube with the most HP counting the cubes around it, hit until it breaks
 enum Targeting { NEAREST, SPREAD, HEAVIEST }
 
@@ -26,3 +26,7 @@ enum Targeting { NEAREST, SPREAD, HEAVIEST }
 @export var targeting: Targeting = Targeting.NEAREST
 @export var body_color: Color = Color(0.6, 0.62, 0.65)
 @export var beam_color: Color = Color(0.2, 0.9, 1.0)
+##the color of its damage numbers
+@export var number_color: Color = Color.CYAN
+##the color of its crits' damage numbers, which are also bigger
+@export var crit_number_color: Color = Color(0.75, 0.4, 1.0)

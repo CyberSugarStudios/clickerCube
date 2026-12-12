@@ -182,9 +182,10 @@ const EVENT_HORIZON_PERK: RadiationPerkData = preload("res://resources/radiation
 const SIPHON_PERK: RadiationPerkData = preload("res://resources/radiation_perks/siphon.tres")
 const BULK_BUYING_PERK: RadiationPerkData = preload("res://resources/radiation_perks/bulk_buying.tres")
 const TELEMETRY_PERK: RadiationPerkData = preload("res://resources/radiation_perks/telemetry.tres")
+const DORMANT_SHARDS_PERK: RadiationPerkData = preload("res://resources/radiation_perks/dormant_shards.tres")
 #in the order the Black Hole panel lists them
-const RADIATION_PERKS: Array[RadiationPerkData] = [TELEMETRY_PERK, FRACTURE_PERK, ECHO_PERK, STATIC_CHARGE_PERK,
-	EVENT_HORIZON_PERK, SIPHON_PERK, BULK_BUYING_PERK]
+const RADIATION_PERKS: Array[RadiationPerkData] = [TELEMETRY_PERK, BULK_BUYING_PERK, DORMANT_SHARDS_PERK,
+	FRACTURE_PERK, ECHO_PERK, STATIC_CHARGE_PERK, EVENT_HORIZON_PERK, SIPHON_PERK]
 #Bulk Buying: how many levels one shop press buys. BULK_MAX buys as many as you can afford
 const BULK_MAX: int = -1
 const BULK_AMOUNTS: Array[int] = [1, 5, 10, BULK_MAX]
@@ -208,6 +209,8 @@ var credits: float = 0.0
 var core_shards: Array[int] = [0, 0, 0]
 var run_number: int = 1
 var run_waiting: bool = false
+#the next Continue plays run_number again instead of the run after it: set by Abandon, and by a Collapse,
+#which leaves you in the galaxy before its first run
 var run_abandoned: bool = false
 var collapse_count: int = 0
 var radiation: int = 0
@@ -282,6 +285,8 @@ func _ready() -> void:
 	if OS.is_debug_build():
 		SkillNodeData.warn_extra_prereqs(all_skills)
 	recalc_stats()
+	#Dormant Shards: unspent Red shards add damage, so damage follows the shard count
+	core_shards_changed.connect(recalc_stats.unbind(1))
 
 func _process(_delta: float) -> void:
 	if credits_dirty:
@@ -290,7 +295,7 @@ func _process(_delta: float) -> void:
 
 #region - STATS
 func recalc_stats() -> void:
-	click_damage = (BASE_CLICK_DAMAGE + get_level(CLICK_DAMAGE_UPGRADE) * CLICK_DAMAGE_UPGRADE.effect_per_level) * get_radiation_mult() * get_zealotry_mult()
+	click_damage = (BASE_CLICK_DAMAGE + get_level(CLICK_DAMAGE_UPGRADE) * CLICK_DAMAGE_UPGRADE.effect_per_level) * get_radiation_mult() * get_zealotry_mult() * (1.0 + get_dormant_bonus(CoreShards.Kind.RED))
 	crit_chance = BASE_CRIT_CHANCE + get_level(CRIT_CHANCE_UPGRADE) * CRIT_CHANCE_UPGRADE.effect_per_level
 	crit_mult = BASE_CRIT_MULT + get_level(CRIT_MULT_UPGRADE) * CRIT_MULT_UPGRADE.effect_per_level
 	splash_fraction = BASE_SPLASH_FRACTION + get_level(SPLASH_UPGRADE) * SPLASH_UPGRADE.effect_per_level
@@ -336,7 +341,12 @@ func get_credit_mult() -> float:
 		mult *= APPRAISAL_MULT
 	if has_skill(SPOILS_OF_WAR_SKILL):
 		mult *= 1.0 + SPOILS_PER_DRONE * Drones.get_total()
-	return mult
+	return mult * (1.0 + get_dormant_bonus(CoreShards.Kind.YELLOW))
+
+func get_dormant_bonus(kind: CoreShards.Kind) -> float:
+	#Dormant Shards: each unspent Core Shard of this color adds the perk's value in percent
+	#(Red to damage, Yellow to credits, Purple to the credits a Collapse keeps). 0 without the perk
+	return get_radiation_perk_value(DORMANT_SHARDS_PERK) * 0.01 * core_shards[kind]
 
 func get_lifetime_bonus_percent(extra_radiation: int = 0) -> int:
 	#the +% damage and credits from lifetime Radiation, optionally after earning some more
@@ -758,12 +768,17 @@ func get_reliquary_options(reliquary: int, kept: Array[StringName]) -> Array[Ski
 		options.append(skill)
 	return options
 
-func get_coffers_credits() -> float:
-	#the credits Coffers keeps through a Collapse at its current rank
+func get_kept_credit_fraction() -> float:
+	#the share of credits a Collapse keeps: Coffers at its current rank plus Dormant Shards' Purple, at most all of them
+	var fraction := get_dormant_bonus(CoreShards.Kind.PURPLE)
 	var rank := get_skill_rank(COFFERS_SKILL)
-	if rank <= 0:
-		return 0.0
-	return credits * COFFERS_FRACTIONS[mini(rank, COFFERS_FRACTIONS.size()) - 1]
+	if rank > 0:
+		fraction += COFFERS_FRACTIONS[mini(rank, COFFERS_FRACTIONS.size()) - 1]
+	return minf(fraction, 1.0)
+
+func get_kept_credits() -> float:
+	#the credits a Collapse keeps (Coffers and Dormant Shards)
+	return credits * get_kept_credit_fraction()
 
 func collapse(reliquary_picks: Array[StringName] = []) -> void:
 	if not can_collapse():
@@ -778,7 +793,7 @@ func collapse(reliquary_picks: Array[StringName] = []) -> void:
 			if skill.id == reliquary_picks[i]:
 				kept_skills.append(skill.id)
 				break
-	var kept_credits := get_coffers_credits()
+	var kept_credits := get_kept_credits()
 	var kept_drones := Drones.get_kept_counts(kept_skills)
 
 	var reward := get_collapse_reward()
@@ -803,11 +818,11 @@ func collapse(reliquary_picks: Array[StringName] = []) -> void:
 			CoreShards.add(CoreShards.get_mix(run, CoreShards.get_random_lean(), randi()))
 		cycle_shards_earned = CoreShards.get_total()
 		run_number = PILGRIMAGE_START_RUN
-	#no Continue comes before the first run, so its black hole is picked at random (run 1 pays Red anyway)
+	#you stay in the galaxy to spend the new Radiation; Continue then offers black holes for the
+	#first run, which is played as if abandoned (run_number doesn't go up)
 	choice_seed = randi()
-	choose_black_hole(-1)
-	run_waiting = false
-	run_abandoned = false
+	run_waiting = true
+	run_abandoned = true
 	current_grid_size = 0
 	current_layer = -1
 	recalc_stats()
@@ -818,7 +833,6 @@ func collapse(reliquary_picks: Array[StringName] = []) -> void:
 	upgrades_changed.emit()
 	skills_changed.emit()
 	collapsed.emit()
-	run_started.emit()
 #endregion
 
 #region - SAVE DATA

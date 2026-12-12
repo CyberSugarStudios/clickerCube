@@ -7,11 +7,13 @@
 script = ExtResource("1_dtype")
 id = &"incendiary"
 display_name = "Incendiary Drone"
-description = "Burns what it hits (half a click's fire), then moves on: it hits every cube in the layer once before any twice."
+description = "Burns what it hits (half a click's fire), then moves on to cubes that aren't burning yet. Its extra beams look for them too."
 required_skill = ExtResource("2_incen")
 price_mult = 1.5
 burn_mult = 0.5
 targeting = 1
 body_color = Color(0.86, 0.4, 0.18, 1)
 beam_color = Color(1, 0.32, 0.08, 1)
+number_color = Color(1, 0.55, 0.15, 1)
+crit_number_color = Color(0.92, 0.3, 0.02, 1)
 metadata/_custom_type_script = "uid://73r0mm5tj1kr"

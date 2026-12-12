@@ -39,6 +39,13 @@ static func get_total() -> int:
 
 static func is_unlocked(type: DroneTypeData) -> bool:
 	return has_drones() and (type.required_skill == null or GameState.has_skill(type.required_skill))
+
+static func has_other_types() -> bool:
+	#any type besides Basic is unlocked, so the shop opens the Drones menu instead of just buying Basic Drones
+	for type in TYPES:
+		if type != BASIC and is_unlocked(type):
+			return true
+	return false
 #endregion
 
 #region - BUYING AND SELLING
@@ -69,14 +76,21 @@ static func get_buy_cost(type: DroneTypeData, count: int) -> float:
 		total += get_price(type, bought + i)
 	return total
 
+static func can_buy(type: DroneTypeData) -> bool:
+	#the next press of this type's Buy button would work
+	return is_unlocked(type) and GameState.credits >= get_buy_cost(type, get_buy_count(type))
+
+static func can_buy_any() -> bool:
+	for type in TYPES:
+		if can_buy(type):
+			return true
+	return false
+
 static func buy(type: DroneTypeData) -> bool:
-	if not is_unlocked(type):
+	if not can_buy(type):
 		return false
 	var count := get_buy_count(type)
-	var cost := get_buy_cost(type, count)
-	if GameState.credits < cost:
-		return false
-	GameState.credits -= cost
+	GameState.credits -= get_buy_cost(type, count)
 	GameState.drone_counts[type.id] = get_bought(type) + count
 	announce()
 	return true

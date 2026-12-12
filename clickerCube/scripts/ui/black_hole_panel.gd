@@ -67,6 +67,8 @@ func _ready() -> void:
 	GameState.radiation_changed.connect(refresh.unbind(1))
 	GameState.upgrades_changed.connect(refresh)
 	GameState.run_completed.connect(refresh.unbind(1))
+	GameState.core_shards_changed.connect(refresh.unbind(1))
+	GameState.collapsed.connect(refresh)
 	build_cap_rows()
 	build_perk_rows()
 	refresh()
@@ -116,8 +118,8 @@ func refresh_collapse() -> void:
 		collapse_label.text = "Collapse now for +%d %s. Lifetime bonus goes from +%d%% to +%d%%." % [
 			reward, currency, GameState.get_lifetime_bonus_percent(), GameState.get_lifetime_bonus_percent(reward)]
 	elif GameState.run_number < GameState.COLLAPSE_MIN_RUN:
-		collapse_label.text = "Collapse opens after run %d. You're on run %d." % [
-			GameState.COLLAPSE_MIN_RUN, GameState.run_number]
+		var next_run := CoreShards.get_next_run() if GameState.run_waiting else GameState.run_number
+		collapse_label.text = "Collapse opens after run %d. Your next run is run %d." % [GameState.COLLAPSE_MIN_RUN, next_run]
 	else:
 		collapse_label.text = "Finish this run to Collapse."
 #endregion
@@ -202,7 +204,16 @@ func refresh_perk_rows() -> void:
 			lines.append(("Next: " if level > 0 else "") + perk.get_effect(level + 1))
 			buy_button.text = "Buy: %d Radiation" % perk.get_next_cost(level)
 			buy_button.disabled = not GameState.can_buy_radiation_perk(perk)
+		if perk == GameState.DORMANT_SHARDS_PERK and level > 0:
+			lines.append(get_dormant_line())
 		perk_details[perk].text = "\n".join(lines)
+
+func get_dormant_line() -> String:
+	#what your unspent shards give right now
+	return "Your shards: +%d%% damage, +%d%% credits, +%d%% credits kept" % [
+		roundi(GameState.get_dormant_bonus(CoreShards.Kind.RED) * 100.0),
+		roundi(GameState.get_dormant_bonus(CoreShards.Kind.YELLOW) * 100.0),
+		roundi(GameState.get_dormant_bonus(CoreShards.Kind.PURPLE) * 100.0)]
 
 func _on_perk_pressed(perk: RadiationPerkData) -> void:
 	GameState.try_buy_radiation_perk(perk)
@@ -229,7 +240,7 @@ func fit_collapse_dialog() -> void:
 func get_collapse_text() -> String:
 	var currency := GameState.COLLAPSE_CURRENCY_NAME
 	var reward := GameState.get_collapse_reward()
-	var text := "Collapse into the black hole?\n\nYou gain %d %s, and +%d%% damage, credits and offline efficiency for good.\nCredits, upgrades, Core Shards, Militant and Economic perks and your run all reset to the first cube.\nRadiation and cap raises stay." % [
+	var text := "Collapse into the black hole?\n\nYou gain %d %s, and +%d%% damage, credits and offline efficiency for good.\nCredits, upgrades, Core Shards, Militant and Economic perks and your run all reset to the first cube.\nRadiation and cap raises stay, and you can spend Radiation before you Continue." % [
 		reward, currency, reward]
 	var kept := get_kept_lines()
 	if not kept.is_empty():
@@ -254,9 +265,15 @@ func get_kept_lines() -> PackedStringArray:
 			swarm = GameState.ETERNAL_SWARM_SKILL
 		lines.append("%d of %d bought drones (%s)" % [
 			kept_drones, Drones.get_bought_total(), swarm.display_name])
-	if GameState.get_coffers_credits() > 0.0:
-		var coffers_name := GameState.COFFERS_SKILL.get_rank_name(GameState.get_skill_rank(GameState.COFFERS_SKILL))
-		lines.append("%s credits (%s)" % [NumFormat.short(GameState.get_coffers_credits()), coffers_name])
+	if GameState.get_kept_credits() > 0.0:
+		var sources := PackedStringArray()
+		var coffers_rank := GameState.get_skill_rank(GameState.COFFERS_SKILL)
+		if coffers_rank > 0:
+			sources.append(GameState.COFFERS_SKILL.get_rank_name(coffers_rank))
+		if GameState.get_dormant_bonus(CoreShards.Kind.PURPLE) > 0.0:
+			sources.append(GameState.DORMANT_SHARDS_PERK.display_name)
+		lines.append("%s credits, %d%% of yours (%s)" % [NumFormat.short(GameState.get_kept_credits()),
+			roundi(GameState.get_kept_credit_fraction() * 100.0), ", ".join(sources)])
 	return lines
 
 func fill_reliquary_choices() -> void:
@@ -355,7 +372,7 @@ func get_reliquary_picks() -> Array[StringName]:
 	return picks
 
 func _on_collapse_confirmed() -> void:
-	hide()
+	#the panel stays open, so the new Radiation can be spent before Continue
 	var picks := get_reliquary_picks()
 	#collapsing with a Reliquary left on its default counts as choosing it, if it had nothing remembered yet
 	for i in picks.size():

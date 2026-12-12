@@ -19,14 +19,16 @@ func spawn(amount: float, world_pos: Vector3, is_crit: bool, color: Color = Colo
 	number.setup(amount, camera.unproject_position(world_pos), is_crit, color)
 	add_child(number)
 
-func spawn_drone_number(amount: float, world_pos: Vector3, is_crit: bool = false) -> void:
-	#drone crits always show; normal drone hits are capped so they don't flood the screen
+func spawn_drone_number(amount: float, world_pos: Vector3, is_crit: bool = false, color: Color = Color.CYAN,
+		crit_color: Color = Color.TRANSPARENT) -> void:
+	#drone crits always show; normal drone hits are capped so they don't flood the screen.
+	#The colors come from the drone's type
 	if get_child_count() >= max_numbers:
 		return
 	if not is_crit and active_drone_numbers >= max_drone_numbers:
 		return
 	var number := DAMAGE_NUMBER_SCENE.instantiate() as DamageNumber
-	number.setup(amount, camera.unproject_position(world_pos), is_crit, Color.CYAN, true)
+	number.setup(amount, camera.unproject_position(world_pos), is_crit, color, true, crit_color)
 	active_drone_numbers += 1
 	number.tree_exited.connect(func(): active_drone_numbers -= 1)
 	add_child(number)

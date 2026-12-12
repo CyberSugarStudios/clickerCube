@@ -454,6 +454,9 @@ func ignite(cube: Cube, dps: float, spread_chance: float) -> void:
 	burn.spread_chance = maxf(burn.spread_chance, spread_chance)
 	burn.time_left = GameState.burn_duration
 
+func is_burning(cube: Cube) -> bool:
+	return burns.has(cube)
+
 func tick_burns(delta: float) -> void:
 	#burning can break cubes and start new layers, so work on a copy of the list
 	for key: Variant in burns.keys():

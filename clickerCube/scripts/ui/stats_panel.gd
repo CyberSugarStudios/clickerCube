@@ -246,7 +246,7 @@ func add_income_stats() -> void:
 	var credit_mult := GameState.get_credit_mult()
 	if grid and GameState.tithe_rate > 0.0:
 		add("Tithe per second", num(grid.get_tithe_per_second() * credit_mult))
-	add("Credit bonus", mult(credit_mult), "Lifetime Radiation, Appraisal and Spoils of War, on all credits.")
+	add("Credit bonus", mult(credit_mult), "Lifetime Radiation, Appraisal, Spoils of War and Dormant Shards, on all credits.")
 	if grid:
 		add("Plain block worth", num(grid.get_layer_cube_credits() * credit_mult), "A plain block in this layer, with your credit bonus.")
 	if Drones.get_total() > 0 or GameState.tithe_rate > 0.0:
@@ -293,6 +293,11 @@ func add_progress_stats() -> void:
 		var faction := Factions.get_display_name(CoreShards.get_faction(kind))
 		add("%s Shards" % CoreShards.NAMES[kind], str(GameState.core_shards[kind]),
 			"Spent on %s perks and the bridges beside them." % faction, CoreShards.get_color(kind))
+	if GameState.has_radiation_perk(GameState.DORMANT_SHARDS_PERK):
+		add("Dormant damage", "+" + pct(GameState.get_dormant_bonus(CoreShards.Kind.RED)), "Dormant Shards: from unspent Red Shards.")
+		add("Dormant credits", "+" + pct(GameState.get_dormant_bonus(CoreShards.Kind.YELLOW)), "Dormant Shards: from unspent Yellow Shards.")
+	if GameState.get_kept_credit_fraction() > 0.0:
+		add("Collapse keeps", "%s of credits" % pct(GameState.get_kept_credit_fraction()), "Coffers, and Dormant Shards from unspent Purple Shards.")
 	var pays := CoreShards.get_run_mix()
 	add("This run pays", CoreShards.describe(pays, true), "%s Core Shards, when its core breaks." % CoreShards.describe(pays))
 	if GameState.run_number >= GameState.COLLAPSE_MIN_RUN:

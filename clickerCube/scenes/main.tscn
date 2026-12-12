@@ -122,6 +122,24 @@ text = "Credits: 0"
 horizontal_alignment = 1
 script = ExtResource("2_0wfyh")
 
+[node name="DronesSection" type="VBoxContainer" parent="UI/ShopPanel/ShopLayout" unique_id=417149610]
+visible = false
+layout_mode = 2
+
+[node name="DronesLabel" type="Label" parent="UI/ShopPanel/ShopLayout/DronesSection" unique_id=1063695950]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Drones"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="DronesMenuButton" type="Button" parent="UI/ShopPanel/ShopLayout/DronesSection" unique_id=2069014310 node_paths=PackedStringArray("menu", "section")]
+layout_mode = 2
+script = ExtResource("35_drnbt")
+opens_menu = true
+menu = NodePath("../../../../DroneMenu")
+section = NodePath("..")
+
 [node name="UpgradesLabel" type="Label" parent="UI/ShopPanel/ShopLayout" unique_id=1603557011]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
@@ -159,10 +177,9 @@ upgrade = ExtResource("5_tipki")
 layout_mode = 2
 upgrade = ExtResource("6_85g3d")
 
-[node name="DronesButton" type="Button" parent="UI/ShopPanel/ShopLayout/UpgradeScroll/UpgradeList" unique_id=1527565188 node_paths=PackedStringArray("menu")]
+[node name="BuyDroneButton" type="Button" parent="UI/ShopPanel/ShopLayout/UpgradeScroll/UpgradeList" unique_id=1527565188]
 layout_mode = 2
 script = ExtResource("35_drnbt")
-menu = NodePath("../../../../../DroneMenu")
 
 [node name="DroneDamageButton" parent="UI/ShopPanel/ShopLayout/UpgradeScroll/UpgradeList" unique_id=988456290 instance=ExtResource("3_jyhfs")]
 layout_mode = 2

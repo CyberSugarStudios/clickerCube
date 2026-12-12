@@ -1,8 +1,8 @@
 extends Control
 class_name GalaxyScreen
 #the galaxy between runs: the faction perk tree, Continue, and the black hole at its center,
-#which opens the Black Hole panel (Collapse, Radiation and cap raises). After run 1, Continue offers
-#black holes to choose from. Each faction's Core Shards show in its column header, and Exchange
+#which opens the Black Hole panel (Collapse, Radiation and cap raises). After a Collapse you stay here
+#to spend what you have. Except before the very first run, Continue offers black holes to choose from. Each faction's Core Shards show in its column header, and Exchange
 #(bottom left) trades one color for another
 
 @onready var black_hole_button: Button = $BlackHoleButton
@@ -22,7 +22,7 @@ func _ready() -> void:
 	GameState.core_shards_changed.connect(refresh.unbind(1))
 	GameState.radiation_changed.connect(refresh.unbind(1))
 	GameState.run_completed.connect(refresh.unbind(1))
-	GameState.collapsed.connect(hide)
+	GameState.collapsed.connect(refresh)
 	refresh()
 
 func open() -> void:

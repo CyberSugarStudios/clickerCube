@@ -7,6 +7,6 @@ script = ExtResource("1_rperk")
 id = &"bulk_buying"
 display_name = "Bulk Buying"
 effect_text = "Adds x5, x10 and Max buttons to the shop."
-costs = Array[int]([10])
+costs = Array[int]([3])
 values = Array[float]([1.0])
 metadata/_custom_type_script = "uid://cu7qpnub6u21"

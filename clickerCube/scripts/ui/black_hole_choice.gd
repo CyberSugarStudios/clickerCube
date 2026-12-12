@@ -1,16 +1,19 @@
 extends ConfirmationDialog
 class_name BlackHoleChoice
-#opened by Continue after run 1: black holes for the next run, each paying its Core Shards mostly in one color
-#(Purple, Red, Yellow, left to right). A color whose tree is full gets no black hole (see CoreShards.get_open_kinds),
+#opened by Continue before every run but the very first: black holes for the next run, each paying its Core
+#Shards mostly in one color, shown by its border (Purple, Red, Yellow, left to right). Run 1 after a Collapse
+#pays all in its color. A color whose tree is full gets no black hole (see CoreShards.get_open_kinds),
 #and a note says so. Picking one starts the run; Back returns to the galaxy
 
 signal picked(lean: CoreShards.Kind)
 
 #region - EXPORTS
-@export var card_size: Vector2 = Vector2(200.0, 170.0)
+@export var card_size: Vector2 = Vector2(200.0, 140.0)
 @export var card_gap: int = 16
 @export var card_padding: int = 12
-@export var title_font_size: int = 16
+##the "Run X: Choose a Black Hole" header, larger than other windows' titles
+@export var header_font_size: int = 24
+@export var header_height: int = 46
 @export var row_font_size: int = 14
 @export var total_font_size: int = 12
 @export var icon_radius: float = 7.0
@@ -26,6 +29,7 @@ var note_label: Label
 
 func _ready() -> void:
 	cancel_button_text = "Back"
+	style_header()
 	#the cards are the choice, so there's no OK
 	get_ok_button().hide()
 	var layout := VBoxContainer.new()
@@ -66,7 +70,6 @@ func add_card(lean: CoreShards.Kind, mix: Array[int]) -> void:
 	layout.alignment = BoxContainer.ALIGNMENT_CENTER
 	layout.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(layout)
-	layout.add_child(make_label("Leans %s" % CoreShards.NAMES[lean], title_font_size, CoreShards.get_color(lean)))
 	for kind: CoreShards.Kind in CoreShards.Kind.values():
 		var row := HBoxContainer.new()
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -76,7 +79,22 @@ func add_card(lean: CoreShards.Kind, mix: Array[int]) -> void:
 		if mix[kind] == 0:
 			row.modulate.a = empty_row_alpha
 		layout.add_child(row)
-	layout.add_child(make_label("%d Core Shards" % CoreShards.sum(mix), total_font_size, Color.WHITE))
+	var total := CoreShards.sum(mix)
+	layout.add_child(make_label("%d Core Shard%s" % [total, "" if total == 1 else "s"], total_font_size, Color.WHITE))
+
+func style_header() -> void:
+	#a taller title bar for the bigger header: the window border reaches up over it, and the close button
+	#stays centered in it
+	add_theme_font_size_override(&"title_font_size", header_font_size)
+	add_theme_constant_override(&"title_height", header_height)
+	var extra := header_height - get_theme_constant(&"title_height", &"Window")
+	add_theme_constant_override(&"close_v_offset", get_theme_constant(&"close_v_offset", &"Window") + roundi(extra / 2.0))
+	for border: StringName in [&"embedded_border", &"embedded_unfocused_border"]:
+		var style := get_theme_stylebox(border, &"Window").duplicate() as StyleBoxFlat
+		if style == null:
+			continue
+		style.expand_margin_top = header_height
+		add_theme_stylebox_override(border, style)
 
 func style_card(card: Button, color: Color) -> void:
 	#the theme's button, with the black hole's color on a thicker border

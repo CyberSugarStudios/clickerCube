@@ -179,16 +179,23 @@ func is_better(value: float, angle: float, best_value: float, best_angle: float)
 	return value >= best_value - tolerance and angle < best_angle
 
 func pick_spread_target(cubes: Array) -> Cube:
-	#the nearest cube this type hasn't hit yet in the layer; once it has hit them all, it starts over
+	#the nearest cube that isn't on fire, so fires spread wider, preferring ones this type hasn't hit yet in the
+	#layer (see get_spread_score). Once it has hit every cube in the layer, its hit list starts over
 	var hits := get_spread_hits()
-	var fresh := cubes.filter(func(option: Cube) -> bool: return is_valid_cube(option) and not hits.has(option.get_instance_id()))
-	if fresh.is_empty():
+	var valid := cubes.filter(is_valid_cube)
+	if valid.all(func(option: Cube) -> bool: return hits.has(option.get_instance_id())):
 		hits.clear()
-		fresh = cubes
-	var cube := pick_best(fresh, Callable())
+	var cube := pick_best(valid, get_spread_score)
 	if cube:
 		hits[cube.get_instance_id()] = true
 	return cube
+
+func get_spread_score(cube: Cube) -> float:
+	#what a spreading drone wants most: a cube that isn't burning (2), then one it hasn't hit yet (1)
+	var score := 0.0 if grid.is_burning(cube) else 2.0
+	if not get_spread_hits().has(cube.get_instance_id()):
+		score += 1.0
+	return score
 
 func get_spread_hits() -> Dictionary:
 	if not spread_hits.has(drone_type.id):
@@ -212,13 +219,19 @@ func get_cluster_hp(cube: Cube) -> float:
 
 func pick_beam_targets(count: int) -> Array[Cube]:
 	#the first beam hits the target; extra beams go to the touching cubes in its layer nearest this drone,
-	#and double up on the target when there aren't enough of them
+	#and double up on the target when there aren't enough of them. Spreading drones (Incendiary) send them to
+	#cubes that aren't burning first, then ones they haven't hit, so each attack lights as many as it can
 	var targets: Array[Cube] = [target]
 	var touching: Array[Cube] = []
+	var scores: Dictionary[Cube, float] = {}
+	var spreads := drone_type.targeting == DroneTypeData.Targeting.SPREAD
 	for cube in grid.get_cubes_in_radius(target.grid_pos, 1):
 		if cube.layer == target.layer and is_valid_cube(cube):
 			touching.append(cube)
+			scores[cube] = get_spread_score(cube) if spreads else 0.0
 	touching.sort_custom(func(a: Cube, b: Cube) -> bool:
+		if scores[a] != scores[b]:
+			return scores[a] > scores[b]
 		return global_position.distance_squared_to(a.global_position) < global_position.distance_squared_to(b.global_position))
 	for i in range(1, count):
 		targets.append(touching[i - 1] if i - 1 < touching.size() else target)
@@ -417,7 +430,7 @@ func hit(cube: Cube) -> void:
 	if not cube.take_damage(damage, LiveStats.DamageSource.DRONE):
 		return
 	#on the core, numbers pop where each beam meets the black hole, so they don't stack in the middle
-	damage_numbers.spawn_drone_number(damage, get_beam_end(cube), is_crit)
+	damage_numbers.spawn_drone_number(damage, get_beam_end(cube), is_crit, drone_type.number_color, drone_type.crit_number_color)
 	var burn_mult := drone_type.burn_mult
 	if drone_type.splash:
 		grid.apply_splash(cube.grid_pos, damage * GameState.splash_fraction, burn_mult)

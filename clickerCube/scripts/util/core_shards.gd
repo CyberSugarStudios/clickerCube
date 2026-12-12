@@ -2,8 +2,9 @@ extends RefCounted
 class_name CoreShards
 #Core Shards come in three colors, one per faction: Purple (Religious), Red (Militant) and Yellow (Economic).
 #A faction's perks only take its own color; a bridge perk takes either of its two, in any mix.
-#Run 1 pays in Red. Every later run is one of the black holes offered at Continue, each leaning toward a
-#different color, but only toward colors whose tree still has perks to buy. Any color trades for another at
+#The very first run pays in Red. Every later run is one of the black holes offered at Continue, each leaning
+#toward a different color, but only toward colors whose tree still has perks to buy. Run 1 after a Collapse
+#pays all its shards in the color you pick. Any color trades for another at
 #EXCHANGE_RATE to 1. GameState holds the amounts; everything here is static
 
 #region - CONSTS
@@ -165,11 +166,13 @@ static func split(total: int, lean: Kind, seed_value: int) -> Array[int]:
 	return mix
 
 static func get_mix(run: int, lean: Kind, seed_value: int) -> Array[int]:
-	#what a run pays when its core breaks: run 1 has no black hole to choose and pays in Red
+	#what a run pays when its core breaks. Run 1 pays all in one color: Red the first time (there's no
+	#black hole to choose yet), and after a Collapse the color picked at Continue
 	var total := GameState.get_run_shards(run)
 	if run <= 1:
-		var red: Array[int] = [0, total, 0]
-		return red
+		var single: Array[int] = [0, 0, 0]
+		single[lean if GameState.collapse_count > 0 else Kind.RED] = total
+		return single
 	return split(total, lean, seed_value)
 
 static func get_run_mix() -> Array[int]:
@@ -181,7 +184,8 @@ static func get_next_run() -> int:
 	return GameState.run_number if GameState.run_abandoned else GameState.run_number + 1
 
 static func has_choice() -> bool:
-	return get_next_run() > 1
+	#only the very first run has no black hole to choose
+	return get_next_run() > 1 or GameState.collapse_count > 0
 
 static func get_choice_seed(lean: Kind) -> int:
 	#each black hole offered at Continue rolls its split from the saved seed, so reloading can't reroll them

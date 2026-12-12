@@ -15,4 +15,6 @@ splash = true
 targeting = 2
 body_color = Color(0.82, 0.72, 0.24, 1)
 beam_color = Color(1, 0.88, 0.2, 1)
+number_color = Color(1, 0.92, 0.3, 1)
+crit_number_color = Color(0.88, 0.66, 0, 1)
 metadata/_custom_type_script = "uid://73r0mm5tj1kr"

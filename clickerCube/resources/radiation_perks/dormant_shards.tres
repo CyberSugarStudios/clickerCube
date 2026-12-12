@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="RadiationPerkData" format=3 uid="uid://ir1njag6v0ql"]
+
+[ext_resource type="Script" uid="uid://cu7qpnub6u21" path="res://scripts/data/radiation_perk_data.gd" id="1_rperk"]
+
+[resource]
+script = ExtResource("1_rperk")
+id = &"dormant_shards"
+display_name = "Dormant Shards"
+effect_text = "Each unspent Core Shard adds {value}%: Red to damage, Yellow to credits, and Purple to the credits a Collapse keeps."
+costs = Array[int]([3])
+values = Array[float]([1.0])
+metadata/_custom_type_script = "uid://cu7qpnub6u21"
