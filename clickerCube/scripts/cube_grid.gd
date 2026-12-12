@@ -377,6 +377,15 @@ func get_active_cubes() -> Array:
 
 func get_visible_size() -> int:
 	return maxi(active_layer, 0) * 2 + 1
+
+func get_effects_root() -> Node3D:
+	#drone shots and blasts go here, in grid space: they turn with the grid and outlive the drone that fired them
+	var effects := get_node_or_null(^"Effects") as Node3D
+	if effects == null:
+		effects = Node3D.new()
+		effects.name = &"Effects"
+		add_child(effects)
+	return effects
 #endregion
 
 #region - EXPLOSIONS & SPLASH

@@ -7,7 +7,7 @@
 script = ExtResource("1_quadt")
 id = &"quad_tethers"
 display_name = "Quad-Tethers"
-description = "Each drone fires a fourth tether at another cube touching its target."
+description = "Each drone fires a fourth tether at another cube touching its target (Explosive: a fourth capsule; Incendiary: one more cube per run)."
 tier = 10
 cost = 7
 prereqs = Array[ExtResource("1_quadt")]([ExtResource("2_drone")])

@@ -231,13 +231,20 @@ func add_drone_stats() -> void:
 					"How many you own, and attacks per second for each. " + type.description)
 	var tethers := Drones.get_tether_count()
 	if tethers > 1:
-		add("Beams each", str(tethers))
-	add("Damage per beam", num(Drones.get_damage()))
+		add("Tethers", str(tethers), "Beams for each Basic Drone and capsules for each Explosive Drone, every attack.")
+	if Drones.get_owned(Drones.INCENDIARY) > 0:
+		add("Incendiary run", "%d cubes" % Drones.get_hits_per_attack(Drones.INCENDIARY),
+			"Cubes each Incendiary strafing run hits: one more than your tethers.")
+	add("Damage per hit", num(Drones.get_damage(Drones.BASIC)), "A Basic Drone's beam.")
+	for type in Drones.TYPES:
+		if Drones.get_owned(type) > 0 and not is_equal_approx(type.damage_mult, 1.0):
+			add("  %s hit" % type.display_name.trim_suffix(" Drone"), num(Drones.get_damage(type)),
+				"%s times a Basic Drone's." % trim(type.damage_mult))
 	if GameState.has_skill(GameState.MERC_CONTRACTS_SKILL):
 		add("Crit chance", pct(GameState.crit_chance * GameState.MERC_CRIT_SHARE), "Mercenary Contracts.")
 		add("Crit damage", mult(Drones.get_crit_mult()))
 	add("Drone damage per second", num(Drones.get_dps()),
-		"What all your drones deal on average, crits and every beam included (not splash or fire).")
+		"What all your drones deal on average, crits and every hit included (not splash or fire).")
 
 func add_income_stats() -> void:
 	start_section("Income")

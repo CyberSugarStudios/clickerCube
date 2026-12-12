@@ -7,12 +7,14 @@
 script = ExtResource("1_dtype")
 id = &"explosive"
 display_name = "Explosive Drone"
-description = "Slower, but each hit also damages every touching cube. Goes after the cube with the most HP around it."
+description = "Fires capsules that burst on impact, hitting 2.5x as hard as a Basic Drone plus every touching cube. Attacks more slowly, at the cube with the most HP around it."
 required_skill = ExtResource("2_dsplh")
 price_mult = 2.0
 interval_mult = 1.5
+damage_mult = 2.5
 splash = true
 targeting = 2
+attack_style = 2
 body_color = Color(0.82, 0.72, 0.24, 1)
 beam_color = Color(1, 0.88, 0.2, 1)
 number_color = Color(1, 0.92, 0.3, 1)

@@ -138,9 +138,9 @@ static func get_interval(type: DroneTypeData) -> float:
 	#seconds between this type's attacks
 	return GameState.drone_click_interval * type.interval_mult
 
-static func get_damage(is_crit: bool = false) -> float:
-	#one beam's hit; the same for every type
-	var damage := GameState.click_damage * GameState.drone_damage_mult
+static func get_damage(type: DroneTypeData, is_crit: bool = false) -> float:
+	#one beam's hit for this type (Explosive Drones hit harder)
+	var damage := GameState.click_damage * GameState.drone_damage_mult * type.damage_mult
 	return damage * get_crit_mult() if is_crit else damage
 
 static func roll_crit() -> bool:
@@ -151,18 +151,24 @@ static func get_crit_mult() -> float:
 	#half your crit multiplier, but never below x2
 	return maxf(GameState.crit_mult * GameState.MERC_CRIT_SHARE, GameState.MERC_MIN_CRIT_MULT)
 
-static func get_average_damage() -> float:
-	#the average damage of one attack including crits and every beam, for offline earnings
-	var damage := get_damage()
+static func get_hits_per_attack(type: DroneTypeData) -> int:
+	#one per tether (beams or capsules); a strafing run (Flame drones) crosses one cube more
+	if type.attack_style == DroneTypeData.AttackStyle.FLAME:
+		return get_tether_count() + 1
+	return get_tether_count()
+
+static func get_average_damage(type: DroneTypeData) -> float:
+	#the average damage of one attack including crits and every hit, for offline earnings
+	var damage := get_damage(type)
 	if GameState.has_skill(GameState.MERC_CONTRACTS_SKILL):
 		damage *= 1.0 + GameState.crit_chance * GameState.MERC_CRIT_SHARE * (get_crit_mult() - 1.0)
-	return damage * get_tether_count()
+	return damage * get_hits_per_attack(type)
 
 static func get_dps() -> float:
-	#what all your drones deal per second on average, crits and every beam included (not splash or fire)
+	#what all your drones deal per second on average, crits and every hit included (not splash or fire)
 	var dps := 0.0
 	for type in TYPES:
-		dps += get_owned(type) * get_average_damage() / get_interval(type)
+		dps += get_owned(type) * get_average_damage(type) / get_interval(type)
 	return dps
 #endregion
 

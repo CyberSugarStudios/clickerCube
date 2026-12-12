@@ -1,13 +1,16 @@
 extends Node3D
 class_name Drone
-#one drone of its type (see DroneTypeData): it flies around the cube, latches its tethers onto a target and
-#attacks on a timer. How it picks targets and what its hits do come from its type
+#one drone of its type (see DroneTypeData): it flies around the cube and attacks on a timer. Beam drones latch
+#tethers onto a target, Capsule drones (Explosive) lob capsules that burst, and Flame drones (Incendiary) make
+#strafing runs over rows of cubes with a flamethrower. How it picks targets and what its hits do come from its type
 
 #region - CONSTS
 #once a drone is this close to its place around the core (radians), it locks there and stops moving
 const CORE_LOCK_ANGLE: float = 0.03
 #Dual, Tri and Quad-Tethers: the most beams one drone can have
 const MAX_TETHERS: int = 4
+const FLAME_SCENE: PackedScene = preload("res://scenes/fx/flame_jet.tscn")
+const CAPSULE_SCENE: PackedScene = preload("res://scenes/fx/capsule_shot.tscn")
 #endregion
 
 #region - EXPORTS
@@ -22,6 +25,24 @@ const MAX_TETHERS: int = 4
 @export var tether_grow_time: float = 0.2
 ##covers the whole drone model; a rough, dull metal gray
 @export var body_material: Material
+
+@export_group("Strafing Runs")
+##Flame drones fly this high over the line through the centers of a run's cubes
+@export var strafe_height: float = 1.1
+##seconds a run spends over each cube; runs are sped up to fit in 90% of the time between attacks
+@export var strafe_time_per_cube: float = 0.2
+##a run starts once the drone is this close to its start (radians)
+@export var strafe_start_angle: float = 0.05
+##a run that starts farther away than this (radians) is flown to at orbit height, so the drone clears the edges
+@export var strafe_climb_angle: float = 0.5
+##where the flame comes out, in front of the drone's center
+@export var flame_nose_offset: float = 0.12
+
+@export_group("Capsules")
+##the capsules of one attack launch this many seconds apart
+@export var capsule_stagger: float = 0.07
+##capsules burst this far out from the face of the cube they hit
+@export var capsule_burst_offset: float = 0.15
 
 @export_group("On the Core")
 ##the innermost ring around the black hole, outside the strongest lensing
@@ -46,9 +67,6 @@ const MAX_TETHERS: int = 4
 #region - STATIC
 #each type's tinted copy of body_material, shared by every drone of that type
 static var body_materials: Dictionary[StringName, Material] = {}
-#for drones that spread out (Incendiary): the cubes each such type has hit since it last hit them all, by
-#type id, then by cube instance id
-static var spread_hits: Dictionary[StringName, Dictionary] = {}
 #for drones that go after the heaviest cluster (Explosive): each cube's HP plus its neighbors', worked out
 #once per frame for every such drone to share
 static var cluster_hp: Dictionary[Cube, float] = {}
@@ -74,6 +92,18 @@ var beam_materials: Array[ShaderMaterial] = []
 var beam_targets: Array[Cube] = []
 var tether_target: Cube
 var tether_reveal: float = 0.0
+#Flame drones: the run being flown, from its first cube to its last. The drone flies over a straight line
+#from half a cube before the first to half a cube past the last (grid space), hitting each as it passes
+var flame: FlameJet
+var run_cubes: Array[Cube] = []
+var run_from: Vector3
+var run_to: Vector3
+var run_on_core: bool = false
+var run_hits: int = 0
+var run_hit_count: int = 1
+var sweeping: bool = false
+var sweep_progress: float = 0.0
+var sweep_time: float = 0.0
 #endregion
 
 func _ready() -> void:
@@ -93,8 +123,15 @@ func _ready() -> void:
 		beams.append(beam)
 		beam_materials.append(give_own_material(beam))
 	hide_beams()
+	if drone_type.attack_style == DroneTypeData.AttackStyle.FLAME:
+		flame = FLAME_SCENE.instantiate() as FlameJet
+		add_child(flame)
+		flame.position = Vector3(0.0, 0.0, flame_nose_offset)
 
 func _process(delta: float) -> void:
+	if drone_type.attack_style == DroneTypeData.AttackStyle.FLAME:
+		process_strafing(delta)
+		return
 	if not is_valid_cube(target):
 		pick_target()
 
@@ -105,29 +142,32 @@ func _process(delta: float) -> void:
 		in_range = true
 	else:
 		locked_on_core = false
-		var goal_radius := grid.get_visible_size() * (sqrt(3) / 2) + orbit_margin
-		radius = lerpf(radius, goal_radius, 1.0 - exp(-radius_smoothing * delta))
+		ease_radius(get_orbit_radius(), delta)
 		if target:
 			var hover := get_hover_dir(target)
 			move_toward_dir(hover, delta, settle_angle)
 			in_range = dir.angle_to(hover) < attack_range
 		apply_separation(delta)
+	place_body(on_core, target.global_position if target else grid.global_position, delta)
 
-	var goal_scale := base_model_scale * (core_drone_scale if on_core else 1.0)
-	model.scale = model.scale.lerp(goal_scale, 1.0 - exp(-radius_smoothing * delta))
-	position = dir * radius
-	face(target.global_position if target else grid.global_position)
-	update_tethers(in_range, delta)
-
-	#only attack once the tether has fully latched on
-	if in_range and tether_reveal >= 1.0:
+	#Beam drones attack once their tether has latched on; Capsule drones as soon as they're in range
+	var beam_drone := drone_type.attack_style == DroneTypeData.AttackStyle.BEAM
+	if beam_drone:
+		update_tethers(in_range, delta)
+	if in_range and (tether_reveal >= 1.0 or not beam_drone):
 		tick_click(delta)
+	elif drone_type.attacks_in_flight:
+		#the timer runs on while it flies, so it attacks the moment it gets there
+		click_timer = maxf(click_timer - delta, 0.0)
 
 #region - TARGETING
 func is_core(cube: Cube) -> bool:
 	return cube.position.length() < 0.01
 
 func is_valid_cube(cube: Variant) -> bool:
+	return is_live(cube)
+
+static func is_live(cube: Variant) -> bool:
 	#untyped on purpose: Restart and Abandon free every cube, and passing a freed cube
 	#as a Cube argument is an error before this check could even run
 	if not is_instance_valid(cube):
@@ -138,7 +178,9 @@ func is_valid_cube(cube: Variant) -> bool:
 func pick_target() -> void:
 	var cubes := grid.get_active_cubes()
 	if drone_type.targeting == DroneTypeData.Targeting.SPREAD:
-		target = pick_spread_target(cubes)
+		target = find_unlit_cube(cubes)
+		if target == null:
+			target = pick_best(cubes, Callable())
 	elif drone_type.targeting == DroneTypeData.Targeting.HEAVIEST:
 		target = pick_best(cubes, get_cluster_hp)
 	else:
@@ -178,29 +220,40 @@ func is_better(value: float, angle: float, best_value: float, best_angle: float)
 		return true
 	return value >= best_value - tolerance and angle < best_angle
 
-func pick_spread_target(cubes: Array) -> Cube:
-	#the nearest cube that isn't on fire, so fires spread wider, preferring ones this type hasn't hit yet in the
-	#layer (see get_spread_score). Once it has hit every cube in the layer, its hit list starts over
-	var hits := get_spread_hits()
-	var valid := cubes.filter(is_valid_cube)
-	if valid.all(func(option: Cube) -> bool: return hits.has(option.get_instance_id())):
-		hits.clear()
-	var cube := pick_best(valid, get_spread_score)
-	if cube:
-		hits[cube.get_instance_id()] = true
-	return cube
+func is_unlit(cube: Variant) -> bool:
+	return is_valid_cube(cube) and not grid.is_burning(cube)
 
-func get_spread_score(cube: Cube) -> float:
-	#what a spreading drone wants most: a cube that isn't burning (2), then one it hasn't hit yet (1)
-	var score := 0.0 if grid.is_burning(cube) else 2.0
-	if not get_spread_hits().has(cube.get_instance_id()):
-		score += 1.0
-	return score
+func get_lit_soon() -> Dictionary[Cube, bool]:
+	#the cubes other fire-setting drones are headed for: their target, beams and strafing run. They'll be lit
+	#by those drones, so other fire drones leave them alone
+	var lit_soon: Dictionary[Cube, bool] = {}
+	for child in get_parent().get_children():
+		var other := child as Drone
+		if other == null or other == self or other.drone_type.burn_mult <= 0.0:
+			continue
+		if is_instance_valid(other.target):
+			lit_soon[other.target] = true
+		for cubes: Array[Cube] in [other.beam_targets, other.run_cubes]:
+			#by index, so a freed cube goes straight to is_instance_valid
+			for i in cubes.size():
+				var cube: Variant = cubes[i]
+				if is_instance_valid(cube):
+					lit_soon[cube] = true
+	return lit_soon
 
-func get_spread_hits() -> Dictionary:
-	if not spread_hits.has(drone_type.id):
-		spread_hits[drone_type.id] = {}
-	return spread_hits[drone_type.id]
+func find_unlit_cube(cubes: Array) -> Cube:
+	#the nearest cube that isn't burning and no other fire-setting drone is on; null if there's none
+	var lit_soon := get_lit_soon()
+	var best: Cube = null
+	var best_angle := INF
+	for cube: Cube in cubes:
+		if not is_unlit(cube) or lit_soon.has(cube):
+			continue
+		var angle := dir.angle_to(get_hover_dir(cube))
+		if angle < best_angle:
+			best = cube
+			best_angle = angle
+	return best
 
 func get_cluster_hp(cube: Cube) -> float:
 	#the cube's HP plus every living cube's touching it in its layer: what a splash centered on it could hit
@@ -218,17 +271,22 @@ func get_cluster_hp(cube: Cube) -> float:
 	return total
 
 func pick_beam_targets(count: int) -> Array[Cube]:
-	#the first beam hits the target; extra beams go to the touching cubes in its layer nearest this drone,
-	#and double up on the target when there aren't enough of them. Spreading drones (Incendiary) send them to
-	#cubes that aren't burning first, then ones they haven't hit, so each attack lights as many as it can
+	#the first beam (or capsule) hits the target; extra ones go to the touching cubes in its layer nearest this
+	#drone, and double up on the target when there aren't enough of them. Fire-setting drones send them to
+	#cubes that aren't burning first (ones no other fire drone is on before those)
 	var targets: Array[Cube] = [target]
 	var touching: Array[Cube] = []
 	var scores: Dictionary[Cube, float] = {}
-	var spreads := drone_type.targeting == DroneTypeData.Targeting.SPREAD
+	var sets_fire := drone_type.burn_mult > 0.0
+	var lit_soon: Dictionary[Cube, bool] = {}
+	if sets_fire:
+		lit_soon = get_lit_soon()
 	for cube in grid.get_cubes_in_radius(target.grid_pos, 1):
 		if cube.layer == target.layer and is_valid_cube(cube):
 			touching.append(cube)
-			scores[cube] = get_spread_score(cube) if spreads else 0.0
+			scores[cube] = 0.0
+			if sets_fire and is_unlit(cube):
+				scores[cube] = 1.0 if lit_soon.has(cube) else 2.0
 	touching.sort_custom(func(a: Cube, b: Cube) -> bool:
 		if scores[a] != scores[b]:
 			return scores[a] > scores[b]
@@ -256,6 +314,101 @@ func get_hover_dir(cube: Cube) -> Vector3:
 	if is_core(cube):
 		return dir
 	return cube.position.normalized()
+#endregion
+
+#region - STRAFING RUNS
+func process_strafing(delta: float) -> void:
+	#Flame drones: fly to the start of a run, then sweep along it with the flame on, hitting the cubes as
+	#they pass over them. The attack timer starts each run and keeps running between them
+	if not sweeping and not run_cubes.any(is_valid_cube):
+		plan_run()
+	if run_cubes.is_empty():
+		#nothing to strafe (the grid is empty or being rebuilt): wait at orbit height
+		target = null
+		flame.set_on(false)
+		click_timer = maxf(click_timer - delta, 0.0)
+		ease_radius(get_orbit_radius(), delta)
+		place_body(false, grid.global_position, delta)
+		return
+	#the cube under the flame now; by index, so a freed cube goes straight to is_instance_valid
+	var current: Variant = run_cubes[get_run_cube_index(mini(run_hits, run_hit_count - 1))]
+	target = null
+	if is_live(current):
+		target = current
+	if sweeping:
+		sweep(delta)
+	else:
+		approach_run(delta)
+	var aim := (get_parent() as Node3D).to_global(get_run_point())
+	if run_on_core:
+		aim = get_core_end(aim)
+	place_body(run_on_core, aim, delta)
+	flame.set_on(sweeping)
+	if sweeping:
+		flame.aim(aim)
+
+func plan_run() -> void:
+	run_cubes = StrafeRuns.plan(self, Drones.get_hits_per_attack(drone_type))
+	run_hits = 0
+	sweep_progress = 0.0
+	if run_cubes.is_empty():
+		return
+	run_hit_count = Drones.get_hits_per_attack(drone_type)
+	run_on_core = is_core(run_cubes[0])
+	var first := run_cubes[0].position
+	var last := run_cubes[run_cubes.size() - 1].position
+	var step := (last - first) / (run_cubes.size() - 1) if run_cubes.size() > 1 else Vector3.ZERO
+	run_from = first - step * 0.5
+	run_to = last + step * 0.5
+
+func get_run_point() -> Vector3:
+	#where the flame points now, in grid space: along the run's line as the sweep goes
+	return run_from.lerp(run_to, sweep_progress)
+
+func get_run_cube_index(hit_index: int) -> int:
+	#which cube a run's hit lands on. A run makes one hit per cube; a short run (at a face's edge, a gap, or
+	#the core) spreads its hits over the cubes it has, so an attack always lands every hit
+	@warning_ignore("integer_division")
+	return hit_index * run_cubes.size() / run_hit_count
+
+func approach_run(delta: float) -> void:
+	click_timer = maxf(click_timer - delta, 0.0)
+	var in_place := false
+	if run_on_core:
+		hold_core_slot(delta)
+		in_place = locked_on_core
+	else:
+		locked_on_core = false
+		var start := run_from.normalized()
+		#far runs are flown to at orbit height, clearing the layer's edges; near ones drop down to strafe
+		var far := dir.angle_to(start) > strafe_climb_angle
+		ease_radius(get_orbit_radius() if far else run_from.length() + strafe_height, delta)
+		move_toward_dir(start, delta, 0.0)
+		in_place = dir.angle_to(start) < strafe_start_angle
+	if in_place and click_timer <= 0.0:
+		sweeping = true
+		sweep_progress = 0.0
+		click_timer = Drones.get_interval(drone_type)
+		sweep_time = minf(strafe_time_per_cube * run_cubes.size(), click_timer * 0.9)
+
+func sweep(delta: float) -> void:
+	click_timer = maxf(click_timer - delta, 0.0)
+	sweep_progress = minf(sweep_progress + delta / sweep_time, 1.0)
+	if run_on_core:
+		hold_core_slot(delta)
+	else:
+		#a straight line over the cubes, strafe_height above them
+		ease_radius(get_run_point().length() + strafe_height, delta)
+		dir = get_run_point().normalized()
+	#each hit lands as the flame passes the middle of its share of the run
+	while run_hits < run_hit_count and sweep_progress >= (run_hits + 0.5) / run_hit_count:
+		var cube: Variant = run_cubes[get_run_cube_index(run_hits)]
+		if is_live(cube):
+			hit(cube)
+		run_hits += 1
+	if sweep_progress >= 1.0:
+		sweeping = false
+		run_cubes.clear()
 #endregion
 
 #region - CORE RINGS
@@ -299,12 +452,19 @@ func get_core_ring_radius() -> float:
 #endregion
 
 #region - MOVEMENT
+func get_orbit_radius() -> float:
+	#just outside the corners of the current layer
+	return grid.get_visible_size() * (sqrt(3) / 2) + orbit_margin
+
+func ease_radius(goal: float, delta: float) -> void:
+	radius = lerpf(radius, goal, 1.0 - exp(-radius_smoothing * delta))
+
 func move_toward_dir(goal: Vector3, delta: float, settle: float) -> void:
 	#full speed when far away, easing to a stop `settle` radians from the goal
 	var gap := dir.angle_to(goal)
 	if gap <= settle:
 		return
-	var speed := move_speed * clampf((gap - settle) / maxf(settle, 0.05), 0.0, 1.0)
+	var speed := move_speed * drone_type.move_speed_mult * clampf((gap - settle) / maxf(settle, 0.05), 0.0, 1.0)
 	dir = dir.slerp(goal, minf(1.0, speed * delta / gap))
 
 func apply_separation(delta: float) -> void:
@@ -317,6 +477,13 @@ func apply_separation(delta: float) -> void:
 			var push := (dir - other.dir).normalized()
 			var strength := separation_strength * (1.0 - gap / separation_angle)
 			dir = (dir + push * strength * delta).normalized()
+
+func place_body(on_core: bool, look_point: Vector3, delta: float) -> void:
+	#shrinks on the core, sits at its radius along its direction, and faces what it's attacking
+	var goal_scale := base_model_scale * (core_drone_scale if on_core else 1.0)
+	model.scale = model.scale.lerp(goal_scale, 1.0 - exp(-radius_smoothing * delta))
+	position = dir * radius
+	face(look_point)
 
 func face(world_point: Vector3) -> void:
 	var look_dir := (world_point - global_position).normalized()
@@ -399,9 +566,11 @@ func draw_beam(beam: MeshInstance3D, material: ShaderMaterial, cube: Cube, pulse
 
 func get_beam_end(cube: Cube) -> Vector3:
 	#beams to the core stop inside the black hole's shadow instead of crossing it to the center
-	var center := cube.global_position
 	if not is_core(cube):
-		return center
+		return cube.global_position
+	return get_core_end(cube.global_position)
+
+func get_core_end(center: Vector3) -> Vector3:
 	var outward := global_position - center
 	if outward.length() <= core_tether_end_radius:
 		return center
@@ -412,27 +581,71 @@ func tick_click(delta: float) -> void:
 	if click_timer > 0.0:
 		return
 	click_timer = Drones.get_interval(drone_type)
+	if drone_type.attack_style == DroneTypeData.AttackStyle.CAPSULE:
+		launch_capsules(pick_beam_targets(Drones.get_tether_count()))
+		return
 	#every beam hits its own cube; beams that doubled up on the target hit it again
 	for i in beam_targets.size():
 		if is_valid_cube(beam_targets[i]):
 			hit(beam_targets[i])
-	if drone_type.targeting == DroneTypeData.Targeting.SPREAD:
-		#spreading drones hit once and move on, counting every cube their beams touched as hit
-		var hits := get_spread_hits()
-		for i in beam_targets.size():
-			if is_instance_valid(beam_targets[i]):
-				hits[beam_targets[i].get_instance_id()] = true
-		target = null
 
 func hit(cube: Cube) -> void:
 	var is_crit := Drones.roll_crit()
-	var damage := Drones.get_damage(is_crit)
+	#on the core, numbers pop where each beam meets the black hole, so they don't stack in the middle
+	land_hit(grid, damage_numbers, drone_type, cube, Drones.get_damage(drone_type, is_crit), is_crit, get_beam_end(cube))
+
+static func land_hit(on_grid: CubeGrid, numbers: DamageNumbers, type: DroneTypeData, cube: Cube, damage: float,
+		is_crit: bool, number_point: Vector3) -> void:
+	#one drone hit: the damage, its number, the type's splash and fire
 	if not cube.take_damage(damage, LiveStats.DamageSource.DRONE):
 		return
-	#on the core, numbers pop where each beam meets the black hole, so they don't stack in the middle
-	damage_numbers.spawn_drone_number(damage, get_beam_end(cube), is_crit, drone_type.number_color, drone_type.crit_number_color)
-	var burn_mult := drone_type.burn_mult
-	if drone_type.splash:
-		grid.apply_splash(cube.grid_pos, damage * GameState.splash_fraction, burn_mult)
-	grid.burn_from_hit(cube, damage, burn_mult)
+	numbers.spawn_drone_number(damage, number_point, is_crit, type.number_color, type.crit_number_color)
+	if type.splash:
+		on_grid.apply_splash(cube.grid_pos, damage * GameState.splash_fraction, type.burn_mult)
+	on_grid.burn_from_hit(cube, damage, type.burn_mult)
+#endregion
+
+#region - CAPSULES
+func launch_capsules(targets: Array[Cube]) -> void:
+	#one capsule per tether, a moment apart; each rolls its own crit now and lands its hit when it bursts
+	var effects := grid.get_effects_root()
+	var center := effects.to_local(grid.global_position)
+	for i in targets.size():
+		var cube := targets[i]
+		var is_crit := Drones.roll_crit()
+		var damage := Drones.get_damage(drone_type, is_crit)
+		var shot := CAPSULE_SCENE.instantiate() as CapsuleShot
+		effects.add_child(shot)
+		var start := effects.to_local(global_position)
+		var end := effects.to_local(get_burst_point(cube))
+		shot.launch(start, end, end - center, make_capsule_impact(grid, damage_numbers, drone_type, cube, damage, is_crit),
+			i * capsule_stagger)
+
+func get_burst_point(cube: Cube) -> Vector3:
+	#just outside the cube, where a line from its center to the drone leaves it (or where a beam would meet
+	#the core). Worked out in grid space, where the cube's faces line up with the axes
+	if is_core(cube):
+		return get_beam_end(cube)
+	var toward := (position - cube.position).normalized()
+	var widest := maxf(absf(toward.x), maxf(absf(toward.y), absf(toward.z)))
+	var leave := CubeGrid.CUBE_SPACING * 0.5 / maxf(widest, 0.01)
+	return (get_parent() as Node3D).to_global(cube.position + toward * (leave + capsule_burst_offset))
+
+static func make_capsule_impact(on_grid: CubeGrid, numbers: DamageNumbers, type: DroneTypeData, cube: Cube,
+		damage: float, is_crit: bool) -> Callable:
+	#what a capsule does when it bursts. Made in a static function so it holds no drone, and still lands if
+	#its drone is sold mid-flight. If its cube broke first, the blast still splashes the cubes around it;
+	#if the grid was rebuilt (Restart, Abandon, a new run), it does nothing
+	#the cube is held weakly, so a cube freed in flight (Restart, a new layer) reads as null instead of an error
+	var struck: WeakRef = weakref(cube)
+	var grid_pos := cube.grid_pos
+	var generation := on_grid.grid_generation
+	return func(burst_point: Vector3) -> void:
+		if not is_instance_valid(on_grid) or on_grid.grid_generation != generation:
+			return
+		var still_there: Variant = struck.get_ref()
+		if is_live(still_there):
+			land_hit(on_grid, numbers, type, still_there, damage, is_crit, burst_point)
+		elif type.splash:
+			on_grid.apply_splash(grid_pos, damage * GameState.splash_fraction, type.burn_mult)
 #endregion

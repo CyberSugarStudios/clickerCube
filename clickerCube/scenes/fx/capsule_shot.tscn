@@ -1,0 +1,73 @@
+[gd_scene format=3 uid="uid://cavhm2lt1i2m"]
+
+[ext_resource type="Script" uid="uid://jyjh7qe4kv1l" path="res://scripts/fx/capsule_shot.gd" id="1_g8w5p"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_yfan6"]
+albedo_color = Color(1, 0.85, 0.25, 1)
+metallic = 0.4
+roughness = 0.35
+emission_enabled = true
+emission = Color(1, 0.6, 0.1, 1)
+emission_energy_multiplier = 1.2
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_8bae4"]
+radius = 0.055
+height = 0.24
+radial_segments = 12
+rings = 4
+
+[sub_resource type="Gradient" id="Gradient_eftmv"]
+offsets = PackedFloat32Array(0, 0.45, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0.75, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_fxtqo"]
+gradient = SubResource("Gradient_eftmv")
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(0.5, 0)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_0iaqm"]
+transparency = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = SubResource("GradientTexture2D_fxtqo")
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="QuadMesh" id="QuadMesh_385k4"]
+material = SubResource("StandardMaterial3D_0iaqm")
+size = Vector2(0.1, 0.1)
+
+[sub_resource type="Curve" id="Curve_c0mwr"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.15), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="Gradient" id="Gradient_5tem4"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(1, 0.92, 0.55, 0.9, 1, 0.55, 0.12, 0.6, 0.5, 0.45, 0.4, 0)
+
+[node name="CapsuleShot" type="Node3D" unique_id=367608686]
+script = ExtResource("1_g8w5p")
+
+[node name="Body" type="MeshInstance3D" parent="." unique_id=443701371]
+material_override = SubResource("StandardMaterial3D_yfan6")
+cast_shadow = 0
+mesh = SubResource("CapsuleMesh_8bae4")
+
+[node name="Trail" type="CPUParticles3D" parent="." unique_id=287371019]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.12, 0)
+emitting = false
+amount = 24
+lifetime = 0.22
+mesh = SubResource("QuadMesh_385k4")
+direction = Vector3(0, -1, 0)
+spread = 12.0
+gravity = Vector3(0, 0, 0)
+initial_velocity_min = 0.1
+initial_velocity_max = 0.3
+scale_amount_curve = SubResource("Curve_c0mwr")
+color_ramp = SubResource("Gradient_5tem4")

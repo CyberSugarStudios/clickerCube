@@ -408,7 +408,7 @@ horizontal_scroll_mode = 0
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="DroneMenu" type="Control" parent="UI" unique_id=1304637037 node_paths=PackedStringArray("shop_panel")]
+[node name="DroneMenu" type="Control" parent="UI" unique_id=1304637037 node_paths=PackedStringArray("shop_panel", "click_through")]
 visible = false
 anchors_preset = 15
 anchor_right = 1.0
@@ -417,6 +417,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("36_drnmn")
 shop_panel = NodePath("../ShopPanel")
+click_through = [NodePath("../ShopPanel/ShopLayout/BulkBar")]
 
 [node name="GalaxyScreen" parent="UI" unique_id=1617890461 instance=ExtResource("7_tipki")]
 visible = false

@@ -7,7 +7,7 @@
 script = ExtResource("1_fc65n")
 id = &"drone_splash"
 display_name = "Explosive Drones"
-description = "Unlocks Explosive Drones: they attack more slowly, but each hit also damages every touching cube. They go after the cube with the most HP around it."
+description = "Unlocks Explosive Drones: they fire capsules that burst on impact, hitting 2.5x as hard and damaging every touching cube, but attack more slowly. They go after the cube with the most HP around it."
 tier = 9
 cost = 6
 prereqs = Array[ExtResource("1_fc65n")]([ExtResource("2_trite")])

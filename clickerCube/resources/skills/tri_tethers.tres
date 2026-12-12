@@ -7,7 +7,7 @@
 script = ExtResource("1_trite")
 id = &"tri_tethers"
 display_name = "Tri-Tethers"
-description = "Each drone fires a third tether at another cube touching its target."
+description = "Each drone fires a third tether at another cube touching its target (Explosive: a third capsule; Incendiary: one more cube per run)."
 tier = 8
 cost = 5
 prereqs = Array[ExtResource("1_trite")]([ExtResource("2_fiery")])

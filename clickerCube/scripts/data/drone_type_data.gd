@@ -3,11 +3,17 @@ class_name DroneTypeData
 #one kind of drone in the shop's Drones menu: what it costs next to a Basic Drone, how it hits, and what it
 #goes after. Every type shares the Drone Damage and Drone Click Rate upgrades, tethers and crits
 
-##how a drone picks its next cube
+##how a drone picks its next cube (Flame drones make strafing runs instead, see AttackStyle)
 ##NEAREST: the closest cube no other drone is on, hit until it breaks.
-##SPREAD: hit once, then the closest cube that isn't on fire, preferring ones its type hasn't hit yet in this layer.
+##SPREAD: the closest cube that isn't burning and no other fire-setting drone is on, else the closest cube.
 ##HEAVIEST: the cube with the most HP counting the cubes around it, hit until it breaks
 enum Targeting { NEAREST, SPREAD, HEAVIEST }
+##how a drone attacks
+##BEAM: lightning tethers, one per tether perk, that latch on before each hit.
+##FLAME: strafing runs with a flamethrower over a row of cubes, one more than its tethers, hitting each
+##cube it passes over. Rows with cubes that aren't burning (and no other fire drone is headed for) come first.
+##CAPSULE: a capsule per tether that arcs to the cube and bursts, landing its hit when it does
+enum AttackStyle { BEAM, FLAME, CAPSULE }
 
 @export var id: StringName
 @export var display_name: String
@@ -19,11 +25,19 @@ enum Targeting { NEAREST, SPREAD, HEAVIEST }
 @export var price_mult: float = 1.0
 ##its time between attacks next to a Basic Drone's (1.5 = a third fewer attacks)
 @export var interval_mult: float = 1.0
+##its damage per hit next to a Basic Drone's; its splash scales with it
+@export var damage_mult: float = 1.0
+##how fast it flies between cubes next to a Basic Drone
+@export var move_speed_mult: float = 1.0
+##its attack timer keeps running while it flies to a new cube, so it attacks as soon as it latches on
+##instead of losing the flight time
+@export var attacks_in_flight: bool = false
 ##its hits and their splash set cubes on fire at this share of a click's burn (0 = no fire)
 @export var burn_mult: float = 0.0
 ##each hit also damages every touching cube, at your splash strength
 @export var splash: bool = false
 @export var targeting: Targeting = Targeting.NEAREST
+@export var attack_style: AttackStyle = AttackStyle.BEAM
 @export var body_color: Color = Color(0.6, 0.62, 0.65)
 @export var beam_color: Color = Color(0.2, 0.9, 1.0)
 ##the color of its damage numbers

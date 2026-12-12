@@ -7,7 +7,7 @@
 script = ExtResource("1_dltth")
 id = &"dual_tethers"
 display_name = "Dual Tethers"
-description = "Each drone fires a second tether at a cube touching its target. With no touching cube, both tethers hit the target."
+description = "Each drone fires a second tether at a cube touching its target. With no touching cube, both tethers hit the target. Explosive Drones fire a second capsule, and Incendiary strafing runs cross one more cube."
 tier = 6
 cost = 3
 prereqs = Array[ExtResource("1_dltth")]([ExtResource("2_incen")])

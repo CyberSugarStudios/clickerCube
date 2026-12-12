@@ -2,11 +2,14 @@ extends Control
 class_name DroneMenu
 #the shop's Drones menu, opened by the Drones button: a section for each drone type, to buy or sell it, beside
 #the shop. While it's open this clear layer covers the screen, so a click anywhere off the menu closes it
-#without reaching the cube or the shop under it. Buying and selling follow the shop's bulk setting
+#without reaching the cube or the shop under it, except on the click_through controls (the bulk bar), which
+#take the click and leave the menu open. Buying and selling follow the shop's bulk setting
 
 #region - EXPORTS
 ##the menu opens just left of this
 @export var shop_panel: Control
+##clicks on these reach them instead of closing the menu (the shop's x1/x5/x10/Max bar)
+@export var click_through: Array[Control] = []
 @export var gap: float = 8.0
 @export var menu_width: float = 330.0
 @export var title_font_size: int = 18
@@ -187,6 +190,14 @@ func get_count_text(count: int) -> String:
 	#" x5" when a press buys or sells more than one
 	return " x%d" % count if count != 1 else ""
 #endregion
+
+func _has_point(point: Vector2) -> bool:
+	#the layer has a hole over each click-through control, so clicks (and hovers) there reach it
+	var screen_point := get_global_transform() * point
+	for control in click_through:
+		if is_instance_valid(control) and control.is_visible_in_tree() and control.get_global_rect().has_point(screen_point):
+			return false
+	return Rect2(Vector2.ZERO, size).has_point(point)
 
 func _gui_input(event: InputEvent) -> void:
 	#a click off the menu (on this clear layer) closes it; the mouse wheel doesn't

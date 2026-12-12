@@ -1,0 +1,115 @@
+[gd_scene format=3 uid="uid://74hup3ri5mqw"]
+
+[ext_resource type="Script" uid="uid://sf7auti0a6db" path="res://scripts/fx/blast.gd" id="1_spy50"]
+
+[sub_resource type="Gradient" id="Gradient_wrqrk"]
+offsets = PackedFloat32Array(0, 0.3, 0.65, 1)
+colors = PackedColorArray(1, 1, 0.92, 1, 1, 0.86, 0.3, 1, 1, 0.45, 0.08, 0.75, 0.7, 0.15, 0.02, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_hrvel"]
+gradient = SubResource("Gradient_wrqrk")
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(0.5, 0)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_v78sa"]
+transparency = 1
+cull_mode = 2
+shading_mode = 0
+albedo_texture = SubResource("GradientTexture2D_hrvel")
+billboard_mode = 1
+billboard_keep_scale = true
+
+[sub_resource type="QuadMesh" id="QuadMesh_3o77j"]
+size = Vector2(0.55, 0.55)
+
+[sub_resource type="Gradient" id="Gradient_srxma"]
+offsets = PackedFloat32Array(0, 0.5, 0.76, 1)
+colors = PackedColorArray(1, 0.85, 0.45, 0, 1, 0.85, 0.45, 0, 1, 0.75, 0.3, 1, 1, 0.5, 0.15, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_xkb3u"]
+gradient = SubResource("Gradient_srxma")
+width = 128
+height = 128
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(0.5, 0)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_rhspr"]
+transparency = 1
+cull_mode = 2
+shading_mode = 0
+albedo_color = Color(1, 1, 1, 0.9)
+albedo_texture = SubResource("GradientTexture2D_xkb3u")
+billboard_mode = 1
+billboard_keep_scale = true
+
+[sub_resource type="QuadMesh" id="QuadMesh_8o8if"]
+size = Vector2(0.5, 0.5)
+
+[sub_resource type="Gradient" id="Gradient_mk73j"]
+offsets = PackedFloat32Array(0, 0.45, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0.75, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_rxjc6"]
+gradient = SubResource("Gradient_mk73j")
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(0.5, 0)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_row2m"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = SubResource("GradientTexture2D_rxjc6")
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="QuadMesh" id="QuadMesh_h56nj"]
+material = SubResource("StandardMaterial3D_row2m")
+size = Vector2(0.07, 0.07)
+
+[sub_resource type="Curve" id="Curve_ukgl3"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.2), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="Gradient" id="Gradient_vqp57"]
+offsets = PackedFloat32Array(0, 0.4, 1)
+colors = PackedColorArray(1, 0.97, 0.7, 1, 1, 0.7, 0.15, 1, 0.9, 0.25, 0.05, 0)
+
+[node name="Blast" type="Node3D" unique_id=1427930045]
+script = ExtResource("1_spy50")
+
+[node name="Flash" type="MeshInstance3D" parent="." unique_id=1720534088]
+material_override = SubResource("StandardMaterial3D_v78sa")
+cast_shadow = 0
+mesh = SubResource("QuadMesh_3o77j")
+
+[node name="Ring" type="MeshInstance3D" parent="." unique_id=1759980736]
+material_override = SubResource("StandardMaterial3D_rhspr")
+cast_shadow = 0
+mesh = SubResource("QuadMesh_8o8if")
+
+[node name="Sparks" type="CPUParticles3D" parent="." unique_id=1280001325]
+emitting = false
+amount = 16
+lifetime = 0.45
+one_shot = true
+explosiveness = 1.0
+mesh = SubResource("QuadMesh_h56nj")
+direction = Vector3(0, 1, 0)
+spread = 180.0
+gravity = Vector3(0, -2.5, 0)
+initial_velocity_min = 2.0
+initial_velocity_max = 4.0
+damping_min = 5.0
+damping_max = 7.0
+scale_amount_min = 0.8
+scale_amount_max = 1.4
+scale_amount_curve = SubResource("Curve_ukgl3")
+color_ramp = SubResource("Gradient_vqp57")

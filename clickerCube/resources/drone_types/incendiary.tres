@@ -7,11 +7,14 @@
 script = ExtResource("1_dtype")
 id = &"incendiary"
 display_name = "Incendiary Drone"
-description = "Burns what it hits (half a click's fire), then moves on to cubes that aren't burning yet. Its extra beams look for them too."
+description = "Strafes rows of cubes that aren't burning with a flamethrower, setting each one it hits on fire (half a click's burn). Runs cross one cube more than your tethers."
 required_skill = ExtResource("2_incen")
 price_mult = 1.5
 burn_mult = 0.5
+move_speed_mult = 3.0
+attacks_in_flight = true
 targeting = 1
+attack_style = 1
 body_color = Color(0.86, 0.4, 0.18, 1)
 beam_color = Color(1, 0.32, 0.08, 1)
 number_color = Color(1, 0.55, 0.15, 1)
