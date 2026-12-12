@@ -2,7 +2,7 @@ extends ConfirmationDialog
 class_name ExchangeDialog
 #the galaxy's Exchange button: trades Core Shards of one color for another, CoreShards.EXCHANGE_RATE to 1.
 #Pick a color to give and one to get, then slide how many to get. It stays open after each trade, so several
-#can be made in a row; Close returns to the galaxy
+#can be made in a row; Close, or a click anywhere off it, returns to the galaxy
 
 #region - EXPORTS
 @export var color_button_size: Vector2 = Vector2(132.0, 40.0)
@@ -25,6 +25,8 @@ var receive_labels: Array[Label] = []
 var slider: HSlider
 var trade_label: Label
 var after_label: Label
+#a clear cover over the galaxy while this is open; a click on it closes this without reaching the perks under it
+var click_catcher: Control
 #endregion
 
 func _ready() -> void:
@@ -53,8 +55,23 @@ func _ready() -> void:
 	after_label = make_label("", faded_color)
 	layout.add_child(after_label)
 	confirmed.connect(_on_confirmed)
+	add_click_catcher()
 
 #region - LAYOUT
+func add_click_catcher() -> void:
+	#an exclusive dialog swallows clicks off it before any script sees them, so this one isn't exclusive,
+	#and the cover blocks the galaxy instead
+	exclusive = false
+	click_catcher = Control.new()
+	click_catcher.name = "ExchangeClickCatcher"
+	click_catcher.set_anchors_preset(Control.PRESET_FULL_RECT)
+	click_catcher.mouse_filter = Control.MOUSE_FILTER_STOP
+	click_catcher.hide()
+	click_catcher.gui_input.connect(_on_catcher_input)
+	visibility_changed.connect(func() -> void: click_catcher.visible = visible)
+	#the parent is still adding its children; last in line draws over the rest of the galaxy
+	get_parent().add_child.call_deferred(click_catcher)
+
 func make_color_row(heading: String, buttons: Array[Button], labels: Array[Label], on_pressed: Callable) -> HBoxContainer:
 	#"Give" or "Get", then a toggle button per color, only one of which is down at a time
 	var row := HBoxContainer.new()
@@ -180,6 +197,13 @@ func _on_give_pressed(kind: CoreShards.Kind) -> void:
 func _on_get_pressed(kind: CoreShards.Kind) -> void:
 	receive = kind
 	refresh()
+
+func _on_catcher_input(event: InputEvent) -> void:
+	#a click off the dialog closes it (the mouse wheel doesn't)
+	var click := event as InputEventMouseButton
+	if click and click.pressed and click.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
+		click_catcher.accept_event()
+		hide()
 
 func _on_confirmed() -> void:
 	CoreShards.exchange(give, receive, int(slider.value))
