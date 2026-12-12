@@ -10,11 +10,14 @@ signal damaged(amount: float)
 #region - CONSTS
 const BLACK_HOLE_SCENE: PackedScene = preload("res://scenes/black_hole.tscn")
 const BURN_GLOW_COLOR := Color(1.0, 0.35, 0.05, 0.45)
+#gems are bright and colored already, so theirs is stronger: enough to turn any gem orange
+const GEM_BURN_GLOW_COLOR := Color(1.0, 0.5, 0.0, 0.8)
 #endregion
 
 #region - STATIC
-#one glow shared by every burning cube, drawn over its normal material
+#one glow shared by every burning cube, drawn over its normal material, and a stronger one for gems
 static var burn_overlay: StandardMaterial3D
+static var gem_burn_overlay: StandardMaterial3D
 #endregion
 
 #region - EXPORTS
@@ -77,16 +80,33 @@ func become_black_hole() -> void:
 
 func set_burning(value: bool) -> void:
 	#burning cubes glow orange on top of their own material
-	mesh.material_overlay = get_burn_overlay() if value else null
+	if not value:
+		mesh.material_overlay = null
+	elif cube_type and cube_type.family == CubeTypeData.Family.GEM:
+		mesh.material_overlay = get_gem_burn_overlay()
+	else:
+		mesh.material_overlay = get_burn_overlay()
 
 static func get_burn_overlay() -> StandardMaterial3D:
 	if burn_overlay == null:
-		burn_overlay = StandardMaterial3D.new()
-		burn_overlay.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		burn_overlay.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		burn_overlay.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		burn_overlay.albedo_color = BURN_GLOW_COLOR
+		burn_overlay = make_burn_overlay(BURN_GLOW_COLOR)
 	return burn_overlay
+
+static func get_gem_burn_overlay() -> StandardMaterial3D:
+	if gem_burn_overlay == null:
+		gem_burn_overlay = make_burn_overlay(GEM_BURN_GLOW_COLOR)
+	return gem_burn_overlay
+
+static func make_burn_overlay(color: Color) -> StandardMaterial3D:
+	var overlay := StandardMaterial3D.new()
+	overlay.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	overlay.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	overlay.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	overlay.albedo_color = color
+	#see-through cubes (gems) are sorted with their glow by distance, which is a tie for the same cube, so
+	#the glow was sometimes drawn under the gem and flickered. A higher priority always draws it after
+	overlay.render_priority = 1
+	return overlay
 
 func take_damage(amount: float, source: LiveStats.DamageSource) -> bool:
 	#the cube takes damage unless it is already broken. source says what hit it,

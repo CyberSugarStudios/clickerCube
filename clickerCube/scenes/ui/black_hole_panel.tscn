@@ -15,6 +15,7 @@
 [ext_resource type="Resource" uid="uid://h1ok5eqjbr0r" path="res://resources/upgrades/gem_chance.tres" id="13_gemch"]
 [ext_resource type="Resource" uid="uid://8hldbfpec7s7" path="res://resources/upgrades/bounty_payout.tres" id="14_bntpy"]
 [ext_resource type="Resource" uid="uid://ripcb77xyvto" path="res://resources/upgrades/tithe_rate.tres" id="15_tithe"]
+[ext_resource type="Resource" uid="uid://l1td5jn6hbei" path="res://resources/upgrades/explosion_damage.tres" id="16_exdmg"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bhpnl"]
 bg_color = Color(0.03, 0, 0.07, 0.96)
@@ -38,7 +39,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_bhpsc")
-raise_cap_upgrades = Array[ExtResource("2_updat")]([ExtResource("3_crits"), ExtResource("4_splsh"), ExtResource("9_drspd"), ExtResource("6_offln"), ExtResource("8_exchn"), ExtResource("5_radus"), ExtResource("10_brndm"), ExtResource("11_brntm"), ExtResource("12_brnsp"), ExtResource("7_metal"), ExtResource("13_gemch"), ExtResource("14_bntpy"), ExtResource("15_tithe")])
+raise_cap_upgrades = Array[ExtResource("2_updat")]([ExtResource("3_crits"), ExtResource("4_splsh"), ExtResource("9_drspd"), ExtResource("6_offln"), ExtResource("8_exchn"), ExtResource("16_exdmg"), ExtResource("5_radus"), ExtResource("10_brndm"), ExtResource("11_brntm"), ExtResource("12_brnsp"), ExtResource("7_metal"), ExtResource("13_gemch"), ExtResource("14_bntpy"), ExtResource("15_tithe")])
 
 [node name="Dim" type="ColorRect" parent="." unique_id=767296761]
 layout_mode = 1

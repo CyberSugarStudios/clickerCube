@@ -10,9 +10,10 @@ class_name DroneTypeData
 enum Targeting { NEAREST, SPREAD, HEAVIEST }
 ##how a drone attacks
 ##BEAM: lightning tethers, one per tether perk, that latch on before each hit.
-##FLAME: a flamethrower with a stream per tether. While cubes aren't burning, each attack is a strafing run over
-##rows of them (side by side, one per stream), turning over the edges; each stream's hit is shared across the run,
-##but every cube burns as if hit in full (see StrafeRuns). Once everything burns, it flames one cube nonstop.
+##FLAME: a flamethrower with a stream per tether that never stops attacking: each stream deals the type's hit
+##times Burn Damage every second to the cube under it, with no crits, and sets each cube it reaches on fire.
+##While cubes aren't burning it flies strafing runs over rows of them back to back (side by side, one per stream,
+##turning over the edges; see StrafeRuns), as long as fire rate allows. Once everything burns, it holds one cube.
 ##CAPSULE: a capsule per tether that arcs to the cube and bursts, landing its hit when it does
 enum AttackStyle { BEAM, FLAME, CAPSULE }
 
@@ -24,10 +25,13 @@ enum AttackStyle { BEAM, FLAME, CAPSULE }
 @export var required_skill: SkillNodeData
 ##its price next to a Basic Drone's; all types share one price curve that rises with every drone owned
 @export var price_mult: float = 1.0
-##its time between attacks next to a Basic Drone's (1.5 = a third fewer attacks)
+##its time between attacks next to a Basic Drone's (2 = half as many attacks). Flame drones don't wait between
+##attacks; theirs only sets how far a strafing run reaches
 @export var interval_mult: float = 1.0
 ##its damage per hit next to a Basic Drone's; its splash scales with it
 @export var damage_mult: float = 1.0
+##its hit also scales with Explosion Damage, at this share of it (0 = not at all; Explosive Drones: half)
+@export var explosion_share: float = 0.0
 ##how fast it flies between cubes next to a Basic Drone
 @export var move_speed_mult: float = 1.0
 ##its attack timer keeps running while it flies to a new cube, so it attacks as soon as it latches on

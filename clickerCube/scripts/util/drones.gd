@@ -150,9 +150,17 @@ static func get_interval(type: DroneTypeData) -> float:
 	return GameState.drone_click_interval * type.interval_mult
 
 static func get_damage(type: DroneTypeData, is_crit: bool = false) -> float:
-	#one beam's hit for this type (Explosive Drones hit harder)
+	#one hit (beam or capsule) for this type: a Basic Drone's is your click damage times Drone Damage, and an
+	#Explosive Drone's is that times half your Explosion Damage
 	var damage := GameState.click_damage * GameState.drone_damage_mult * type.damage_mult
+	if type.explosion_share > 0.0:
+		damage *= GameState.explosion_damage_mult * type.explosion_share
 	return damage * get_crit_mult() if is_crit else damage
+
+static func get_flame_dps(type: DroneTypeData) -> float:
+	#what one flame stream deals each second to the cube under it: the type's hit times Burn Damage. Flames
+	#never crit
+	return get_damage(type) * GameState.burn_dps_fraction
 
 static func roll_crit() -> bool:
 	#drones only crit with Mercenary Contracts, at half your crit chance
@@ -168,18 +176,24 @@ static func get_strafe_length() -> int:
 	return floori(STRAFE_CUBES * speed + 0.001)
 
 static func get_average_damage(type: DroneTypeData) -> float:
-	#the average damage of one attack including crits and every tether's hit (beam, capsule or flame stream; a
-	#strafing run shares each stream's hit across its cubes), for offline earnings
+	#the average damage of one attack including crits and every tether's hit (beam or capsule)
 	var damage := get_damage(type)
 	if GameState.has_skill(GameState.MERC_CONTRACTS_SKILL):
 		damage *= 1.0 + GameState.crit_chance * GameState.MERC_CRIT_SHARE * (get_crit_mult() - 1.0)
 	return damage * get_tether_count()
 
+static func get_type_dps(type: DroneTypeData) -> float:
+	#what one drone of this type deals per second on average, every tether included (not splash or fire).
+	#Flame drones count their streams as always on, as they are once everything burns
+	if type.attack_style == DroneTypeData.AttackStyle.FLAME:
+		return get_flame_dps(type) * get_tether_count()
+	return get_average_damage(type) / get_interval(type)
+
 static func get_dps() -> float:
-	#what all your drones deal per second on average, crits and every hit included (not splash or fire)
+	#what all your drones deal per second on average, for the Stats panel and offline earnings
 	var dps := 0.0
 	for type in TYPES:
-		dps += get_owned(type) * get_average_damage(type) / get_interval(type)
+		dps += get_owned(type) * get_type_dps(type)
 	return dps
 #endregion
 

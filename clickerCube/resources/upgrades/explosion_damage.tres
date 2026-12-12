@@ -11,4 +11,7 @@ base_cost = 300.0
 cost_growth = 1.35
 effect_per_level = 2.0
 required_skill = ExtResource("1_fq1q7")
+level_caps = Array[int]([10, 16, 22])
+raise_costs = Array[int]([5, 12])
+cap_labels = Array[String](["x25", "x37", "x49"])
 metadata/_custom_type_script = "uid://bq12hl8w5hnj5"

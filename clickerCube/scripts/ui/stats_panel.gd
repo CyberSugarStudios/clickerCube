@@ -226,7 +226,12 @@ func add_drone_stats() -> void:
 	else:
 		#with more than one type, a row each: how many, and how often each one attacks
 		for type in Drones.TYPES:
-			if Drones.get_owned(type) > 0:
+			if Drones.get_owned(type) == 0:
+				continue
+			if type.attack_style == DroneTypeData.AttackStyle.FLAME:
+				add("  %ss" % type.display_name, "%d, nonstop" % Drones.get_owned(type),
+					"How many you own; their flames never stop. " + type.description)
+			else:
 				add("  %ss" % type.display_name, "%d at %s/s" % [Drones.get_owned(type), trim(1.0 / Drones.get_interval(type))],
 					"How many you own, and attacks per second for each. " + type.description)
 	var tethers := Drones.get_tether_count()
@@ -235,18 +240,19 @@ func add_drone_stats() -> void:
 			+ "and side-by-side flame streams for each Incendiary Drone.")
 	if Drones.get_owned(Drones.INCENDIARY) > 0:
 		add("Incendiary strafe", "%d cubes" % Drones.get_strafe_length(),
-			"Cubes each Incendiary strafing run reaches: 3, times your Drone Click Rate speed-up. Each flame stream's "
-				+ "hit is shared across them, but every cube burns as if hit in full.")
+			"Cubes each Incendiary strafing run reaches: 3, times your Drone Click Rate speed-up. Every one catches fire.")
 	add("Damage per hit", num(Drones.get_damage(Drones.BASIC)), "A Basic Drone's beam.")
-	for type in Drones.TYPES:
-		if Drones.get_owned(type) > 0 and not is_equal_approx(type.damage_mult, 1.0):
-			add("  %s hit" % type.display_name.trim_suffix(" Drone"), num(Drones.get_damage(type)),
-				"%s times a Basic Drone's." % trim(type.damage_mult))
+	if Drones.get_owned(Drones.EXPLOSIVE) > 0:
+		add("  Explosive hit", num(Drones.get_damage(Drones.EXPLOSIVE)),
+			"A Basic Drone's hit times half your Explosion Damage (x%s)." % trim(GameState.explosion_damage_mult))
+	if Drones.get_owned(Drones.INCENDIARY) > 0:
+		add("  Incendiary flame", "%s/s" % num(Drones.get_flame_dps(Drones.INCENDIARY)),
+			"Each flame stream, to the cube under it: a Basic Drone's hit times your Burn Damage, every second. No crits.")
 	if GameState.has_skill(GameState.MERC_CONTRACTS_SKILL):
-		add("Crit chance", pct(GameState.crit_chance * GameState.MERC_CRIT_SHARE), "Mercenary Contracts.")
+		add("Crit chance", pct(GameState.crit_chance * GameState.MERC_CRIT_SHARE), "Mercenary Contracts. Incendiary flames never crit.")
 		add("Crit damage", mult(Drones.get_crit_mult()))
 	add("Drone damage per second", num(Drones.get_dps()),
-		"What all your drones deal on average, crits and every hit included (not splash or fire).")
+		"What all your drones deal on average, crits and every hit and flame included (not splash or fire).")
 
 func add_income_stats() -> void:
 	start_section("Income")
@@ -289,7 +295,8 @@ func add_fire_stats() -> void:
 	if not is_source_unlocked(LiveStats.DamageSource.BURN):
 		return
 	start_section("Fire")
-	add("Burn damage", "%s of hit/s" % pct(GameState.burn_dps_fraction), "Drone fires burn at half strength.")
+	add("Burn damage", "%s of hit/s" % pct(GameState.burn_dps_fraction),
+		"Drone fires burn at half strength. Incendiary flames deal this share of a Basic Drone's hit every second.")
 	add("Burn time", "%s s" % trim(GameState.burn_duration))
 	add("Spread chance", pct(GameState.burn_spread_chance), "Each burn tick, to one touching block.")
 
