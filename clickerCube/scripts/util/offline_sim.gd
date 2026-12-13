@@ -23,8 +23,8 @@ const CAPSULE_KILLING_SHARE: float = 0.45
 const STRAFE_SECONDS_PER_CUBE: float = 0.2
 const STRAFE_TRAVEL_SECONDS: float = 0.15
 #the share of Merchant Drones' ladder steps that pay off: they lose time flying between cubes, and other drones
-#chip or break the cubes they're working on before they finish
-const MERCHANT_YIELD: float = 0.5
+#break cubes before the Merchants get to them
+const MERCHANT_YIELD: float = 0.7
 #fires that spread more than they die out still can't outnumber this many times the ones lit
 const MAX_SPREAD_MULT: float = 20.0
 #how long Auto-Continue waits between runs
@@ -38,7 +38,6 @@ class Result:
 	var seconds: float = 0.0
 	var drone_credits: float = 0.0
 	var tithe_credits: float = 0.0
-	var zealot_credits: float = 0.0
 	var shards: Array[int] = [0, 0, 0]
 	var runs_finished: int = 0
 	var layers_cleared: int = 0
@@ -52,7 +51,7 @@ class Result:
 	var run_seed: int = 0
 
 	func get_credits() -> float:
-		return drone_credits + tithe_credits + zealot_credits
+		return drone_credits + tithe_credits
 
 	func has_progress() -> bool:
 		return runs_finished > 0 or layers_cleared > 0 or layer_progress > 0.0
@@ -104,6 +103,8 @@ static func simulate(grid: CubeGrid, seconds: float) -> Result:
 	for _i in MAX_LAYERS:
 		@warning_ignore("integer_division")
 		var layer := get_layer(grid, mix, result.grid_size / 2, result.layer)
+		if result.layer == 0 and result.grid_size >= get_max_grid_size(result.run_number):
+			add_zealots(layer)
 		var tithe := layer.get_average_value() * GameState.tithe_rate
 		var layer_time := get_layer_time(layer)
 		var needed := layer_time * (1.0 - done)
@@ -125,7 +126,7 @@ static func simulate(grid: CubeGrid, seconds: float) -> Result:
 				#run 1 grows from a single cube to its full size
 				result.grid_size += 2
 			else:
-				finish_run(grid, mix, result)
+				finish_run(result)
 				time_left -= RUN_GAP_SECONDS
 			@warning_ignore("integer_division")
 			result.layer = result.grid_size / 2
@@ -133,12 +134,9 @@ static func simulate(grid: CubeGrid, seconds: float) -> Result:
 			break
 	return result
 
-static func finish_run(grid: CubeGrid, mix: Mix, result: Result) -> void:
-	#the core broke: the run pays its Core Shards (Zealot Drones dive in for theirs, and a share of the core's
-	#worth) and the next one starts in a random black hole, as with Auto-Continue
-	@warning_ignore("integer_division")
-	var core_value := grid.get_cube_credits(result.grid_size / 2) * mix.core_value_mult
-	result.zealot_credits += core_value * Drones.ZEALOT_CREDIT_SHARE * Drones.get_owned(Drones.ZEALOT)
+static func finish_run(result: Result) -> void:
+	#the core broke: the run pays its Core Shards (with one for each Zealot Drone) and the next one starts in a
+	#random black hole, as with Auto-Continue
 	var paid := CoreShards.get_mix(result.run_number, result.run_lean, result.run_seed)
 	for kind in paid.size():
 		result.shards[kind] += paid[kind]
@@ -263,30 +261,35 @@ static func get_layer(grid: CubeGrid, mix: Mix, half: int, layer_index: int) -> 
 	return layer
 
 static func add_merchants(grid: CubeGrid, layer: Layer, plain_hp: float, plain_value: float) -> void:
-	#Merchant Drones walk cubes up the ladder while the layer lasts, each beam taking one cube as far as it can
-	#(to Diamond, then the next). Those cubes get tougher and worth more
+	#Merchant Drones raise the layer a step at a time while it lasts: all their beams stack on one cube, every
+	#plain one first, then every Copper one and on. Those cubes get tougher and worth more
 	var beams := Drones.get_owned(Drones.MERCHANT) * Drones.get_tether_count()
 	if beams <= 0:
 		return
-	var time := get_layer_time(layer) - LAYER_OVERHEAD
-	var ladder := GameState.CUBE_LADDER
-	var turned := 0
-	while time > 0.0 and turned < layer.count:
-		var step := 0
-		while step < ladder.size() and time >= Drones.get_merchant_step_time(step):
-			time -= Drones.get_merchant_step_time(step)
-			step += 1
-		if step == 0:
+	var beam_time := (get_layer_time(layer) - LAYER_OVERHEAD) * beams
+	var hp_gain := 0.0
+	var value_gain := 0.0
+	var below: CubeTypeData = null
+	for reached in GameState.CUBE_LADDER:
+		var cost := Drones.get_merchant_step_time(GameState.CUBE_LADDER.find(reached))
+		var cubes := minf(beam_time / cost, layer.count)
+		if cubes <= 0.0:
 			break
-		var reached := ladder[step - 1]
-		var cubes := mini(beams, layer.count - turned)
-		layer.hp += plain_hp * (GameState.get_type_hp_mult(reached) - 1.0) * cubes * MERCHANT_YIELD
-		layer.merchant_value += plain_value * (get_value_mult(grid, reached) - 1.0) * cubes * MERCHANT_YIELD
-		turned += cubes
-		if step < ladder.size():
+		hp_gain += cubes * (get_hp_mult(reached) - get_hp_mult(below))
+		value_gain += cubes * (get_value_mult(grid, reached) - get_value_mult(grid, below))
+		beam_time -= cubes * cost
+		below = reached
+		if cubes < layer.count:
 			break
+	layer.hp += plain_hp * hp_gain * MERCHANT_YIELD
+	layer.merchant_value = plain_value * value_gain * MERCHANT_YIELD
 	layer.type_value += layer.merchant_value
 	layer.cube_hp = layer.hp / layer.count
+
+static func add_zealots(layer: Layer) -> void:
+	#Zealot Drones dive into the run's core as soon as it's exposed, each taking a share of its HP
+	var share := minf(Drones.get_owned(Drones.ZEALOT) * Drones.ZEALOT_CORE_DAMAGE, 1.0)
+	layer.blast_damage += layer.hp * share
 #endregion
 
 #region - DAMAGE

@@ -7,7 +7,7 @@
 script = ExtResource("1_skill")
 id = &"zealot_drone"
 display_name = "Zealot Drone"
-description = "Unlocks Zealot Drones: they hit like Basic Drones, and when a run's core breaks they fly into the black hole, each adding 1 Core Shard and a quarter of the core's worth in credits. They return for the next run."
+description = "Unlocks Zealot Drones: they hit like Basic Drones, and once a run's core is exposed they dive into the black hole, each dealing 1% of its max HP and adding 1 Core Shard to the run. They return for the next run."
 faction = 1
 tier = 6
 cost = 5

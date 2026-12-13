@@ -20,8 +20,8 @@ const SELL_REFUND: float = 0.5
 #next step takes (4 s to Copper ... about 100 s Ruby to Diamond, 5 min in all), before Drone Click Rate speeds them up
 const MERCHANT_FIRST_STEP: float = 4.0
 const MERCHANT_STEP_GROWTH: float = 1.5
-#Zealot Drones: each one diving into the black hole pays this share of the core's worth in credits (and +1 Core Shard)
-const ZEALOT_CREDIT_SHARE: float = 0.25
+#Zealot Drones: each one diving into the exposed core deals this share of its max HP (and adds 1 Core Shard to the run)
+const ZEALOT_CORE_DAMAGE: float = 0.01
 #cubes an Incendiary strafing run reaches before Drone Click Rate speeds drones up
 const STRAFE_CUBES: int = 3
 #endregion

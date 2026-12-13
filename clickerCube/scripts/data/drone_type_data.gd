@@ -16,8 +16,8 @@ enum Targeting { NEAREST, SPREAD, HEAVIEST }
 ##While cubes aren't burning it flies strafing runs over rows of them back to back (side by side, one per stream,
 ##turning over the edges; see StrafeRuns), as long as fire rate allows. Once everything burns, it holds one cube.
 ##CAPSULE: a capsule per tether that arcs to the cube and bursts, landing its hit when it does
-##TRANSMUTE: beams that deal no damage, but turn each cube they hold up the Golden Core ladder (plain, Copper and
-##on to Diamond), one step at a time (Merchant Drones)
+##TRANSMUTE: beams that deal no damage, but all hold one cube to turn it up the Golden Core ladder (plain, Copper
+##and on to Diamond), one step at a time. Every beam on a cube speeds it up (Merchant Drones)
 enum AttackStyle { BEAM, FLAME, CAPSULE, TRANSMUTE }
 
 @export var id: StringName
@@ -44,7 +44,8 @@ enum AttackStyle { BEAM, FLAME, CAPSULE, TRANSMUTE }
 @export var burn_mult: float = 0.0
 ##each hit also damages every touching cube, at your splash strength
 @export var splash: bool = false
-##when a run's core breaks, it flies into the black hole for Core Shards and credits, and returns next run (Zealot)
+##once the run's core is exposed, it dives into it for a share of its HP (and a Core Shard), and is gone until a
+##new grid is up (Zealot)
 @export var martyr: bool = false
 @export var targeting: Targeting = Targeting.NEAREST
 @export var attack_style: AttackStyle = AttackStyle.BEAM

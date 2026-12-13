@@ -54,6 +54,9 @@ var player_target: Cube
 var camera_tween: Tween
 var hp_dirty: bool = false
 var burns: Dictionary[Cube, Burn] = {}
+#Merchant Drones: the beam time each cube has had on its current ladder step. Every beam on it adds its own, so
+#tethers and Merchants stack
+var transmute_progress: Dictionary[Cube, float] = {}
 #each layer's mix of cube types as it was made (Motherlode and Merchant Drones update it), for Tithe's average:
 #how many of each type, and how many plain cubes
 var layer_types: Array[Dictionary] = []
@@ -105,6 +108,7 @@ func clear_grid() -> void:
 	cells.clear()
 	shells.clear()
 	burns.clear()
+	transmute_progress.clear()
 	active_layer = -1
 	total_hp = 0.0
 	total_max_hp = 0.0
@@ -119,6 +123,7 @@ func clear_grid() -> void:
 func build_grid(size: int, start_layer: int = -1) -> void:
 	cells.clear()
 	burns.clear()
+	transmute_progress.clear()
 	grid_generation += 1
 	@warning_ignore("integer_division")
 	grid_half = size / 2
@@ -380,6 +385,7 @@ func _on_cube_broken(_credit_reward: float, cube: Cube) -> void:
 	shells[cube.layer].erase(cube)
 	cells.erase(cube.grid_pos)
 	burns.erase(cube)
+	transmute_progress.erase(cube)
 	if cube_explodes(cube):
 		explode_after_delay(cube.grid_pos, grid_generation, cube.layer, get_explosion_radius(cube))
 	apply_motherlode(cube.layer)
@@ -394,7 +400,6 @@ func _on_cube_broken(_credit_reward: float, cube: Cube) -> void:
 		total_hp = 0.0
 		hp_dirty = true
 		if grid_size >= GameState.get_max_grid_size():
-			pay_martyrs(cube)
 			GameState.complete_run()
 		else:
 			grid_size += 2
@@ -406,12 +411,12 @@ func _on_cube_broken(_credit_reward: float, cube: Cube) -> void:
 		hp_dirty = true
 		GameState.set_grid_progress(grid_size, active_layer)
 
-func pay_martyrs(core: Cube) -> void:
-	#Zealot Drones dive into the black hole as the run's core breaks: each pays a share of the core's worth
-	#(their Core Shards are part of the run's own, see GameState.get_run_shards)
-	var zealots := Drones.get_owned(Drones.ZEALOT)
-	if zealots > 0:
-		GameState.add_credits(get_base_value(core) * Drones.ZEALOT_CREDIT_SHARE * zealots)
+func get_exposed_core() -> Cube:
+	#the run's core once it's all that's left (not the small cores run 1 grows out of): Zealot Drones dive into it
+	if active_layer != 0 or grid_size < GameState.get_max_grid_size() or shells[0].is_empty():
+		return null
+	var core: Cube = shells[0][0]
+	return core if not core.is_broken else null
 
 func get_active_layer_hp() -> float:
 	return layer_hp[active_layer] if active_layer >= 0 else 0.0
@@ -437,6 +442,7 @@ func wear_active_layer(fraction: float) -> void:
 		for cube: Cube in picks.slice(0, mini(floori(shell.size() * fraction), shell.size() - 1)):
 			shell.erase(cube)
 			cells.erase(cube.grid_pos)
+			transmute_progress.erase(cube)
 			total_hp -= cube.cur_hp
 			layer_hp[active_layer] -= cube.cur_hp
 			cube.is_broken = true
@@ -512,10 +518,33 @@ func get_cubes_in_radius(center: Vector3i, radius: int) -> Array[Cube]:
 	return found
 
 func apply_splash(center: Vector3i, amount: float, burn_mult: float = 0.0) -> void:
-	#hits every cube touching the center; with a burn_mult (Incendiary Clicks or Drones) they catch fire too
+	#hits every cube touching the center in its layer; with a burn_mult (Incendiary Clicks or Drones) they catch
+	#fire too. A hit that breaks the last cube of a layer has already put the next one up under it, so the layer
+	#comes from the center's place, never from the cubes around it
+	var layer := get_pos_layer(center)
 	for cube in get_cubes_in_radius(center, 1):
-		if cube.take_damage(amount, LiveStats.DamageSource.SPLASH):
+		if cube.layer == layer and cube.take_damage(amount, LiveStats.DamageSource.SPLASH):
 			burn_from_hit(cube, amount, burn_mult)
+
+static func get_pos_layer(grid_pos: Vector3i) -> int:
+	return maxi(absi(grid_pos.x), maxi(absi(grid_pos.y), absi(grid_pos.z)))
+#endregion
+
+#region - MERCHANTS
+func add_transmute_time(cube: Cube, seconds: float) -> void:
+	#one Merchant beam's time on a cube: once the beams on it have built up its step's time, it turns into the
+	#next type up the ladder (keeping its share of HP) and starts on the step after
+	var step := GameState.CUBE_LADDER.find(cube.cube_type) + 1
+	if step >= GameState.CUBE_LADDER.size():
+		return
+	var progress: float = transmute_progress.get(cube, 0.0) + seconds
+	if progress >= Drones.get_merchant_step_time(step):
+		progress = 0.0
+		change_cube_type(cube, GameState.CUBE_LADDER[step])
+	transmute_progress[cube] = progress
+
+func get_transmute_progress(cube: Cube) -> float:
+	return transmute_progress.get(cube, 0.0)
 #endregion
 
 #region - BURNING

@@ -709,7 +709,7 @@ func get_run_shards(run: int) -> int:
 		shards += OFFERING_SHARDS
 	#Siphon
 	shards += int(get_radiation_perk_value(SIPHON_PERK))
-	#Zealot Drones dive into the black hole for one more each
+	#Zealot Drones dive into the core for one more each
 	shards += Drones.get_owned(Drones.ZEALOT)
 	return shards * DEBUG_SHARDS_MULT
 

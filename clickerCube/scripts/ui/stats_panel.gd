@@ -243,10 +243,11 @@ func add_drone_stats() -> void:
 			+ "and side-by-side flame streams for each Incendiary Drone.")
 	if Drones.get_owned(Drones.MERCHANT) > 0:
 		add("Merchant steps", "%ss to %ss" % [trim(Drones.get_merchant_step_time(0)), trim(Drones.get_merchant_step_time(GameState.CUBE_LADDER.size() - 1))],
-			"How long a Merchant Drone's beam takes to turn a cube one step up: plain to Copper first, Ruby to Diamond last. Drone Click Rate speeds it up.")
+			"How long one Merchant beam takes to turn a cube one step up: plain to Copper first, Ruby to Diamond last. Every beam on a cube adds its own time, so tethers and more Merchants stack. Drone Click Rate speeds it up.")
 	if Drones.get_owned(Drones.ZEALOT) > 0:
-		add("Zealot sacrifice", "+%d shards" % Drones.get_owned(Drones.ZEALOT),
-			"When the run's core breaks, each Zealot Drone dives into the black hole: +1 Core Shard and %s of the core's worth in credits." % pct(Drones.ZEALOT_CREDIT_SHARE))
+		var zealots := Drones.get_owned(Drones.ZEALOT)
+		add("Zealot dive", "%s of core, +%d shards" % [pct(Drones.ZEALOT_CORE_DAMAGE * zealots), zealots],
+			"Once the run's core is exposed, each Zealot Drone dives into it for %s of its max HP and is gone until the next run. Each one also adds 1 Core Shard to the run." % pct(Drones.ZEALOT_CORE_DAMAGE))
 	if Drones.get_owned(Drones.INCENDIARY) > 0:
 		add("Incendiary strafe", "%d cubes" % Drones.get_strafe_length(),
 			"Cubes each Incendiary strafing run reaches: 3, times your Drone Click Rate speed-up. Every one catches fire.")

@@ -7,7 +7,7 @@
 script = ExtResource("1_dtype")
 id = &"zealot"
 display_name = "Zealot Drone"
-description = "Hits like a Basic Drone. When a run's core breaks, it flies into the black hole: +1 Core Shard for the run and a quarter of the core's worth in credits. It returns for the next run."
+description = "Hits like a Basic Drone. Once the run's core is exposed, it dives straight into the black hole for 1% of its max HP and +1 Core Shard for the run, and is gone until the next run."
 required_skill = ExtResource("2_zealt")
 price_mult = 1.5
 martyr = true

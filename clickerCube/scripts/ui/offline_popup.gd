@@ -32,7 +32,6 @@ func _ready() -> void:
 		text += "• %s broken\n" % plural(result.layers_cleared, "layer")
 	add_credits(result.drone_credits * efficiency, "• %s credits from breaking cubes\n")
 	add_credits(result.tithe_credits * efficiency, "• %s credits from Tithe\n")
-	add_credits(result.zealot_credits * efficiency, "• %s credits from Zealot sacrifices\n")
 	dialog_text = (text + earned_text).strip_edges()
 	popup_centered.call_deferred()
 
