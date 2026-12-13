@@ -95,7 +95,8 @@ func make_section(section: String) -> void:
 	section_grids[section] = stat_grid
 
 func make_label(color: Color, align: HorizontalAlignment, expand: bool) -> Label:
-	var label := Label.new()
+	#hover text wraps, so long explanations stay on screen
+	var label := WrapTooltipLabel.new()
 	#the name column takes the spare width, so the values line up on the right
 	if expand:
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -180,7 +181,7 @@ func add(stat_name: String, value: String, tooltip: String = "", color: Color = 
 func add_damage_stats() -> void:
 	start_section("Damage")
 	var total := LiveStats.get_total_damage_rate()
-	add("Total per second", num(total), "All damage dealt over the last %d seconds, from every source." % LiveStats.WINDOW)
+	add("Total per second", num(total), "All damage dealt on this layer (over its last %d seconds), from every source." % LiveStats.WINDOW)
 	for source: LiveStats.DamageSource in LiveStats.DamageSource.values():
 		if not is_source_unlocked(source):
 			continue
@@ -209,7 +210,7 @@ func add_click_stats() -> void:
 	if fracture > 0.0:
 		add("Fracture", "+%s%% max HP" % trim(fracture), "Each click hit also deals this share of the block's max HP (not the core).")
 	if GameState.has_skill(GameState.SPLASH_SKILL):
-		add("Splash", pct(GameState.splash_fraction), "Of each hit's damage, to every touching block.")
+		add("Splash", pct(GameState.splash_fraction), "Of each hit's damage, to every touching block (Explosive Drones' capsules too).")
 	if GameState.has_radiation_perk(GameState.EVENT_HORIZON_PERK):
 		add("Damage to core", mult(GameState.get_core_click_mult()), "Event Horizon.")
 	add("Clicks per second", trim(LiveStats.clicks.get_rate()),
@@ -221,6 +222,8 @@ func add_drone_stats() -> void:
 		return
 	start_section("Drones")
 	add("Drones", str(drones))
+	if GameState.resale_bonus > 0.0:
+		add("Sell value", pct(Drones.get_sell_share()), "Resale Value: the share of a drone's price that selling gives back.")
 	if Drones.get_owned(Drones.BASIC) == drones:
 		add("Attacks per second", trim(1.0 / Drones.get_interval(Drones.BASIC)), "For each drone.")
 	else:
@@ -238,6 +241,12 @@ func add_drone_stats() -> void:
 	if tethers > 1:
 		add("Tethers", str(tethers), "Every attack: beams for each Basic Drone, capsules for each Explosive Drone, "
 			+ "and side-by-side flame streams for each Incendiary Drone.")
+	if Drones.get_owned(Drones.MERCHANT) > 0:
+		add("Merchant steps", "%ss to %ss" % [trim(Drones.get_merchant_step_time(0)), trim(Drones.get_merchant_step_time(GameState.CUBE_LADDER.size() - 1))],
+			"How long a Merchant Drone's beam takes to turn a cube one step up: plain to Copper first, Ruby to Diamond last. Drone Click Rate speeds it up.")
+	if Drones.get_owned(Drones.ZEALOT) > 0:
+		add("Zealot sacrifice", "+%d shards" % Drones.get_owned(Drones.ZEALOT),
+			"When the run's core breaks, each Zealot Drone dives into the black hole: +1 Core Shard and %s of the core's worth in credits." % pct(Drones.ZEALOT_CREDIT_SHARE))
 	if Drones.get_owned(Drones.INCENDIARY) > 0:
 		add("Incendiary strafe", "%d cubes" % Drones.get_strafe_length(),
 			"Cubes each Incendiary strafing run reaches: 3, times your Drone Click Rate speed-up. Every one catches fire.")
@@ -245,14 +254,16 @@ func add_drone_stats() -> void:
 	if Drones.get_owned(Drones.EXPLOSIVE) > 0:
 		add("  Explosive hit", num(Drones.get_damage(Drones.EXPLOSIVE)),
 			"A Basic Drone's hit times half your Explosion Damage (x%s)." % trim(GameState.explosion_damage_mult))
+		add("  Explosive splash", "%s (%s)" % [num(Drones.get_damage(Drones.EXPLOSIVE) * GameState.splash_fraction), pct(GameState.splash_fraction)],
+			"Each capsule also hits every touching block for your splash strength's share of its hit.")
 	if Drones.get_owned(Drones.INCENDIARY) > 0:
 		add("  Incendiary flame", "%s/s" % num(Drones.get_flame_dps(Drones.INCENDIARY)),
-			"Each flame stream, to the cube under it: a Basic Drone's hit times your Burn Damage, every second. No crits.")
+			"Each flame stream, to the cube under it: a Basic Drone's hit times your Burn Damage, every second, sped up by Drone Click Rate. With Mercenary Contracts it can crit on blocks already on fire.")
 	if GameState.has_skill(GameState.MERC_CONTRACTS_SKILL):
-		add("Crit chance", pct(GameState.crit_chance * GameState.MERC_CRIT_SHARE), "Mercenary Contracts. Incendiary flames never crit.")
+		add("Crit chance", pct(GameState.crit_chance * GameState.MERC_CRIT_SHARE), "Mercenary Contracts. Incendiary flames only crit on blocks already on fire.")
 		add("Crit damage", mult(Drones.get_crit_mult()))
 	add("Drone damage per second", num(Drones.get_dps()),
-		"What all your drones deal on average, crits and every hit and flame included (not splash or fire).")
+		"What all your drones deal on average, crits and every hit and flame included (not splash or fire). Merchant Drones deal none.")
 
 func add_income_stats() -> void:
 	start_section("Income")
@@ -260,7 +271,8 @@ func add_income_stats() -> void:
 		"Everything earned over the last %d seconds." % LiveStats.WINDOW)
 	var credit_mult := GameState.get_credit_mult()
 	if grid and GameState.tithe_rate > 0.0:
-		add("Tithe per second", num(grid.get_tithe_per_second() * credit_mult))
+		add("Tithe per second", num(grid.get_tithe_per_second() * credit_mult),
+			"%s of this layer's average block worth (%s), every second." % [pct(GameState.tithe_rate), num(grid.get_layer_average_value() * credit_mult)])
 	add("Credit bonus", mult(credit_mult), "Lifetime Radiation, Appraisal, Spoils of War and Dormant Shards, on all credits.")
 	if grid:
 		add("Plain block worth", num(grid.get_layer_cube_credits() * credit_mult), "A plain block in this layer, with your credit bonus.")
@@ -280,6 +292,9 @@ func add_special_cube_stats() -> void:
 	add_rare_family("Gem", GameState.get_unlocked_gems(), GameState.gem_payout_bonus)
 	if GameState.has_skill(GameState.BOUNTY_SKILL):
 		add("Bounty payout", mult(GameState.bounty_mult), "The last block in each layer.")
+	var core_type := GameState.get_core_type()
+	if core_type:
+		add("Core", core_type.display_name, "Golden Core: the black hole core counts as this type for HP and credits.")
 
 func add_rare_family(family: String, types: Array[CubeTypeData], payout_bonus: float) -> void:
 	if types.is_empty():

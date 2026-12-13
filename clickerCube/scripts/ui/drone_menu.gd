@@ -1,7 +1,7 @@
 extends Control
 class_name DroneMenu
-#the shop's Drones menu, opened by the Drones button: a section for each drone type, to buy or sell it, beside
-#the shop. While it's open this clear layer covers the screen, so a click anywhere off the menu closes it
+#the shop's Drones menu, opened by the Drones button: a section for each drone type, to buy or sell it, in two
+#columns beside the shop. While it's open this clear layer covers the screen, so a click anywhere off the menu closes it
 #without reaching the cube or the shop under it, except on the click_through controls (the bulk bar), which
 #take the click and leave the menu open. Buying and selling follow the shop's bulk setting
 
@@ -11,7 +11,9 @@ class_name DroneMenu
 ##clicks on these reach them instead of closing the menu (the shop's x1/x5/x10/Max bar)
 @export var click_through: Array[Control] = []
 @export var gap: float = 8.0
-@export var menu_width: float = 330.0
+##each of the menu's two columns
+@export var column_width: float = 330.0
+@export var column_gap: float = 14.0
 @export var title_font_size: int = 18
 @export var name_font_size: int = 15
 @export var text_font_size: int = 12
@@ -33,6 +35,8 @@ var buy_buttons: Dictionary[StringName, Button] = {}
 var sell_buttons: Dictionary[StringName, Button] = {}
 var button_rows: Dictionary[StringName, HBoxContainer] = {}
 var locked_labels: Dictionary[StringName, Label] = {}
+#the note at the bottom, which says how much selling gives back (Resale Value raises it)
+var footer_label: Label
 #endregion
 
 func _ready() -> void:
@@ -50,21 +54,35 @@ func _ready() -> void:
 #region - LAYOUT
 func build() -> void:
 	panel = PanelContainer.new()
-	panel.custom_minimum_size.x = menu_width
 	panel.add_theme_stylebox_override(&"panel", panel_style if panel_style else make_panel_style())
 	add_child(panel)
-	text_width = menu_width - panel.get_theme_stylebox(&"panel").get_minimum_size().x
+	text_width = column_width - panel.get_theme_stylebox(&"panel").get_minimum_size().x
 	var layout := VBoxContainer.new()
 	layout.add_theme_constant_override(&"separation", 6)
 	panel.add_child(layout)
 	layout.add_child(make_label("Drones", title_font_size, Color.WHITE))
-	for type in Drones.TYPES:
-		layout.add_child(HSeparator.new())
-		layout.add_child(make_type_section(type))
 	layout.add_child(HSeparator.new())
-	layout.add_child(make_label(("Every drone bought raises the next one's price, whatever its type. Selling gives back %d%% "
-		+ "of the last one's price; the free Basic Drone sells last, for nothing.") % roundi(Drones.SELL_REFUND * 100.0),
-		text_font_size, faded_color, true))
+	#the types in two columns, so all five fit on screen: the first half (rounded up) on the left
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override(&"separation", roundi(column_gap))
+	layout.add_child(columns)
+	var split := ceili(Drones.TYPES.size() / 2.0)
+	for part: Array in [Drones.TYPES.slice(0, split), Drones.TYPES.slice(split)]:
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override(&"separation", 6)
+		columns.add_child(column)
+		for type: DroneTypeData in part:
+			if column.get_child_count() > 0:
+				column.add_child(HSeparator.new())
+			column.add_child(make_type_section(type))
+	layout.add_child(HSeparator.new())
+	footer_label = make_label(get_footer_text(), text_font_size, faded_color, true)
+	footer_label.custom_minimum_size.x = text_width * 2.0 + column_gap
+	layout.add_child(footer_label)
+
+func get_footer_text() -> String:
+	return ("Every drone bought raises the next one's price, whatever its type. Selling gives back %d%% of the last "
+		+ "one's price; the free Basic Drone sells last, for nothing.") % roundi(Drones.get_sell_share() * 100.0)
 
 func make_panel_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -162,6 +180,7 @@ func close() -> void:
 func refresh() -> void:
 	if not visible:
 		return
+	footer_label.text = get_footer_text()
 	for type in Drones.TYPES:
 		var unlocked := Drones.is_unlocked(type)
 		count_labels[type.id].text = "x%d" % Drones.get_owned(type)

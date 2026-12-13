@@ -6,13 +6,6 @@ class_name BlackHolePanel
 #region - EXPORTS
 ##shop upgrades whose caps Radiation can raise, in the order they're listed
 @export var raise_cap_upgrades: Array[UpgradeData] = []
-##one is picked at random each time the panel opens
-@export var whispers: Array[String] = [
-	"It remembers everything that falls in.",
-	"Something on the other side is counting.",
-	"The light bends toward a voice you can't hear.",
-	"Nothing leaves. It only waits.",
-]
 @export var fade_in_time: float = 0.25
 ##the Raise and Buy buttons in the Raise Caps and Radiation Perks lists
 @export var row_button_width: float = 200.0
@@ -28,7 +21,6 @@ class_name BlackHolePanel
 
 #region - ONREADY
 @onready var dim: ColorRect = $Dim
-@onready var whisper_label: Label = %WhisperLabel
 @onready var radiation_label: Label = %RadiationLabel
 @onready var bonus_label: Label = %BonusLabel
 @onready var collapse_label: Label = %CollapseLabel
@@ -80,8 +72,6 @@ func _unhandled_input(event: InputEvent) -> void:
 
 #region - OPEN & CLOSE
 func open() -> void:
-	if not whispers.is_empty():
-		whisper_label.text = whispers.pick_random()
 	refresh()
 	show()
 	if fade_tween:

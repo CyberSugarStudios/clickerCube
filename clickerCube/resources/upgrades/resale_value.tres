@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="UpgradeData" format=3 uid="uid://j8eh1yrqgbcw"]
+
+[ext_resource type="Resource" uid="uid://ilkekgsj8uql" path="res://resources/skills/trade_in.tres" id="1_skill"]
+[ext_resource type="Script" uid="uid://bq12hl8w5hnj5" path="res://scripts/data/upgrade_data.gd" id="2_upgr"]
+
+[resource]
+script = ExtResource("2_upgr")
+id = &"resale_value"
+display_name = "Resale Value"
+base_cost = 1500.0
+cost_growth = 1.8
+effect_per_level = 0.05
+required_skill = ExtResource("1_skill")
+level_caps = Array[int]([4, 7, 10])
+raise_costs = Array[int]([5, 12])
+cap_labels = Array[String](["70%", "85%", "100%"])
+metadata/_custom_type_script = "uid://bq12hl8w5hnj5"

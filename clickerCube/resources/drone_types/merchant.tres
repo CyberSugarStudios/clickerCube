@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="DroneTypeData" format=3 uid="uid://ron1wsbcqgnt"]
+
+[ext_resource type="Script" uid="uid://73r0mm5tj1kr" path="res://scripts/data/drone_type_data.gd" id="1_dtype"]
+[ext_resource type="Resource" uid="uid://tt268mcua77k" path="res://resources/skills/merchant_drone.tres" id="2_mrcht"]
+
+[resource]
+script = ExtResource("1_dtype")
+id = &"merchant"
+display_name = "Merchant Drone"
+description = "Deals no damage. Its beam turns the healthiest plain cube into Copper, then Silver, Gold, Iridium, Amethyst, Emerald, Sapphire, Ruby and Diamond, each step a little slower (Drone Click Rate speeds it up). Each tether works on a cube."
+required_skill = ExtResource("2_mrcht")
+price_mult = 2.0
+damage_mult = 0.0
+attack_style = 3
+body_color = Color(0.3, 0.72, 0.55, 1)
+beam_color = Color(0.35, 1, 0.65, 1)
+number_color = Color(0.45, 1, 0.7, 1)
+crit_number_color = Color(0.2, 0.85, 0.5, 1)
+metadata/_custom_type_script = "uid://73r0mm5tj1kr"

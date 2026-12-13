@@ -7,7 +7,7 @@
 script = ExtResource("1_skill")
 id = &"tithe"
 display_name = "Tithe"
-description = "Every second, earn 10% of the credits a cube in your current layer is worth. Tithe Rate in the shop raises it."
+description = "Every second, earn 10% of what the average cube in your current layer is worth, Metal and Gem Cubes (and a lone core) included. Tithe Rate in the shop raises it."
 faction = 0
 tier = 5
 cost = 5

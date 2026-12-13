@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://ilkekgsj8uql"]
+
+[ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_skill"]
+[ext_resource type="Resource" uid="uid://xkmc6hn8ieda" path="res://resources/skills/incendiary_drones.tres" id="2_incen"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"trade_in"
+display_name = "Trade-In"
+description = "Unlocks Resale Value in the shop: drones sell back for more of their price (up to all of it), so switching drone types costs less."
+faction = 3
+tier = 7
+cost = 3
+prereqs = Array[ExtResource("1_skill")]([ExtResource("2_incen")])
+metadata/_custom_type_script = "uid://cl8wswtdujur6"

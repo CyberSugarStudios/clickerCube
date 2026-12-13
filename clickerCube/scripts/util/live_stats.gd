@@ -24,6 +24,11 @@ static func record_damage(source: DamageSource, amount: float) -> void:
 	#called by every cube hit, with the damage it actually took
 	damage[source].add(amount)
 
+static func clear_damage() -> void:
+	#a new layer: damage rates start over, so they only count this layer (Clicks reads 0 until you click on it)
+	for tracker in damage:
+		tracker.clear()
+
 static func record_click() -> void:
 	clicks.add(1.0)
 

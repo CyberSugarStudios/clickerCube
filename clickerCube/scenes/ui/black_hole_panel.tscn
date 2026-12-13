@@ -16,6 +16,7 @@
 [ext_resource type="Resource" uid="uid://8hldbfpec7s7" path="res://resources/upgrades/bounty_payout.tres" id="14_bntpy"]
 [ext_resource type="Resource" uid="uid://ripcb77xyvto" path="res://resources/upgrades/tithe_rate.tres" id="15_tithe"]
 [ext_resource type="Resource" uid="uid://l1td5jn6hbei" path="res://resources/upgrades/explosion_damage.tres" id="16_exdmg"]
+[ext_resource type="Resource" uid="uid://j8eh1yrqgbcw" path="res://resources/upgrades/resale_value.tres" id="17_resal"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bhpnl"]
 bg_color = Color(0.03, 0, 0.07, 0.96)
@@ -39,7 +40,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_bhpsc")
-raise_cap_upgrades = Array[ExtResource("2_updat")]([ExtResource("3_crits"), ExtResource("4_splsh"), ExtResource("9_drspd"), ExtResource("6_offln"), ExtResource("8_exchn"), ExtResource("16_exdmg"), ExtResource("5_radus"), ExtResource("10_brndm"), ExtResource("11_brntm"), ExtResource("12_brnsp"), ExtResource("7_metal"), ExtResource("13_gemch"), ExtResource("14_bntpy"), ExtResource("15_tithe")])
+raise_cap_upgrades = Array[ExtResource("2_updat")]([ExtResource("3_crits"), ExtResource("4_splsh"), ExtResource("9_drspd"), ExtResource("17_resal"), ExtResource("6_offln"), ExtResource("8_exchn"), ExtResource("16_exdmg"), ExtResource("5_radus"), ExtResource("10_brndm"), ExtResource("11_brntm"), ExtResource("12_brnsp"), ExtResource("7_metal"), ExtResource("13_gemch"), ExtResource("14_bntpy"), ExtResource("15_tithe")])
 
 [node name="Dim" type="ColorRect" parent="." unique_id=767296761]
 layout_mode = 1
@@ -57,10 +58,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -550.0
-offset_top = -300.0
-offset_right = 550.0
-offset_bottom = 300.0
+offset_left = -566.0
+offset_top = -314.0
+offset_right = 566.0
+offset_bottom = 314.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_bhpnl")
@@ -76,50 +77,54 @@ theme_override_constants/margin_bottom = 20
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="Title" type="Label" parent="Panel/Margin/Layout" unique_id=366742248]
+[node name="Header" type="HBoxContainer" parent="Panel/Margin/Layout" unique_id=1938204417]
 layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Title" type="Label" parent="Panel/Margin/Layout/Header" unique_id=366742248]
+layout_mode = 2
+size_flags_vertical = 4
 theme_override_colors/font_color = Color(0.78, 0.6, 1, 1)
 theme_override_font_sizes/font_size = 32
 text = "The Black Hole"
-horizontal_alignment = 1
 
-[node name="WhisperLabel" type="Label" parent="Panel/Margin/Layout" unique_id=1321200731]
+[node name="CollapseLabel" type="Label" parent="Panel/Margin/Layout/Header" unique_id=1633511463]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.55, 0.45, 0.7, 1)
-theme_override_font_sizes/font_size = 14
-text = "It remembers everything that falls in."
-horizontal_alignment = 1
-
-[node name="RadiationLabel" type="Label" parent="Panel/Margin/Layout" unique_id=1905676692]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-text = "Radiation: 0"
-
-[node name="BonusLabel" type="Label" parent="Panel/Margin/Layout" unique_id=638663443]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(0.8, 0.75, 0.9, 1)
-text = "Lifetime bonus: +0% damage, +0% credits, 25% offline efficiency"
-autowrap_mode = 3
-
-[node name="CollapseSeparator" type="HSeparator" parent="Panel/Margin/Layout" unique_id=916972839]
-layout_mode = 2
-
-[node name="CollapseLabel" type="Label" parent="Panel/Margin/Layout" unique_id=1633511463]
-unique_name_in_owner = true
-layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 13
 text = "Collapse opens after run 10."
+horizontal_alignment = 2
 autowrap_mode = 3
 
-[node name="CollapseButton" type="Button" parent="Panel/Margin/Layout" unique_id=959642842]
+[node name="CollapseButton" type="Button" parent="Panel/Margin/Layout/Header" unique_id=959642842]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 40)
+custom_minimum_size = Vector2(160, 40)
 layout_mode = 2
+size_flags_vertical = 4
 theme_override_font_sizes/font_size = 20
 disabled = true
 text = "Collapse"
+
+[node name="RadiationRow" type="HBoxContainer" parent="Panel/Margin/Layout" unique_id=1137705512]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="RadiationLabel" type="Label" parent="Panel/Margin/Layout/RadiationRow" unique_id=1905676692]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Radiation: 0"
+
+[node name="BonusLabel" type="Label" parent="Panel/Margin/Layout/RadiationRow" unique_id=638663443]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.8, 0.75, 0.9, 1)
+theme_override_font_sizes/font_size = 13
+text = "Lifetime bonus: +0% damage, +0% credits, 25% offline efficiency"
+horizontal_alignment = 2
 
 [node name="CapsSeparator" type="HSeparator" parent="Panel/Margin/Layout" unique_id=1301315835]
 layout_mode = 2

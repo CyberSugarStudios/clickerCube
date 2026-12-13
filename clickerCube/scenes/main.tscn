@@ -39,6 +39,7 @@
 [ext_resource type="Script" uid="uid://1rdhikspqmwv" path="res://scripts/ui/drone_shop_button.gd" id="35_drnbt"]
 [ext_resource type="Script" uid="uid://skgm5appcy2v" path="res://scripts/ui/drone_menu.gd" id="36_drnmn"]
 
+[ext_resource type="Resource" uid="uid://j8eh1yrqgbcw" path="res://resources/upgrades/resale_value.tres" id="40_resal"]
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_ggfnh"]
 shader = ExtResource("1_og1vs")
 shader_parameter/space_color = Color(0.004, 0.004, 0.012, 1)
@@ -188,6 +189,10 @@ upgrade = ExtResource("7_eb6dy")
 [node name="DroneClickSpeedButton" parent="UI/ShopPanel/ShopLayout/UpgradeScroll/UpgradeList" unique_id=1256206762 instance=ExtResource("3_jyhfs")]
 layout_mode = 2
 upgrade = ExtResource("9_a8y0u")
+
+[node name="ResaleValueButton" parent="UI/ShopPanel/ShopLayout/UpgradeScroll/UpgradeList" unique_id=1475093313 instance=ExtResource("3_jyhfs")]
+layout_mode = 2
+upgrade = ExtResource("40_resal")
 
 [node name="OfflineTime" parent="UI/ShopPanel/ShopLayout/UpgradeScroll/UpgradeList" unique_id=22951912 instance=ExtResource("3_jyhfs")]
 layout_mode = 2

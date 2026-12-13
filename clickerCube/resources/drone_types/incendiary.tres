@@ -7,7 +7,7 @@
 script = ExtResource("1_dtype")
 id = &"incendiary"
 display_name = "Incendiary Drone"
-description = "Strafes unlit rows, setting the 3+ cubes it crosses on fire (more with fire rate). Its flame deals Burn Damage nonstop but never crits; once all burn, it holds one cube."
+description = "Strafes unlit rows, setting the 3+ cubes it crosses on fire (more with fire rate). Its flame deals Burn Damage nonstop (faster with fire rate) and can crit on cubes already burning with Mercenary Contracts; once all burn, it holds one cube."
 required_skill = ExtResource("2_incen")
 price_mult = 1.5
 burn_mult = 0.5

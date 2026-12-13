@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="DroneTypeData" format=3 uid="uid://mqy3ysreqhr5"]
+
+[ext_resource type="Script" uid="uid://73r0mm5tj1kr" path="res://scripts/data/drone_type_data.gd" id="1_dtype"]
+[ext_resource type="Resource" uid="uid://sofo6a445710" path="res://resources/skills/zealot_drone.tres" id="2_zealt"]
+
+[resource]
+script = ExtResource("1_dtype")
+id = &"zealot"
+display_name = "Zealot Drone"
+description = "Hits like a Basic Drone. When a run's core breaks, it flies into the black hole: +1 Core Shard for the run and a quarter of the core's worth in credits. It returns for the next run."
+required_skill = ExtResource("2_zealt")
+price_mult = 1.5
+martyr = true
+body_color = Color(0.5, 0.26, 0.72, 1)
+beam_color = Color(0.8, 0.45, 1, 1)
+number_color = Color(0.85, 0.6, 1, 1)
+crit_number_color = Color(0.65, 0.3, 0.95, 1)
+metadata/_custom_type_script = "uid://73r0mm5tj1kr"

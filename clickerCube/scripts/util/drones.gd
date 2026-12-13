@@ -3,17 +3,25 @@ class_name Drones
 #drones come in types (DroneTypeData), bought and sold in the shop's Drones menu. Clicker Drone gives one free
 #Basic Drone, and its perks unlock the other types. GameState.drone_counts holds how many of each were bought.
 #Every type shares one price curve (Buy Drone's) that rises with each drone bought, times the type's price_mult;
-#selling gives back half of what the last drone cost. The free drone sells last, for nothing, and comes back at
-#the next Collapse. Everything here is static
+#selling gives back half of what the last drone cost (more with Resale Value). The free drone sells last, for
+#nothing, and comes back at the next Collapse. Everything here is static
 
 #region - CONSTS
 const BASIC: DroneTypeData = preload("res://resources/drone_types/basic.tres")
 const INCENDIARY: DroneTypeData = preload("res://resources/drone_types/incendiary.tres")
 const EXPLOSIVE: DroneTypeData = preload("res://resources/drone_types/explosive.tres")
+const MERCHANT: DroneTypeData = preload("res://resources/drone_types/merchant.tres")
+const ZEALOT: DroneTypeData = preload("res://resources/drone_types/zealot.tres")
 #in the order the Drones menu lists them
-const TYPES: Array[DroneTypeData] = [BASIC, INCENDIARY, EXPLOSIVE]
-#selling gives back this share of what the last drone cost
+const TYPES: Array[DroneTypeData] = [BASIC, INCENDIARY, EXPLOSIVE, MERCHANT, ZEALOT]
+#selling gives back this share of what the last drone cost, before Resale Value
 const SELL_REFUND: float = 0.5
+#Merchant Drones: seconds for their first step up the ladder (plain to Copper), and how many times longer each
+#next step takes (4 s to Copper ... about 100 s Ruby to Diamond, 5 min in all), before Drone Click Rate speeds them up
+const MERCHANT_FIRST_STEP: float = 4.0
+const MERCHANT_STEP_GROWTH: float = 1.5
+#Zealot Drones: each one diving into the black hole pays this share of the core's worth in credits (and +1 Core Shard)
+const ZEALOT_CREDIT_SHARE: float = 0.25
 #cubes an Incendiary strafing run reaches before Drone Click Rate speeds drones up
 const STRAFE_CUBES: int = 3
 #endregion
@@ -110,12 +118,16 @@ static func get_sell_count(type: DroneTypeData) -> int:
 	var owned := get_owned(type)
 	return owned if amount == GameState.BULK_MAX else mini(amount, owned)
 
+static func get_sell_share() -> float:
+	#half a drone's price, plus Resale Value's levels, up to all of it
+	return minf(SELL_REFUND + GameState.resale_bonus, 1.0)
+
 static func get_refund(type: DroneTypeData, count: int) -> float:
-	#half of what each of the last `count` drones would cost right now; the free drone (sold last) gives nothing
+	#the sell share of what each of the last `count` drones would cost right now; the free drone (sold last) gives nothing
 	var bought := get_bought_total()
 	var total := 0.0
 	for i in mini(count, get_bought(type)):
-		total += get_price(type, bought - 1 - i) * SELL_REFUND
+		total += get_price(type, bought - 1 - i) * get_sell_share()
 	return total
 
 static func sell(type: DroneTypeData) -> bool:
@@ -157,10 +169,24 @@ static func get_damage(type: DroneTypeData, is_crit: bool = false) -> float:
 		damage *= GameState.explosion_damage_mult * type.explosion_share
 	return damage * get_crit_mult() if is_crit else damage
 
+static func get_speed_up() -> float:
+	#how much Drone Click Rate speeds drones up (1 to 4)
+	return GameState.BASE_DRONE_CLICK_INTERVAL / GameState.drone_click_interval
+
 static func get_flame_dps(type: DroneTypeData) -> float:
-	#what one flame stream deals each second to the cube under it: the type's hit times Burn Damage. Flames
-	#never crit
-	return get_damage(type) * GameState.burn_dps_fraction
+	#what one flame stream deals each second to the cube under it: the type's hit times Burn Damage, sped up by
+	#Drone Click Rate. Crits (on burning cubes only) come on top, see get_crit_factor
+	return get_damage(type) * GameState.burn_dps_fraction * get_speed_up()
+
+static func get_crit_factor() -> float:
+	#how much crits add to drone damage on average: 1 without Mercenary Contracts
+	if not GameState.has_skill(GameState.MERC_CONTRACTS_SKILL):
+		return 1.0
+	return 1.0 + GameState.crit_chance * GameState.MERC_CRIT_SHARE * (get_crit_mult() - 1.0)
+
+static func get_merchant_step_time(step: int) -> float:
+	#seconds a Merchant Drone takes to turn a cube from ladder step `step` to the next (0: plain to Copper)
+	return MERCHANT_FIRST_STEP * pow(MERCHANT_STEP_GROWTH, step) / get_speed_up()
 
 static func roll_crit() -> bool:
 	#drones only crit with Mercenary Contracts, at half your crit chance
@@ -172,21 +198,20 @@ static func get_crit_mult() -> float:
 
 static func get_strafe_length() -> int:
 	#cubes an Incendiary strafing run reaches: 3, times how much Drone Click Rate speeds drones up, rounded down
-	var speed := GameState.BASE_DRONE_CLICK_INTERVAL / GameState.drone_click_interval
-	return floori(STRAFE_CUBES * speed + 0.001)
+	return floori(STRAFE_CUBES * get_speed_up() + 0.001)
 
 static func get_average_damage(type: DroneTypeData) -> float:
 	#the average damage of one attack including crits and every tether's hit (beam or capsule)
-	var damage := get_damage(type)
-	if GameState.has_skill(GameState.MERC_CONTRACTS_SKILL):
-		damage *= 1.0 + GameState.crit_chance * GameState.MERC_CRIT_SHARE * (get_crit_mult() - 1.0)
-	return damage * get_tether_count()
+	return get_damage(type) * get_crit_factor() * get_tether_count()
 
 static func get_type_dps(type: DroneTypeData) -> float:
 	#what one drone of this type deals per second on average, every tether included (not splash or fire).
-	#Flame drones count their streams as always on, as they are once everything burns
+	#Flame drones count their streams as always on and on burning cubes (so able to crit), as they are once
+	#everything burns. Merchant Drones deal nothing
 	if type.attack_style == DroneTypeData.AttackStyle.FLAME:
-		return get_flame_dps(type) * get_tether_count()
+		return get_flame_dps(type) * get_crit_factor() * get_tether_count()
+	if type.attack_style == DroneTypeData.AttackStyle.TRANSMUTE:
+		return 0.0
 	return get_average_damage(type) / get_interval(type)
 
 static func get_dps() -> float:

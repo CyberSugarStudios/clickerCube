@@ -15,9 +15,14 @@ func refresh() -> void:
 	set_bar(layer_bar, "Layer", grid.get_active_layer_hp(), grid.get_active_layer_max_hp())
 	var target := grid.player_target
 	if is_instance_valid(target):
-		set_bar(block_bar, "Block", maxf(target.cur_hp, 0.0), target.max_hp)
+		set_bar(block_bar, get_block_name(target), maxf(target.cur_hp, 0.0), target.max_hp)
 	else:
 		set_bar(block_bar, "Block", 0.0, 0.0)
+
+func get_block_name(target: Cube) -> String:
+	#"Copper Block", "Explosive Block", or just "Block"; the core is "Core" ("Diamond Core" with Golden Core)
+	var noun := "Core" if target.layer == 0 else "Block"
+	return noun if target.cube_type == null else "%s %s" % [target.cube_type.display_name, noun]
 
 func set_bar(bar: ProgressBar, label_name: String, value: float, max_value: float) -> void:
 	bar.max_value = maxf(max_value, 1.0)

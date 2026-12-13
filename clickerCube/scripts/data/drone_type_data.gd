@@ -11,11 +11,14 @@ enum Targeting { NEAREST, SPREAD, HEAVIEST }
 ##how a drone attacks
 ##BEAM: lightning tethers, one per tether perk, that latch on before each hit.
 ##FLAME: a flamethrower with a stream per tether that never stops attacking: each stream deals the type's hit
-##times Burn Damage every second to the cube under it, with no crits, and sets each cube it reaches on fire.
+##times Burn Damage, sped up by Drone Click Rate, every second to the cube under it, and sets each cube it reaches
+##on fire. With Mercenary Contracts it can crit, but only on cubes that were already burning.
 ##While cubes aren't burning it flies strafing runs over rows of them back to back (side by side, one per stream,
 ##turning over the edges; see StrafeRuns), as long as fire rate allows. Once everything burns, it holds one cube.
 ##CAPSULE: a capsule per tether that arcs to the cube and bursts, landing its hit when it does
-enum AttackStyle { BEAM, FLAME, CAPSULE }
+##TRANSMUTE: beams that deal no damage, but turn each cube they hold up the Golden Core ladder (plain, Copper and
+##on to Diamond), one step at a time (Merchant Drones)
+enum AttackStyle { BEAM, FLAME, CAPSULE, TRANSMUTE }
 
 @export var id: StringName
 @export var display_name: String
@@ -41,6 +44,8 @@ enum AttackStyle { BEAM, FLAME, CAPSULE }
 @export var burn_mult: float = 0.0
 ##each hit also damages every touching cube, at your splash strength
 @export var splash: bool = false
+##when a run's core breaks, it flies into the black hole for Core Shards and credits, and returns next run (Zealot)
+@export var martyr: bool = false
 @export var targeting: Targeting = Targeting.NEAREST
 @export var attack_style: AttackStyle = AttackStyle.BEAM
 @export var body_color: Color = Color(0.6, 0.62, 0.65)

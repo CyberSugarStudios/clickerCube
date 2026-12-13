@@ -101,6 +101,10 @@ const DIAMOND_TYPE: CubeTypeData = preload("res://resources/cube_types/diamond.t
 #Each type's base_chance sets how common it is: Copper to Iridium is 4:3:2:1, Amethyst to Diamond 8:5:3:2:1
 const METAL_TIERS: Array[CubeTypeData] = [COPPER_TYPE, SILVER_TYPE, GOLDEN_TYPE, IRIDIUM_TYPE]
 const GEM_TIERS: Array[CubeTypeData] = [AMETHYST_TYPE, EMERALD_TYPE, SAPPHIRE_TYPE, RUBY_TYPE, DIAMOND_TYPE]
+#every metal then every gem, cheapest first: each Golden Core rank is the next step for the core, and Merchant
+#Drones walk cubes up it one step at a time
+const CUBE_LADDER: Array[CubeTypeData] = [COPPER_TYPE, SILVER_TYPE, GOLDEN_TYPE, IRIDIUM_TYPE, AMETHYST_TYPE,
+	EMERALD_TYPE, SAPPHIRE_TYPE, RUBY_TYPE, DIAMOND_TYPE]
 #Motherlode turns the last cube of a layer into one of these (the ones you've unlocked), weighted by base chance
 const MOTHERLODE_TYPES: Array[CubeTypeData] = [DIAMOND_TYPE, RUBY_TYPE, SAPPHIRE_TYPE, EMERALD_TYPE, AMETHYST_TYPE,
 	IRIDIUM_TYPE, GOLDEN_TYPE]
@@ -153,13 +157,14 @@ const ETERNAL_SWARM_SKILL: SkillNodeData = preload("res://resources/skills/etern
 const MERC_CONTRACTS_SKILL: SkillNodeData = preload("res://resources/skills/mercenary_contracts.tres")
 const GOLDEN_CORE_SKILL: SkillNodeData = preload("res://resources/skills/golden_core.tres")
 const BULK_DISCOUNT_SKILL: SkillNodeData = preload("res://resources/skills/bulk_discount.tres")
+const RESALE_UPGRADE: UpgradeData = preload("res://resources/upgrades/resale_value.tres")
 const LONG_VIGIL_HOURS: float = 2.0
 const LONG_VIGIL_EFFICIENCY: float = 0.1
 #each rank of Coffers keeps this share of your credits through a Collapse
 const COFFERS_FRACTIONS: Array[float] = [0.05, 0.25, 0.5]
 #saves from before Coffers had Tithe I-III as three perks; they become Coffers ranks 1-3
 const OLD_TITHE_IDS: Array[StringName] = [&"tithe", &"tithe_ii", &"tithe_iii"]
-#Tithe: every second, earn this share of what a plain cube in the current layer is worth
+#Tithe: every second, earn this share of what the average cube in the current layer is worth
 const BASE_TITHE_RATE: float = 0.1
 #how often Tithe pays out, in seconds
 const TITHE_TICK: float = 0.5
@@ -278,8 +283,10 @@ var explosive_chance: float = BASE_EXPLOSIVE_CHANCE
 var explosion_damage_mult: float = BASE_EXPLOSION_DAMAGE_MULT
 var explosion_radius: int = BASE_EXPLOSION_RADIUS
 var offline_cap_hours: float = BASE_OFFLINE_HOURS
-#Tithe: the share of a plain cube's credits earned every second (0 without Tithe)
+#Tithe: the share of the layer's average cube worth earned every second (0 without Tithe)
 var tithe_rate: float = 0.0
+#Resale Value: added to the share of a drone's price that selling gives back
+var resale_bonus: float = 0.0
 #endregion
 
 func _ready() -> void:
@@ -327,6 +334,7 @@ func recalc_stats() -> void:
 	if has_skill(TITHE_SKILL):
 		tithe_rate = BASE_TITHE_RATE + get_level(TITHE_RATE_UPGRADE) * TITHE_RATE_UPGRADE.effect_per_level
 
+	resale_bonus = get_level(RESALE_UPGRADE) * RESALE_UPGRADE.effect_per_level
 	offline_cap_hours = BASE_OFFLINE_HOURS + get_level(OFFLINE_TIME_UPGRADE) * OFFLINE_TIME_UPGRADE.effect_per_level
 	if has_skill(LONG_VIGIL_SKILL):
 		offline_cap_hours += LONG_VIGIL_HOURS
@@ -676,6 +684,11 @@ func get_rare_payout_mult(cube_type: CubeTypeData) -> float:
 		return 1.0 + gem_payout_bonus
 	return 1.0
 
+func get_core_type() -> CubeTypeData:
+	#Golden Core: the core's type, a step up the ladder per rank (Copper to Diamond); null without it
+	var rank := mini(get_skill_rank(GOLDEN_CORE_SKILL), CUBE_LADDER.size())
+	return CUBE_LADDER[rank - 1] if rank > 0 else null
+
 func has_burst_for(cube_type: CubeTypeData) -> bool:
 	#Metal and Gem Bursts make those cubes explode like Explosive Cubes
 	if is_metal(cube_type):
@@ -696,6 +709,8 @@ func get_run_shards(run: int) -> int:
 		shards += OFFERING_SHARDS
 	#Siphon
 	shards += int(get_radiation_perk_value(SIPHON_PERK))
+	#Zealot Drones dive into the black hole for one more each
+	shards += Drones.get_owned(Drones.ZEALOT)
 	return shards * DEBUG_SHARDS_MULT
 
 func complete_run() -> void:
@@ -941,6 +956,9 @@ func load_save_data(data: Dictionary) -> void:
 	# Saves from before Crusading Swarm: the old Eternal Swarm now sits on top of it, so grant it too.
 	if has_skill(ETERNAL_SWARM_SKILL) and not has_skill(CRUSADING_SWARM_SKILL):
 		unlocked_skills.append(CRUSADING_SWARM_SKILL.id)
+	# Saves from before Golden Core had ranks: its old 4 shards buy ranks 1 and 2 (a Silver core).
+	if has_skill(GOLDEN_CORE_SKILL) and not skill_ranks.has(GOLDEN_CORE_SKILL.id):
+		skill_ranks[GOLDEN_CORE_SKILL.id] = 2
 
 	stats_open = bool(data.get("stats_open", true))
 	stats_closed_sections.clear()

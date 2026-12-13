@@ -54,6 +54,10 @@ var player_target: Cube
 var camera_tween: Tween
 var hp_dirty: bool = false
 var burns: Dictionary[Cube, Burn] = {}
+#each layer's mix of cube types as it was made (Motherlode and Merchant Drones update it), for Tithe's average:
+#how many of each type, and how many plain cubes
+var layer_types: Array[Dictionary] = []
+var layer_plain: PackedInt32Array = []
 #endregion
 
 func _ready() -> void:
@@ -120,8 +124,12 @@ func build_grid(size: int, start_layer: int = -1) -> void:
 	grid_half = size / 2
 	active_layer = grid_half if start_layer < 0 else mini(start_layer, grid_half)
 	shells.clear()
+	layer_types.clear()
+	layer_plain.clear()
+	layer_plain.resize(grid_half + 1)
 	for i in range(grid_half + 1):
 		shells.append([])
+		layer_types.append({})
 	layer_hp.resize(grid_half + 1)
 	layer_max_hp.resize(grid_half + 1)
 	total_hp = 0.0
@@ -148,6 +156,8 @@ func spawn_layer(layer: int) -> void:
 	var depth := grid_half - layer
 	for pos in get_layer_positions(layer):
 		spawn_cube(pos, layer, depth)
+	#the Stats panel's damage rates start over with each layer
+	LiveStats.clear_damage()
 
 func spawn_cube(grid_pos: Vector3i, cube_layer: int, depth: int) -> void:
 	var cube := CUBE_SCENE.instantiate() as Cube
@@ -160,11 +170,14 @@ func spawn_cube(grid_pos: Vector3i, cube_layer: int, depth: int) -> void:
 	cube.broken.connect(_on_cube_broken.bind(cube))
 	add_child(cube)
 	cells[grid_pos] = cube
-	if cube_layer == 0 and GameState.has_skill(GameState.GOLDEN_CORE_SKILL):
-		#Golden Core: the core counts as golden for HP and credits, but still looks like a black hole
-		apply_cube_type(cube, GameState.GOLDEN_TYPE)
+	if cube_layer == 0:
+		#Golden Core: the core counts as its rank's type for HP and credits, but still looks like a black hole
+		var core_type := GameState.get_core_type()
+		if core_type:
+			apply_cube_type(cube, core_type)
 	else:
 		roll_cube_type(cube)
+	count_type(cube.layer, cube.cube_type, 1)
 	cube.set_locked(false)
 	if cube_layer == 0:
 		cube.become_black_hole()
@@ -211,11 +224,34 @@ func get_layer_cube_credits() -> float:
 		return 0.0
 	return get_cube_credits(grid_half - active_layer)
 
+func count_type(layer: int, cube_type: CubeTypeData, change: int) -> void:
+	if cube_type == null:
+		layer_plain[layer] += change
+	else:
+		layer_types[layer][cube_type] = layer_types[layer].get(cube_type, 0) + change
+
+func get_layer_average_value() -> float:
+	#what the average cube in the current layer is worth (before credit bonuses), counting every cube it was
+	#made with, broken or not, at its type's credits and payouts. A core-only layer is just the core
+	if active_layer < 0 or layer_types.is_empty():
+		return 0.0
+	var plain := get_layer_cube_credits()
+	var total := plain * layer_plain[active_layer]
+	var types: Dictionary = layer_types[active_layer]
+	for cube_type: CubeTypeData in types:
+		total += plain * get_type_value_mult(cube_type) * types[cube_type]
+	return total / get_layer_count(active_layer)
+
+func get_type_value_mult(cube_type: CubeTypeData) -> float:
+	#a cube of this type's worth next to a plain one: its credits, Metal or Gem Payout, and Bursts
+	var mult := cube_type.credit_mult * GameState.get_rare_payout_mult(cube_type)
+	return mult * GameState.BURST_CREDITS_MULT if GameState.has_burst_for(cube_type) else mult
+
 func get_tithe_per_second() -> float:
 	#what Tithe pays each second (before credit bonuses): nothing between runs, when no layer is up
 	if GameState.tithe_rate <= 0.0:
 		return 0.0
-	return get_layer_cube_credits() * GameState.tithe_rate
+	return get_layer_average_value() * GameState.tithe_rate
 
 func get_credits_per_hp() -> float:
 	if active_layer < 0:
@@ -284,6 +320,8 @@ func change_cube_type(cube: Cube, cube_type: CubeTypeData) -> void:
 	var depth := grid_half - cube.layer
 	var old_max := cube.max_hp
 	var old_hp := cube.cur_hp
+	count_type(cube.layer, cube.cube_type, -1)
+	count_type(cube.layer, cube_type, 1)
 	cube.cube_type = cube_type
 	cube.max_hp = get_cube_hp(depth) * GameState.get_type_hp_mult(cube_type)
 	cube.cur_hp = cube.max_hp * old_hp / old_max
@@ -311,13 +349,18 @@ func apply_motherlode(layer: int) -> void:
 	change_cube_type(last, GameState.pick_weighted_type(types))
 
 func get_cube_value(cube: Cube) -> float:
-	var value := cube.credit_reward * GameState.get_rare_payout_mult(cube.cube_type)
-	if cube.cube_type and GameState.has_burst_for(cube.cube_type):
-		value *= GameState.BURST_CREDITS_MULT
+	var value := get_base_value(cube)
 	if GameState.has_skill(GameState.BOUNTY_SKILL) and is_last_in_layer(cube):
 		value *= GameState.bounty_mult
 	if GameState.has_skill(GameState.SCORCHED_EARTH_SKILL) and burns.has(cube):
 		value *= GameState.SCORCHED_EARTH_MULT
+	return value
+
+func get_base_value(cube: Cube) -> float:
+	#its credits with its type's payouts, before Bounty and Scorched Earth
+	var value := cube.credit_reward * GameState.get_rare_payout_mult(cube.cube_type)
+	if cube.cube_type and GameState.has_burst_for(cube.cube_type):
+		value *= GameState.BURST_CREDITS_MULT
 	return value
 
 func is_last_in_layer(cube: Cube) -> bool:
@@ -351,6 +394,7 @@ func _on_cube_broken(_credit_reward: float, cube: Cube) -> void:
 		total_hp = 0.0
 		hp_dirty = true
 		if grid_size >= GameState.get_max_grid_size():
+			pay_martyrs(cube)
 			GameState.complete_run()
 		else:
 			grid_size += 2
@@ -362,11 +406,43 @@ func _on_cube_broken(_credit_reward: float, cube: Cube) -> void:
 		hp_dirty = true
 		GameState.set_grid_progress(grid_size, active_layer)
 
+func pay_martyrs(core: Cube) -> void:
+	#Zealot Drones dive into the black hole as the run's core breaks: each pays a share of the core's worth
+	#(their Core Shards are part of the run's own, see GameState.get_run_shards)
+	var zealots := Drones.get_owned(Drones.ZEALOT)
+	if zealots > 0:
+		GameState.add_credits(get_base_value(core) * Drones.ZEALOT_CREDIT_SHARE * zealots)
+
 func get_active_layer_hp() -> float:
 	return layer_hp[active_layer] if active_layer >= 0 else 0.0
 
 func get_active_layer_max_hp() -> float:
 	return layer_max_hp[active_layer] if active_layer >= 0 else 0.0
+
+func wear_active_layer(fraction: float) -> void:
+	#offline time: takes this share of the current layer away without paying for it (OfflineSim already has),
+	#breaking cubes at random and leaving at least one. A lone cube (the core) loses that share of its HP instead
+	var shell := get_active_cubes()
+	if shell.is_empty() or fraction <= 0.0:
+		return
+	if shell.size() == 1:
+		var cube: Cube = shell[0]
+		var lost := cube.cur_hp * minf(fraction, 0.9)
+		cube.cur_hp -= lost
+		total_hp -= lost
+		layer_hp[active_layer] -= lost
+	else:
+		var picks := shell.duplicate()
+		picks.shuffle()
+		for cube: Cube in picks.slice(0, mini(floori(shell.size() * fraction), shell.size() - 1)):
+			shell.erase(cube)
+			cells.erase(cube.grid_pos)
+			total_hp -= cube.cur_hp
+			layer_hp[active_layer] -= cube.cur_hp
+			cube.is_broken = true
+			cube.queue_free()
+		apply_motherlode(active_layer)
+	hp_dirty = true
 #endregion
 
 #region - DRONE SUPPORT
