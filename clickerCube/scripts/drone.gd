@@ -4,7 +4,8 @@ class_name Drone
 #tethers onto a target, Capsule drones (Explosive) lob capsules that burst, and Flame drones (Incendiary) make
 #strafing runs over rows of cubes with a flamethrower, or flame one cube nonstop once everything burns. How it
 #picks targets and what its hits do come from its type. Merchant Drones hold beams on cubes to walk them up the
-#cube ladder instead of hitting them, and Zealot Drones dive into the black hole once a run's core is exposed
+#cube ladder instead of hitting them (and appraise the core once it's all that's left), and Zealot Drones dive into
+#the black hole once a run's core is exposed
 
 #region - CONSTS
 #once a drone is this close to its place around the core (radians), it locks there and stops moving
@@ -308,7 +309,7 @@ func pick_beam_targets(count: int) -> Array[Cube]:
 	#cubes that aren't burning first (ones no other fire drone is on before those). Merchants keep them all on it
 	var targets: Array[Cube] = [target]
 	if drone_type.attack_style == DroneTypeData.AttackStyle.TRANSMUTE:
-		#Merchant beams all hold the one cube: each adds its time, so more tethers turn it faster
+		#a Merchant's beams all hold its one cube: each adds its time, so more tethers turn it faster
 		for i in range(1, count):
 			targets.append(target)
 		return targets
@@ -618,40 +619,57 @@ static func get_ladder_step(cube: Cube) -> int:
 	return GameState.CUBE_LADDER.find(cube.cube_type) + 1
 
 func pick_merchant_cube(cubes: Array) -> Cube:
-	#Merchants work together: the first one picks, and the rest join it so all their beams stack on one cube.
-	#It picks the cube lowest on the ladder (plain, then Copper and on), so the whole layer goes up a step
-	#before any cube goes two, then the nearest, on its own side of the cube
-	var lead := get_lead_merchant()
-	if lead != self and can_transmute(lead.target):
-		return lead.target
+	#each Merchant takes a cube of its own, so they spread out over the layer. In order: one no other drone is on;
+	#the lowest on the ladder (plain, then Copper and on), so the layer goes up a step at a time; one in its own
+	#patch (nearer to it than to any other Merchant); one that takes it away from the nearest other Merchant at
+	#least as far as it flies (so ones that start bunched up drift apart); then the nearest. Once only the core
+	#is left, the core
+	var others := get_other_merchants()
+	var claimed := get_claimed_targets()
 	var best: Cube = null
-	var best_step := 0
-	var best_angle := INF
+	var best_rank: Array = []
 	for cube: Cube in cubes:
 		if not can_transmute(cube):
 			continue
-		var step := get_ladder_step(cube)
-		var angle := dir.angle_to(get_hover_dir(cube))
-		if best == null or step < best_step or (step == best_step and angle < best_angle):
+		var hover := get_hover_dir(cube)
+		var angle := dir.angle_to(hover)
+		var clearance := PI
+		for other in others:
+			clearance = minf(clearance, other.dir.angle_to(hover))
+		var rank := [0 if claimed.has(cube) else 1, -get_ladder_step(cube), 1 if clearance >= angle else 0,
+				snappedf(clearance - angle, 0.01), -angle]
+		if best == null or is_ahead(rank, best_rank):
 			best = cube
-			best_step = step
-			best_angle = angle
+			best_rank = rank
+	if best == null and cubes.size() == 1 and is_valid_cube(cubes[0]) and is_core(cubes[0]):
+		return cubes[0]
 	return best
 
-func needs_new_cube() -> bool:
-	#its cube went up a step (or can't go further), or the lead Merchant moved on to another one
-	if not can_transmute(target) or get_ladder_step(target) != target_step:
-		return true
-	var lead := get_lead_merchant()
-	return lead != self and lead.target != target and can_transmute(lead.target)
+static func is_ahead(rank: Array, other: Array) -> bool:
+	#compares two rankings place by place: the first place they differ in decides, higher is better
+	for i in rank.size():
+		if rank[i] != other[i]:
+			return rank[i] > other[i]
+	return false
 
-func get_lead_merchant() -> Drone:
-	#the first Merchant Drone among the drones (this one if there's no other)
+func needs_new_cube() -> bool:
+	#its cube went up a step (or can't go further). On the core it stays until the core breaks
+	if is_core(target):
+		return false
+	return not can_transmute(target) or get_ladder_step(target) != target_step
+
+func get_other_merchants() -> Array[Drone]:
+	var found: Array[Drone] = []
 	for child in get_parent().get_children():
 		var other := child as Drone
-		if other and other.drone_type.attack_style == DroneTypeData.AttackStyle.TRANSMUTE:
-			return other
-	return self
+		if other and other != self and other.drone_type.attack_style == DroneTypeData.AttackStyle.TRANSMUTE:
+			found.append(other)
+	return found
+
+func is_appraising() -> bool:
+	#a Merchant with its beams on the core: each one adds to the credits the core pays (see CubeGrid)
+	return drone_type.attack_style == DroneTypeData.AttackStyle.TRANSMUTE and tether_reveal >= 1.0 \
+			and is_valid_cube(target) and is_core(target)
 
 func transmute(delta: float) -> void:
 	#every beam adds its time to its cube's step; once the beams on a cube have built up enough, it turns into

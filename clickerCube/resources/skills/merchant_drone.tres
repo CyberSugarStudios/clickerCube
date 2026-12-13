@@ -8,7 +8,7 @@
 script = ExtResource("1_skill")
 id = &"merchant_drone"
 display_name = "Merchant Drone"
-description = "Unlocks Merchant Drones: they deal no damage, but their beam turns a plain cube into Copper, then Silver, Gold, Iridium, Amethyst, Emerald, Sapphire, Ruby and Diamond, each step taking a little longer. Their beams stack: more tethers and more Merchants turn cubes faster."
+description = "Unlocks Merchant Drones: they deal no damage, but their beam turns a plain cube into Copper, then Silver, Gold, Iridium, Amethyst, Emerald, Sapphire, Ruby and Diamond, each step taking a little longer. More tethers turn cubes faster, and on the core their beams raise the credits it pays."
 faction = 3
 tier = 6
 cost = 4

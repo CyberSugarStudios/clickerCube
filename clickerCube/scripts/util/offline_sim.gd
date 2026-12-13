@@ -241,7 +241,7 @@ static func get_layer(grid: CubeGrid, mix: Mix, half: int, layer_index: int) -> 
 		layer.hp = plain_hp * mix.core_hp_mult
 		layer.cube_hp = layer.hp
 		layer.type_value = plain_value * mix.core_value_mult
-		layer.value = layer.type_value * bounty
+		layer.value = layer.type_value * bounty * (1.0 + get_appraisal())
 		return layer
 	layer.count = grid.get_layer_count(layer_index)
 	var others := layer.count - 1
@@ -261,8 +261,8 @@ static func get_layer(grid: CubeGrid, mix: Mix, half: int, layer_index: int) -> 
 	return layer
 
 static func add_merchants(grid: CubeGrid, layer: Layer, plain_hp: float, plain_value: float) -> void:
-	#Merchant Drones raise the layer a step at a time while it lasts: all their beams stack on one cube, every
-	#plain one first, then every Copper one and on. Those cubes get tougher and worth more
+	#Merchant Drones raise the layer a step at a time while it lasts: each one's beams stack on a cube of its own,
+	#every plain one first, then every Copper one and on. Those cubes get tougher and worth more
 	var beams := Drones.get_owned(Drones.MERCHANT) * Drones.get_tether_count()
 	if beams <= 0:
 		return
@@ -285,6 +285,10 @@ static func add_merchants(grid: CubeGrid, layer: Layer, plain_hp: float, plain_v
 	layer.merchant_value = plain_value * value_gain * MERCHANT_YIELD
 	layer.type_value += layer.merchant_value
 	layer.cube_hp = layer.hp / layer.count
+
+static func get_appraisal() -> float:
+	#Merchant Drones on the core: each beam adds a share to what it pays, once they've flown over to it
+	return Drones.get_owned(Drones.MERCHANT) * Drones.get_tether_count() * Drones.MERCHANT_APPRAISAL * DRONE_UPTIME
 
 static func add_zealots(layer: Layer) -> void:
 	#Zealot Drones dive into the run's core as soon as it's exposed, each taking a share of its HP

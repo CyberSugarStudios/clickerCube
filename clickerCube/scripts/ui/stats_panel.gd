@@ -243,7 +243,10 @@ func add_drone_stats() -> void:
 			+ "and side-by-side flame streams for each Incendiary Drone.")
 	if Drones.get_owned(Drones.MERCHANT) > 0:
 		add("Merchant steps", "%ss to %ss" % [trim(Drones.get_merchant_step_time(0)), trim(Drones.get_merchant_step_time(GameState.CUBE_LADDER.size() - 1))],
-			"How long one Merchant beam takes to turn a cube one step up: plain to Copper first, Ruby to Diamond last. Every beam on a cube adds its own time, so tethers and more Merchants stack. Drone Click Rate speeds it up.")
+			"How long one Merchant beam takes to turn a cube one step up: plain to Copper first, Ruby to Diamond last. Every beam on a cube adds its own time, so each tether speeds it up. Drone Click Rate speeds it up too.")
+		var beams := Drones.get_owned(Drones.MERCHANT) * tethers
+		add("Merchant appraisal", "+%s core credits" % pct(beams * Drones.MERCHANT_APPRAISAL),
+			"Once only the core is left, Merchant Drones join the ring around it and appraise it: each of their beams on it adds %s to the credits it pays (with all %d on)." % [pct(Drones.MERCHANT_APPRAISAL), beams])
 	if Drones.get_owned(Drones.ZEALOT) > 0:
 		var zealots := Drones.get_owned(Drones.ZEALOT)
 		add("Zealot dive", "%s of core, +%d shards" % [pct(Drones.ZEALOT_CORE_DAMAGE * zealots), zealots],

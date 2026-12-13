@@ -359,6 +359,8 @@ func get_cube_value(cube: Cube) -> float:
 		value *= GameState.bounty_mult
 	if GameState.has_skill(GameState.SCORCHED_EARTH_SKILL) and burns.has(cube):
 		value *= GameState.SCORCHED_EARTH_MULT
+	if cube.layer == 0:
+		value *= 1.0 + get_core_appraisal()
 	return value
 
 func get_base_value(cube: Cube) -> float:
@@ -545,6 +547,18 @@ func add_transmute_time(cube: Cube, seconds: float) -> void:
 
 func get_transmute_progress(cube: Cube) -> float:
 	return transmute_progress.get(cube, 0.0)
+
+func get_core_appraisal() -> float:
+	#Merchant Drones holding the core appraise it: each of their beams on it adds a share to the credits it pays
+	var drones := get_node_or_null(^"Drones")
+	if drones == null:
+		return 0.0
+	var beams := 0
+	for child in drones.get_children():
+		var drone := child as Drone
+		if drone and drone.is_appraising():
+			beams += drone.beam_targets.size()
+	return beams * Drones.MERCHANT_APPRAISAL
 #endregion
 
 #region - BURNING

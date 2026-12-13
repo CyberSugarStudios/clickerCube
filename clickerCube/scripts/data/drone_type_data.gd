@@ -17,7 +17,8 @@ enum Targeting { NEAREST, SPREAD, HEAVIEST }
 ##turning over the edges; see StrafeRuns), as long as fire rate allows. Once everything burns, it holds one cube.
 ##CAPSULE: a capsule per tether that arcs to the cube and bursts, landing its hit when it does
 ##TRANSMUTE: beams that deal no damage, but all hold one cube to turn it up the Golden Core ladder (plain, Copper
-##and on to Diamond), one step at a time. Every beam on a cube speeds it up (Merchant Drones)
+##and on to Diamond), one step at a time. Every beam on a cube speeds it up. On the core, they raise the credits it
+##pays instead (Merchant Drones)
 enum AttackStyle { BEAM, FLAME, CAPSULE, TRANSMUTE }
 
 @export var id: StringName
