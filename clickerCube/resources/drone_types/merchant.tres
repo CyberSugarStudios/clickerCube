@@ -7,7 +7,7 @@
 script = ExtResource("1_dtype")
 id = &"merchant"
 display_name = "Merchant Drone"
-description = "Deals no damage. Its beams turn its own cube into Copper, then Silver, Gold, Iridium, Amethyst, Emerald, Sapphire, Ruby and Diamond, lowest cubes first, each step a little slower (each tether and Drone Click Rate speed it up). On the core, each beam adds 10% to the credits it pays."
+description = "Deals no damage. Its beams turn cubes into Copper, then Silver, Gold, Iridium, Amethyst, Emerald, Sapphire, Ruby and Diamond, lowest cubes first, each step a little slower (Drone Click Rate speeds it up). Each extra tether takes a cube beside its own, so it turns more at once. On the core, each beam adds 10% to the credits it pays."
 required_skill = ExtResource("2_mrcht")
 price_mult = 2.0
 damage_mult = 0.0

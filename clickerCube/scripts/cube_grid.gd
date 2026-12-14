@@ -57,6 +57,9 @@ var burns: Dictionary[Cube, Burn] = {}
 #Merchant Drones: the beam time each cube has had on its current ladder step. Every beam on it adds its own, so
 #tethers and Merchants stack
 var transmute_progress: Dictionary[Cube, float] = {}
+#how many cubes in the current layer are on each step Merchant Drones can take up (0 plain ... 8 Ruby), so they
+#know the lowest one left without looking at every cube
+var work_counts: PackedInt32Array = []
 #each layer's mix of cube types as it was made (Motherlode and Merchant Drones update it), for Tithe's average:
 #how many of each type, and how many plain cubes
 var layer_types: Array[Dictionary] = []
@@ -109,6 +112,7 @@ func clear_grid() -> void:
 	shells.clear()
 	burns.clear()
 	transmute_progress.clear()
+	clear_work_counts()
 	active_layer = -1
 	total_hp = 0.0
 	total_max_hp = 0.0
@@ -124,6 +128,7 @@ func build_grid(size: int, start_layer: int = -1) -> void:
 	cells.clear()
 	burns.clear()
 	transmute_progress.clear()
+	clear_work_counts()
 	grid_generation += 1
 	@warning_ignore("integer_division")
 	grid_half = size / 2
@@ -183,6 +188,7 @@ func spawn_cube(grid_pos: Vector3i, cube_layer: int, depth: int) -> void:
 	else:
 		roll_cube_type(cube)
 	count_type(cube.layer, cube.cube_type, 1)
+	count_work(cube, 1)
 	cube.set_locked(false)
 	if cube_layer == 0:
 		cube.become_black_hole()
@@ -327,7 +333,9 @@ func change_cube_type(cube: Cube, cube_type: CubeTypeData) -> void:
 	var old_hp := cube.cur_hp
 	count_type(cube.layer, cube.cube_type, -1)
 	count_type(cube.layer, cube_type, 1)
+	count_work(cube, -1)
 	cube.cube_type = cube_type
+	count_work(cube, 1)
 	cube.max_hp = get_cube_hp(depth) * GameState.get_type_hp_mult(cube_type)
 	cube.cur_hp = cube.max_hp * old_hp / old_max
 	cube.credit_reward = get_cube_credits(depth) * cube_type.credit_mult
@@ -388,6 +396,7 @@ func _on_cube_broken(_credit_reward: float, cube: Cube) -> void:
 	cells.erase(cube.grid_pos)
 	burns.erase(cube)
 	transmute_progress.erase(cube)
+	count_work(cube, -1)
 	if cube_explodes(cube):
 		explode_after_delay(cube.grid_pos, grid_generation, cube.layer, get_explosion_radius(cube))
 	apply_motherlode(cube.layer)
@@ -445,6 +454,7 @@ func wear_active_layer(fraction: float) -> void:
 			shell.erase(cube)
 			cells.erase(cube.grid_pos)
 			transmute_progress.erase(cube)
+			count_work(cube, -1)
 			total_hp -= cube.cur_hp
 			layer_hp[active_layer] -= cube.cur_hp
 			cube.is_broken = true
@@ -547,6 +557,32 @@ func add_transmute_time(cube: Cube, seconds: float) -> void:
 
 func get_transmute_progress(cube: Cube) -> float:
 	return transmute_progress.get(cube, 0.0)
+
+func get_work_step(cube: Cube) -> int:
+	#the ladder step a Merchant can take this cube up from (0 plain ... 8 Ruby), or -1: the core, Diamond and
+	#cubes off the ladder (Explosive)
+	if cube.layer == 0:
+		return -1
+	if cube.cube_type == null:
+		return 0
+	var step := GameState.CUBE_LADDER.find(cube.cube_type) + 1
+	return step if step > 0 and step < GameState.CUBE_LADDER.size() else -1
+
+func count_work(cube: Cube, change: int) -> void:
+	var step := get_work_step(cube)
+	if step >= 0:
+		work_counts[step] += change
+
+func clear_work_counts() -> void:
+	work_counts.resize(GameState.CUBE_LADDER.size())
+	work_counts.fill(0)
+
+func get_lowest_work_step() -> int:
+	#the lowest step any cube in the layer is on that Merchants can take up, or -1 if there's none
+	for step in work_counts.size():
+		if work_counts[step] > 0:
+			return step
+	return -1
 
 func get_core_appraisal() -> float:
 	#Merchant Drones holding the core appraise it: each of their beams on it adds a share to the credits it pays

@@ -20,6 +20,9 @@ const CAPSULE_SCENE: PackedScene = preload("res://scenes/fx/capsule_shot.tscn")
 @export var move_speed: float = 1.5
 @export var orbit_margin: float = 1.0
 @export var attack_range: float = 0.45
+##Merchant Drones only put their beams on once they're this close (radians) to the spot over their cube, and stay
+##that close while they're on, so the beams go in through its open faces
+@export var latch_angle: float = 0.25
 @export var settle_angle: float = 0.1
 @export var separation_angle: float = 0.35
 @export var separation_strength: float = 0.6
@@ -119,6 +122,11 @@ var sweep_time: float = 0.0
 var lit_by_flame: Dictionary = {}
 #Merchant Drones: the ladder step their cube was on when they picked it; once it goes up, they pick again
 var target_step: int = 0
+#Merchant Drones: where their last cube was, so they look around there for the next one
+var work_pos: Vector3i = Vector3i.ZERO
+var work_layer: int = -1
+#Merchant Drones: another one searched the whole layer this frame, so this one waits for the next frame
+var search_waiting: bool = false
 #Zealot Drones: falling into the exposed core, and the core they'll strike; then gone until a new grid is up
 var diving: bool = false
 var dive_core: WeakRef
@@ -170,11 +178,13 @@ func _process(delta: float) -> void:
 	else:
 		locked_on_core = false
 		ease_radius(get_orbit_radius(), delta)
+		var perch := get_perch_dir(target) if target else dir
 		if target:
-			var hover := get_hover_dir(target)
-			move_toward_dir(hover, delta, settle_angle)
-			in_range = dir.angle_to(hover) < attack_range
+			move_toward_dir(perch, delta, settle_angle)
+			in_range = dir.angle_to(perch) < attack_range
 		apply_separation(delta)
+		if merchant and target:
+			in_range = keep_over(perch)
 	place_body(on_core, target.global_position if target else grid.global_position, delta)
 
 	#Beam drones attack once their tether has latched on (Merchants start turning their cubes); Capsule drones
@@ -206,18 +216,26 @@ static func is_live(cube: Variant) -> bool:
 	return checked != null and not checked.is_broken and not checked.is_locked
 
 func pick_target() -> void:
-	var cubes := grid.get_active_cubes()
 	if drone_type.attack_style == DroneTypeData.AttackStyle.TRANSMUTE:
-		target = pick_merchant_cube(cubes)
+		var picked := MerchantWork.pick_cube(self)
+		if picked == null and search_waiting:
+			#another Merchant searched the whole layer this frame: keep on the cubes it has until the next one
+			if not is_valid_cube(target):
+				target = null
+			return
+		target = picked
 		target_step = get_ladder_step(target) if target else 0
+		if target and not is_core(target):
+			work_pos = target.grid_pos
+			work_layer = target.layer
 	elif drone_type.targeting == DroneTypeData.Targeting.SPREAD:
-		target = find_unlit_cube(cubes)
+		target = find_unlit_cube(grid.get_active_cubes())
 		if target == null:
-			target = pick_best(cubes, Callable())
+			target = pick_best(grid.get_active_cubes(), Callable())
 	elif drone_type.targeting == DroneTypeData.Targeting.HEAVIEST:
-		target = pick_best(cubes, get_cluster_hp)
+		target = pick_best(grid.get_active_cubes(), get_cluster_hp)
 	else:
-		target = pick_best(cubes, Callable())
+		target = pick_best(grid.get_active_cubes(), Callable())
 
 func pick_best(cubes: Array, score: Callable) -> Cube:
 	#the highest-scoring cube no other drone is on (any cube, if they all are); ties go to the nearest.
@@ -306,12 +324,15 @@ func get_cluster_hp(cube: Cube) -> float:
 func pick_beam_targets(count: int) -> Array[Cube]:
 	#the first beam (or capsule) hits the target; extra ones go to the touching cubes in its layer nearest this
 	#drone, and double up on the target when there aren't enough of them. Fire-setting drones send them to
-	#cubes that aren't burning first (ones no other fire drone is on before those). Merchants keep them all on it
+	#cubes that aren't burning first (ones no other fire drone is on before those). Merchants send theirs to
+	#cubes beside theirs that they can turn along with it (see MerchantWork); on the core, all of them hold it
 	var targets: Array[Cube] = [target]
 	if drone_type.attack_style == DroneTypeData.AttackStyle.TRANSMUTE:
-		#a Merchant's beams all hold its one cube: each adds its time, so more tethers turn it faster
+		var mates: Array[Cube] = []
+		if not is_core(target):
+			mates = MerchantWork.get_mates(self, count - 1)
 		for i in range(1, count):
-			targets.append(target)
+			targets.append(mates[i - 1] if i - 1 < mates.size() else target)
 		return targets
 	var touching: Array[Cube] = []
 	var scores: Dictionary[Cube, float] = {}
@@ -334,9 +355,15 @@ func pick_beam_targets(count: int) -> Array[Cube]:
 	return targets
 
 func has_invalid_beam_target() -> bool:
-	#by index, so a freed cube goes straight to is_valid_cube
+	#by index, so a freed cube goes straight to is_valid_cube. A Merchant's cubes also have to stay on the step
+	#its own cube was on: one that went up (or that it can't take further) gets swapped for another
+	var merchant := drone_type.attack_style == DroneTypeData.AttackStyle.TRANSMUTE and is_valid_cube(target) \
+			and not is_core(target)
 	for i in beam_targets.size():
-		if not is_valid_cube(beam_targets[i]):
+		var cube: Variant = beam_targets[i]
+		if not is_valid_cube(cube):
+			return true
+		if merchant and (not can_transmute(cube) or get_ladder_step(cube) != target_step):
 			return true
 	return false
 
@@ -349,9 +376,32 @@ func get_claimed_targets() -> Dictionary[Cube, bool]:
 	return claimed
 
 func get_hover_dir(cube: Cube) -> Vector3:
+	#straight out from the center through the cube: quick, for weighing up cubes and planning runs
 	if is_core(cube):
 		return dir
 	return cube.position.normalized()
+
+func get_perch_dir(cube: Cube) -> Vector3:
+	#where to hover to work on the cube: over its open face at orbit height (between its faces on an edge or a
+	#corner), so beams go straight in through the faces that show instead of through the cubes beside it
+	if is_core(cube):
+		return dir
+	var normal := get_open_normal(cube)
+	var center := cube.position
+	var along := center.dot(normal)
+	var orbit := get_orbit_radius()
+	#how far out along the normal the orbit is
+	var out := -along + sqrt(maxf(along * along - center.length_squared() + orbit * orbit, 0.0))
+	return (center + normal * out).normalized()
+
+static func get_open_normal(cube: Cube) -> Vector3:
+	#the way its open faces point: one axis on a face, two on an edge, three on a corner
+	var pos := cube.grid_pos
+	var normal := Vector3.ZERO
+	for axis in 3:
+		if absi(pos[axis]) == cube.layer:
+			normal[axis] = signi(pos[axis])
+	return normal.normalized()
 #endregion
 
 #region - FLAMETHROWER
@@ -618,39 +668,15 @@ static func get_ladder_step(cube: Cube) -> int:
 	#how far up the ladder it is: 0 plain, 1 Copper ... 9 Diamond
 	return GameState.CUBE_LADDER.find(cube.cube_type) + 1
 
-func pick_merchant_cube(cubes: Array) -> Cube:
-	#each Merchant takes a cube of its own, so they spread out over the layer. In order: one no other drone is on;
-	#the lowest on the ladder (plain, then Copper and on), so the layer goes up a step at a time; one in its own
-	#patch (nearer to it than to any other Merchant); one that takes it away from the nearest other Merchant at
-	#least as far as it flies (so ones that start bunched up drift apart); then the nearest. Once only the core
-	#is left, the core
-	var others := get_other_merchants()
-	var claimed := get_claimed_targets()
-	var best: Cube = null
-	var best_rank: Array = []
-	for cube: Cube in cubes:
-		if not can_transmute(cube):
-			continue
-		var hover := get_hover_dir(cube)
-		var angle := dir.angle_to(hover)
-		var clearance := PI
-		for other in others:
-			clearance = minf(clearance, other.dir.angle_to(hover))
-		var rank := [0 if claimed.has(cube) else 1, -get_ladder_step(cube), 1 if clearance >= angle else 0,
-				snappedf(clearance - angle, 0.01), -angle]
-		if best == null or is_ahead(rank, best_rank):
-			best = cube
-			best_rank = rank
-	if best == null and cubes.size() == 1 and is_valid_cube(cubes[0]) and is_core(cubes[0]):
-		return cubes[0]
-	return best
-
-static func is_ahead(rank: Array, other: Array) -> bool:
-	#compares two rankings place by place: the first place they differ in decides, higher is better
-	for i in rank.size():
-		if rank[i] != other[i]:
-			return rank[i] > other[i]
-	return false
+func keep_over(perch: Vector3) -> bool:
+	#true once the Merchant is right over its cube and out past the layer's corners, so its beams can go on and go
+	#in through open faces. While they're on, other drones nudging it can't push it off its spot
+	var off := dir.angle_to(perch)
+	var hold := latch_angle * 0.9
+	if tether_target == target and tether_reveal > 0.0 and off > hold:
+		dir = perch.slerp(dir, hold / off)
+		off = hold
+	return off < latch_angle and radius > get_orbit_radius() - orbit_margin
 
 func needs_new_cube() -> bool:
 	#its cube went up a step (or can't go further). On the core it stays until the core breaks
@@ -775,7 +801,7 @@ func update_tethers(active: bool, delta: float) -> void:
 	var count := Drones.get_tether_count()
 	if target != tether_target:
 		#a new target: the beams grow out again from the drone. Merchants' beams swing straight over to their
-		#next cube instead (it's close by, and they move on often)
+		#next cubes instead (they're close by, and they move on often)
 		tether_target = target
 		if drone_type.attack_style != DroneTypeData.AttackStyle.TRANSMUTE:
 			tether_reveal = 0.0
@@ -808,9 +834,9 @@ func draw_beam(beam: MeshInstance3D, material: ShaderMaterial, cube: Cube, pulse
 	var span := get_beam_end(cube) - from
 	if slot.y > 1:
 		#beams sharing a cube land spread out around its middle, so each one shows
-		var sides := get_beam_sides(span.normalized())
+		var across := get_beam_sides(span.normalized())
 		var angle := TAU * slot.x / slot.y + PI / 4.0
-		span += (sides[0] * cos(angle) + sides[1] * sin(angle)) * tether_spread
+		span += (across[0] * cos(angle) + across[1] * sin(angle)) * tether_spread
 	var length := span.length()
 	if length < 0.01:
 		beam.visible = false
@@ -836,10 +862,27 @@ static func get_beam_sides(along: Vector3) -> Array[Vector3]:
 	return [side, side.cross(along)]
 
 func get_beam_end(cube: Cube) -> Vector3:
-	#beams to the core stop inside the black hole's shadow instead of crossing it to the center
-	if not is_core(cube):
-		return cube.global_position
-	return get_core_end(cube.global_position)
+	#beams to the core stop inside the black hole's shadow instead of crossing it to the center. Merchants' beams
+	#stop on the open face of their cube that faces the drone, so they never cut through a cube beside it
+	if is_core(cube):
+		return get_core_end(cube.global_position)
+	if drone_type.attack_style == DroneTypeData.AttackStyle.TRANSMUTE:
+		return grid.to_global(get_open_face_point(cube))
+	return cube.global_position
+
+func get_open_face_point(cube: Cube) -> Vector3:
+	#the middle of the cube's open face that faces this drone most, in grid space (the drones sit at its center)
+	var to_drone := position - cube.position
+	var facing := -1
+	var reach := -INF
+	for axis in 3:
+		if absi(cube.grid_pos[axis]) == cube.layer and to_drone[axis] * signi(cube.grid_pos[axis]) > reach:
+			facing = axis
+			reach = to_drone[axis] * signi(cube.grid_pos[axis])
+	var point := cube.position
+	if facing >= 0:
+		point[facing] += signi(cube.grid_pos[facing]) * CubeGrid.CUBE_SPACING * 0.5
+	return point
 
 func get_core_end(center: Vector3) -> Vector3:
 	var outward := global_position - center
