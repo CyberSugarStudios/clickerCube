@@ -12,5 +12,5 @@ cost_growth = 10.0
 required_skill = ExtResource("1_voqyl")
 level_caps = Array[int]([0, 1, 2])
 raise_costs = Array[int]([3, 10])
-cap_labels = Array[String](["radius 1", "radius 2", "radius 3"])
+cap_labels = Array[String](["radius 3", "radius 4", "radius 5"])
 metadata/_custom_type_script = "uid://bq12hl8w5hnj5"

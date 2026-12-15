@@ -1,5 +1,11 @@
 extends Node
 
+#region - CONSTS
+#Polishing's words over a gem: its progress, and the moment it's done
+const POLISH_COLOR := Color(0.75, 0.92, 1.0)
+const POLISHED_COLOR := Color(0.55, 1.0, 0.95)
+#endregion
+
 #region - VARS
 
 #region - EXPORT VARS
@@ -27,19 +33,19 @@ var press_time: float = 0.0
 func _unhandled_input(event: InputEvent) -> void:
 	if event.device == InputEvent.DEVICE_ID_EMULATION:
 		return
-	
+
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 			queue_tap(event.position)
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
 			is_mouse_rotating = event.pressed
 		return
-	
+
 	if event is InputEventMouseMotion:
 		if is_mouse_rotating:
 			rotate_grid(event.relative)
 		return
-	
+
 	if event is InputEventScreenTouch and event.index == 0:
 		if event.pressed:
 			is_pressing = true
@@ -87,6 +93,14 @@ func hit_cube_at(screen_pos: Vector2) -> void:
 
 func hit_once(cube: Cube, at: Vector3) -> bool:
 	#one click hit; false once the cube can't take more (broken or locked)
+	if GameState.has_skill(GameState.POLISHING_SKILL) and cube.can_polish():
+		#Polishing: a click on a Gem Cube that isn't polished yet polishes it instead of hitting it
+		cube.polish()
+		if cube.is_polished():
+			damage_numbers.spawn_text("Polished!", at, POLISHED_COLOR, true)
+		else:
+			damage_numbers.spawn_text("%d/%d" % [cube.polish_clicks, cube.cube_type.polish_clicks], at, POLISH_COLOR)
+		return true
 	var is_crit := GameState.roll_click_crit()
 	var damage := GameState.get_click_damage(is_crit)
 	var total := damage

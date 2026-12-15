@@ -12,4 +12,5 @@ credit_mult = 20.0
 material = ExtResource("1_mat")
 family = 2
 base_chance = 0.016
+polish_clicks = 2
 metadata/_custom_type_script = "uid://cw20qndy85yp1"

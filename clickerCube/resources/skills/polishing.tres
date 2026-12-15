@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://eh141r26rncl"]
+
+[ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_skill"]
+[ext_resource type="Resource" uid="uid://51wil52iodot" path="res://resources/skills/gem_cubes.tres" id="2_gem_c"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"polishing"
+display_name = "Polishing"
+description = "Your clicks polish a Gem Cube before they damage it: Amethyst takes 2 clicks, Emerald 4, Sapphire 6, Ruby 8 and Diamond 10. Polished Gem Cubes pay double credits."
+faction = 3
+tier = 4
+cost = 2
+prereqs = Array[ExtResource("1_skill")]([ExtResource("2_gem_c")])
+metadata/_custom_type_script = "uid://cl8wswtdujur6"

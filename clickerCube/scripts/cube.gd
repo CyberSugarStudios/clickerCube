@@ -12,6 +12,11 @@ const BLACK_HOLE_SCENE: PackedScene = preload("res://scenes/black_hole.tscn")
 const BURN_GLOW_COLOR := Color(1.0, 0.35, 0.05, 0.45)
 #gems are bright and colored already, so theirs is stronger: enough to turn any gem orange
 const GEM_BURN_GLOW_COLOR := Color(1.0, 0.5, 0.0, 0.8)
+#Polishing: the gem shader's settings, from frosted (as the gem spawns) to fully polished. Frost and cloudiness
+#clear up, and the gem gets clearer and glints more; each value goes from the gem's own to this share of it
+const POLISHED_SHARES: Dictionary[StringName, float] = {
+	&"frosted_amount": 0.0, &"cloudiness": 0.3, &"clarity": 1.6, &"glint_strength": 1.8, &"glint_amount": 1.8,
+}
 #endregion
 
 #region - STATIC
@@ -46,6 +51,10 @@ var grid_pos: Vector3i
 var cube_type: CubeTypeData
 var scale_tween: Tween
 var black_hole: BlackHole
+#Polishing: clicks put into polishing this gem so far, and its own copy of the gem's material to show it
+var polish_clicks: int = 0
+var polish_material: ShaderMaterial
+var polish_source: Material
 #endregion
 
 func _ready() -> void:
@@ -62,6 +71,7 @@ func set_locked(value: bool) -> void:
 		mesh.material_override = locked_material
 	elif cube_type:
 		mesh.material_override = cube_type.material
+		update_polish_look()
 	else:
 		mesh.material_override = base_material
 
@@ -77,6 +87,49 @@ func become_black_hole() -> void:
 	var click_area := SphereShape3D.new()
 	click_area.radius = black_hole_click_radius
 	collision_shape.shape = click_area
+
+#region - POLISHING
+func can_polish() -> bool:
+	#a Gem Cube that still needs polishing (never the core, even when Golden Core makes it count as a gem)
+	return cube_type != null and polish_clicks < cube_type.polish_clicks and not is_black_hole \
+			and not is_broken and not is_locked
+
+func is_polished() -> bool:
+	return cube_type != null and cube_type.polish_clicks > 0 and polish_clicks >= cube_type.polish_clicks
+
+func polish() -> void:
+	#one click's polish: the gem squashes like a hit, and its frost clears a step
+	polish_clicks += 1
+	play_hit_squash()
+	update_polish_look()
+
+func update_polish_look() -> void:
+	#the gem's own shader settings, eased toward polished by how far along it is. A Merchant Drone raising it to
+	#the next gem keeps its clicks, so it shows the new gem that far along
+	if polish_clicks <= 0 or cube_type == null or cube_type.polish_clicks <= 0:
+		return
+	var source := cube_type.material as ShaderMaterial
+	if source == null:
+		return
+	if polish_source != source:
+		polish_source = source
+		polish_material = source.duplicate() as ShaderMaterial
+	var progress := clampf(float(polish_clicks) / cube_type.polish_clicks, 0.0, 1.0)
+	for param: StringName in POLISHED_SHARES:
+		var start := get_shader_value(source, param)
+		#the shader takes glint strength up to 4, and the rest up to 1
+		var polished := minf(start * POLISHED_SHARES[param], 4.0 if param == &"glint_strength" else 1.0)
+		polish_material.set_shader_parameter(param, lerpf(start, polished, progress))
+	if not is_locked:
+		mesh.material_override = polish_material
+
+static func get_shader_value(material: ShaderMaterial, param: StringName) -> float:
+	#what the material sets this to, or the shader's default when it leaves it alone
+	var value: Variant = material.get_shader_parameter(param)
+	if value == null:
+		value = RenderingServer.shader_get_parameter_default(material.shader.get_rid(), param)
+	return float(value) if value != null else 0.0
+#endregion
 
 func set_burning(value: bool) -> void:
 	#burning cubes glow orange on top of their own material

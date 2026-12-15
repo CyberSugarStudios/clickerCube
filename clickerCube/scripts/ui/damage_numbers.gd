@@ -19,6 +19,14 @@ func spawn(amount: float, world_pos: Vector3, is_crit: bool, color: Color = Colo
 	number.setup(amount, camera.unproject_position(world_pos), is_crit, color)
 	add_child(number)
 
+func spawn_text(text: String, world_pos: Vector3, color: Color, big: bool = false) -> void:
+	#words instead of a number (Polishing's progress), big for the moment something's done
+	if get_child_count() >= max_numbers:
+		return
+	var number := DAMAGE_NUMBER_SCENE.instantiate() as DamageNumber
+	number.setup_text(text, camera.unproject_position(world_pos), color, big)
+	add_child(number)
+
 func spawn_drone_number(amount: float, world_pos: Vector3, is_crit: bool = false, color: Color = Color.CYAN,
 		crit_color: Color = Color.TRANSPARENT) -> void:
 	#drone crits always show; normal drone hits are capped so they don't flood the screen.

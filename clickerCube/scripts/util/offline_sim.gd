@@ -63,10 +63,8 @@ class Mix:
 	#the last cube of a layer (Motherlode)
 	var last_hp_mult: float = 1.0
 	var last_value_mult: float = 1.0
-	#exploding cubes, as a share of all cubes, for each explosion radius, and their HP (next to a plain cube's)
-	#added up the same way, for the share of it their blasts deal
-	var blasts: Dictionary[int, float] = {}
-	var blast_hp: Dictionary[int, float] = {}
+	#Explosive Cubes, as a share of all cubes
+	var blast_share: float = 0.0
 	#the core (Golden Core)
 	var core_hp_mult: float = 1.0
 	var core_value_mult: float = 1.0
@@ -161,12 +159,8 @@ static func get_mix(grid: CubeGrid) -> Mix:
 		var share: float = odds[cube_type]
 		mix.hp_mult += share * get_hp_mult(cube_type)
 		mix.value_mult += share * get_value_mult(grid, cube_type)
-		if cube_type and explodes(cube_type):
-			var radius := GameState.explosion_radius
-			if GameState.is_rare(cube_type) and GameState.has_skill(GameState.PRISMATIC_BLAST_SKILL):
-				radius += GameState.PRISMATIC_RADIUS_BONUS
-			mix.blasts[radius] = mix.blasts.get(radius, 0.0) + share
-			mix.blast_hp[radius] = mix.blast_hp.get(radius, 0.0) + share * get_hp_mult(cube_type)
+		if cube_type and cube_type.explodes:
+			mix.blast_share += share
 	#Motherlode turns the last cube of a layer into a Gold, Iridium or Gem Cube
 	mix.last_hp_mult = mix.hp_mult
 	mix.last_value_mult = mix.value_mult
@@ -182,9 +176,6 @@ static func get_mix(grid: CubeGrid) -> Mix:
 	mix.core_hp_mult = get_hp_mult(core_type)
 	mix.core_value_mult = get_value_mult(grid, core_type)
 	return mix
-
-static func explodes(cube_type: CubeTypeData) -> bool:
-	return cube_type.explodes or GameState.has_burst_for(cube_type)
 
 static func get_hp_mult(cube_type: CubeTypeData) -> float:
 	return GameState.get_type_hp_mult(cube_type) if cube_type else 1.0
@@ -256,14 +247,16 @@ static func get_layer(grid: CubeGrid, mix: Mix, half: int, layer_index: int) -> 
 	#Scorched Earth: cubes pay more while they burn
 	if GameState.has_skill(GameState.SCORCHED_EARTH_SKILL):
 		layer.value *= 1.0 + (GameState.SCORCHED_EARTH_MULT - 1.0) * get_burning_share(layer)
-	#exploding cubes hit the cubes around them as they break: one no tougher than the blast's power (Explosion
-	#Damage plus the exploding cube's own HP) breaks, the rest only take Explosion Damage
-	var blast := GameState.click_damage * GameState.explosion_damage_mult
-	for radius: int in mix.blasts:
-		var own_hp := plain_hp * mix.blast_hp[radius] / mix.blasts[radius]
-		var power := blast + own_hp * GameState.BLAST_HP_SHARE
-		var landed := layer.cube_hp if layer.cube_hp <= power else get_landed(blast, layer.cube_hp)
-		layer.blast_damage += layer.count * mix.blasts[radius] * landed * get_live_neighbors(radius, layer.count)
+	#each Explosive Cube's blast destroys the cubes still standing within its radius, and its shockwave hits the
+	#ring just outside for Explosion Damage
+	if mix.blast_share > 0.0:
+		var radius := GameState.explosion_radius
+		var inside := get_blast_area(radius)
+		var ring := get_blast_area(radius + 1) - inside
+		var blast := GameState.click_damage * GameState.explosion_damage_mult
+		var per_blast := layer.cube_hp * get_live_share(inside, layer.count) \
+				+ get_landed(blast, layer.cube_hp) * get_live_share(ring, layer.count)
+		layer.blast_damage += layer.count * mix.blast_share * per_blast
 	return layer
 
 static func add_merchants(grid: CubeGrid, layer: Layer, plain_hp: float, plain_value: float) -> void:
@@ -337,6 +330,21 @@ static func get_landed(hit: float, cube_hp: float) -> float:
 	if hit <= 0.0 or cube_hp <= 0.0:
 		return 0.0
 	return cube_hp / ceilf(cube_hp / hit)
+
+static func get_blast_area(radius: int) -> int:
+	#how many cubes of a layer's face are within this radius of a blast's center, not counting the center: the same
+	#round reach as CubeGrid.get_blast_reach
+	var reach := CubeGrid.get_blast_reach(radius)
+	var area := 0
+	for x in range(-radius, radius + 1):
+		for y in range(-radius, radius + 1):
+			if x * x + y * y <= reach:
+				area += 1
+	return area - 1
+
+static func get_live_share(around: int, count: int) -> float:
+	#of that many cubes around a blast, how many are still standing when it goes off
+	return minf(around * LIVE_NEIGHBOR_SHARE, count - 1)
 
 static func get_live_neighbors(radius: int, count: int, share: float = LIVE_NEIGHBOR_SHARE) -> float:
 	#cubes in the same layer within this radius of one, still standing when it's hit

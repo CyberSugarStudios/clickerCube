@@ -59,7 +59,7 @@ const BASE_BURN_DURATION: float = 6.0
 const BURN_TICK: float = 0.5
 #chance on each burn tick to set one touching cube on fire, before Spread Chance
 const BASE_BURN_SPREAD_CHANCE: float = 0.08
-#fire hurts Explosive Cubes this much more (not metal or gem cubes that explode through Bursts)
+#fire hurts Explosive Cubes this much more
 const BURN_EXPLOSIVE_MULT: float = 2.0
 #Scorched Earth: burning cubes pay this much more
 const SCORCHED_EARTH_MULT: float = 1.25
@@ -68,9 +68,7 @@ const SCORCHED_EARTH_MULT: float = 1.25
 #region - CONSTS: METAL & GEM CUBES
 const METAL_SKILL: SkillNodeData = preload("res://resources/skills/metal_cubes.tres")
 const GEM_SKILL: SkillNodeData = preload("res://resources/skills/gem_cubes.tres")
-const METAL_BURST_SKILL: SkillNodeData = preload("res://resources/skills/metal_bursts.tres")
-const GEM_BURST_SKILL: SkillNodeData = preload("res://resources/skills/gem_bursts.tres")
-const PRISMATIC_BLAST_SKILL: SkillNodeData = preload("res://resources/skills/prismatic_blast.tres")
+const POLISHING_SKILL: SkillNodeData = preload("res://resources/skills/polishing.tres")
 const PROSPECTING_SKILL: SkillNodeData = preload("res://resources/skills/prospecting.tres")
 const BOUNTY_SKILL: SkillNodeData = preload("res://resources/skills/bounty.tres")
 const MOTHERLODE_SKILL: SkillNodeData = preload("res://resources/skills/motherlode.tres")
@@ -84,10 +82,8 @@ const SMELTING_HP_MULT: float = 0.7
 const APPRAISAL_MULT: float = 1.25
 const TRANSMUTATION_CHANCE: float = 0.25
 const SPOILS_PER_DRONE: float = 0.02
-#Metal and Gem Bursts: those cubes explode like Explosive Cubes and pay this much more
-const BURST_CREDITS_MULT: float = 1.5
-#Prismatic Blast: metal and gem explosions reach this many cubes further
-const PRISMATIC_RADIUS_BONUS: int = 1
+#Polishing: a polished Gem Cube pays this much more
+const POLISHED_CREDITS_MULT: float = 2.0
 const COPPER_TYPE: CubeTypeData = preload("res://resources/cube_types/copper.tres")
 const SILVER_TYPE: CubeTypeData = preload("res://resources/cube_types/silver.tres")
 const GOLDEN_TYPE: CubeTypeData = preload("res://resources/cube_types/golden.tres")
@@ -120,9 +116,12 @@ const BOUNTY_PAYOUT_UPGRADE: UpgradeData = preload("res://resources/upgrades/bou
 #and an old perk file still in the project is skipped (with a warning) instead of showing up twice
 const RENAMED_SKILLS: Dictionary[StringName, StringName] = {
 	&"copper_cubes": &"metal_cubes", &"silver_cubes": &"gem_cubes", &"gold_cubes": &"motherlode",
-	&"gold_plating": &"transmutation", &"copper_bursts": &"metal_bursts", &"silver_bursts": &"gem_bursts",
-	&"gold_explode": &"prismatic_blast", &"tithe_ii": &"coffers", &"tithe_iii": &"coffers",
+	&"gold_plating": &"transmutation", &"copper_bursts": &"metal_bursts", &"silver_bursts": &"polishing",
+	&"gold_explode": &"prismatic_blast", &"tithe_ii": &"coffers", &"tithe_iii": &"coffers", &"gem_bursts": &"polishing",
 }
+#perks taken out of the game, with the Core Shards they cost: a save that owns one gets them back (both were
+#Militant/Economic bridges, so half in Red and half in Yellow), and an old perk file still in the project is skipped
+const REMOVED_SKILLS: Dictionary[StringName, int] = {&"metal_bursts": 1, &"prismatic_blast": 3}
 const RENAMED_UPGRADES: Dictionary[StringName, StringName] = {
 	&"gold_cube_chance": &"metal_chance", &"gold_cube_payout": &"metal_payout",
 }
@@ -131,11 +130,9 @@ const RENAMED_UPGRADES: Dictionary[StringName, StringName] = {
 #region - CONSTS: EXPLOSIVE CUBES
 const BASE_EXPLOSIVE_CHANCE: float = 0.02
 const BASE_EXPLOSION_DAMAGE_MULT: float = 5.0
-const BASE_EXPLOSION_RADIUS: int = 1
-#a blast breaks every cube around it with no more HP left than Explosion Damage plus this share of the exploding
-#cube's own max HP (the rest only take Explosion Damage), so a cube topples the ones no tougher than itself: big
-#cubes start chains, small ones end them
-const BLAST_HP_SHARE: float = 1.0
+#an Explosive Cube's blast destroys every cube in its layer within this many cubes of it (a round reach, see
+#CubeGrid.get_blast_reach), and hits the ring just outside that for Explosion Damage
+const BASE_EXPLOSION_RADIUS: int = 3
 const EXPLOSIVE_CUBES_SKILL: SkillNodeData = preload("res://resources/skills/explosive_cubes.tres")
 const EXPLOSIVE_TYPE: CubeTypeData = preload("res://resources/cube_types/explosive.tres")
 const EXPLOSIVE_CHANCE_UPGRADE: UpgradeData = preload("res://resources/upgrades/explosive_chance.tres")
@@ -563,6 +560,9 @@ func load_skill_catalog() -> void:
 		if RENAMED_SKILLS.has(skill.id):
 			push_warning("%s is an old perk file, replaced by %s. Delete it from %s" % [file_name, RENAMED_SKILLS[skill.id], SKILLS_DIR])
 			continue
+		if REMOVED_SKILLS.has(skill.id):
+			push_warning("%s is a perk that was taken out of the game. Delete it from %s" % [file_name, SKILLS_DIR])
+			continue
 		if skills_by_id.has(skill.id):
 			push_warning("Two perks share the id %s, skipping %s" % [skill.id, file_name])
 			continue
@@ -692,14 +692,6 @@ func get_core_type() -> CubeTypeData:
 	#Golden Core: the core's type, a step up the ladder per rank (Copper to Diamond); null without it
 	var rank := mini(get_skill_rank(GOLDEN_CORE_SKILL), CUBE_LADDER.size())
 	return CUBE_LADDER[rank - 1] if rank > 0 else null
-
-func has_burst_for(cube_type: CubeTypeData) -> bool:
-	#Metal and Gem Bursts make those cubes explode like Explosive Cubes
-	if is_metal(cube_type):
-		return has_skill(METAL_BURST_SKILL)
-	if is_gem(cube_type):
-		return has_skill(GEM_BURST_SKILL)
-	return false
 #endregion
 
 #region - RUN LOOP
@@ -952,7 +944,9 @@ func load_save_data(data: Dictionary) -> void:
 			old_tithe_rank = maxi(old_tithe_rank, OLD_TITHE_IDS.find(skill_id) + 1)
 			continue
 		skill_id = RENAMED_SKILLS.get(skill_id, skill_id)
-		if skill_id not in unlocked_skills:
+		if REMOVED_SKILLS.has(skill_id):
+			refund_removed_skill(skill_id)
+		elif skill_id not in unlocked_skills:
 			unlocked_skills.append(skill_id)
 	if old_tithe_rank > 0:
 		unlocked_skills.append(COFFERS_SKILL.id)
@@ -970,7 +964,7 @@ func load_save_data(data: Dictionary) -> void:
 		stats_closed_sections.append(str(section))
 	reliquary_memory.clear()
 	for id in data.get("reliquary_memory", []):
-		reliquary_memory.append(StringName(str(id)))
+		reliquary_memory.append(RENAMED_SKILLS.get(StringName(str(id)), StringName(str(id))))
 
 	current_grid_size = int(data.get("current_grid_size", 0))
 	current_layer = int(data.get("current_layer", -1))
@@ -987,4 +981,11 @@ func load_save_data(data: Dictionary) -> void:
 
 	resume_pending = current_grid_size > 0
 	recalc_stats()
+
+func refund_removed_skill(skill_id: StringName) -> void:
+	#a save that owns a perk taken out of the game gets its Core Shards back, half in Red and half in Yellow
+	var cost: int = REMOVED_SKILLS[skill_id]
+	core_shards[CoreShards.Kind.RED] += ceili(cost / 2.0)
+	core_shards[CoreShards.Kind.YELLOW] += floori(cost / 2.0)
+	skill_ranks.erase(skill_id)
 #endregion

@@ -288,13 +288,15 @@ func add_special_cube_stats() -> void:
 	start_section("Special Cubes")
 	if GameState.has_skill(GameState.EXPLOSIVE_CUBES_SKILL):
 		add("Explosive chance", pct(GameState.explosive_chance))
-	if GameState.has_skill(GameState.EXPLOSIVE_CUBES_SKILL) or GameState.has_skill(GameState.METAL_BURST_SKILL) \
-			or GameState.has_skill(GameState.GEM_BURST_SKILL):
+		add("Explosion radius", str(GameState.explosion_radius),
+			"Every cube in its layer this close to an Explosive Cube is destroyed when it explodes.")
 		add("Explosion damage", num(GameState.click_damage * GameState.explosion_damage_mult),
-			"Every blast deals this to the cubes around it, and breaks any with no more HP left than this plus %d%% of the exploding cube's max HP." % roundi(GameState.BLAST_HP_SHARE * 100.0))
-		add("Explosion radius", str(GameState.explosion_radius))
+			"The blast's shockwave hits the ring of cubes just outside its radius for this.")
 	add_rare_family("Metal", GameState.get_unlocked_metals(), GameState.metal_payout_bonus)
 	add_rare_family("Gem", GameState.get_unlocked_gems(), GameState.gem_payout_bonus)
+	if GameState.has_skill(GameState.POLISHING_SKILL):
+		add("Polished gem payout", mult(GameState.POLISHED_CREDITS_MULT),
+			"Clicks polish a Gem Cube before they damage it: 2 for Amethyst, up to 10 for Diamond.")
 	if GameState.has_skill(GameState.BOUNTY_SKILL):
 		add("Bounty payout", mult(GameState.bounty_mult), "The last block in each layer.")
 	var core_type := GameState.get_core_type()
@@ -355,8 +357,7 @@ func is_source_unlocked(source: LiveStats.DamageSource) -> bool:
 		return GameState.has_skill(GameState.INCENDIARY_CLICKS_SKILL) or GameState.has_skill(GameState.INCENDIARY_DRONES_SKILL) \
 			or GameState.has_skill(GameState.FIERY_EXPLOSIONS_SKILL)
 	if source == LiveStats.DamageSource.EXPLOSION:
-		return GameState.has_skill(GameState.EXPLOSIVE_CUBES_SKILL) or GameState.has_skill(GameState.METAL_BURST_SKILL) \
-			or GameState.has_skill(GameState.GEM_BURST_SKILL)
+		return GameState.has_skill(GameState.EXPLOSIVE_CUBES_SKILL)
 	return true
 #endregion
 

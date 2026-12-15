@@ -27,6 +27,12 @@ func setup(amount: float, screen_pos: Vector2, is_crit: bool, color: Color = Col
 		add_theme_constant_override("outline_size", 4)
 		rise_distance *= 0.5
 
+func setup_text(label_text: String, screen_pos: Vector2, color: Color, big: bool = false) -> void:
+	text = label_text
+	position = screen_pos - custom_minimum_size / 2.0
+	add_theme_color_override("font_color", color)
+	add_theme_font_size_override("font_size", 34 if big else 22)
+
 func _ready() -> void:
 	pivot_offset = custom_minimum_size / 2.0
 	var tween := create_tween()

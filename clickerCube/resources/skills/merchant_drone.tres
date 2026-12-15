@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://tt268mcua77k"]
 
 [ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_skill"]
-[ext_resource type="Resource" uid="uid://p8lpdqr7xuhe" path="res://resources/skills/gem_bursts.tres" id="2_gembr"]
+[ext_resource type="Resource" uid="uid://eh141r26rncl" path="res://resources/skills/polishing.tres" id="2_polis"]
 [ext_resource type="Resource" uid="uid://b3adompjf0v7b" path="res://resources/skills/clicker_drone.tres" id="3_drone"]
 
 [resource]
@@ -12,5 +12,5 @@ description = "Unlocks Merchant Drones: they deal no damage, but their beam turn
 faction = 3
 tier = 6
 cost = 4
-prereqs = Array[ExtResource("1_skill")]([ExtResource("2_gembr"), ExtResource("3_drone")])
+prereqs = Array[ExtResource("1_skill")]([ExtResource("2_polis"), ExtResource("3_drone")])
 metadata/_custom_type_script = "uid://cl8wswtdujur6"

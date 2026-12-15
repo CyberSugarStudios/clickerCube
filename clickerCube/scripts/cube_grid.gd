@@ -8,7 +8,13 @@ signal hp_changed
 
 #region - CONSTS
 const CUBE_SCENE: PackedScene = preload("res://scenes/cube.tscn")
+const BLAST_SCENE: PackedScene = preload("res://scenes/fx/blast.tscn")
 const CUBE_SPACING: float = 1.0
+#endregion
+
+#region - STATIC
+#every grid step from a blast's center out to the ring just outside it, for each radius (see get_blast_offsets)
+static var blast_offsets: Dictionary[int, Array] = {}
 #endregion
 
 #region - INNER CLASSES
@@ -28,6 +34,8 @@ class Burn:
 @export var hp_growth_per_depth: float = 3.0
 @export var credit_growth_per_depth: float = 2.5
 @export var explosion_delay: float = 0.12
+##how many Explosive Cube blasts can show their flash at once; a long chain past this still breaks every cube
+@export var max_blast_effects: int = 12
 ##how far the camera pulls back on the black hole core when drones are out, so their ring fits on screen
 @export var core_camera_distance: float = 5.5
 #endregion
@@ -54,6 +62,7 @@ var player_target: Cube
 var camera_tween: Tween
 var hp_dirty: bool = false
 var burns: Dictionary[Cube, Burn] = {}
+var active_blasts: int = 0
 #Merchant Drones: the beam time each cube has had on its current ladder step. Every beam on it adds its own, so
 #tethers and Merchants stack
 var transmute_progress: Dictionary[Cube, float] = {}
@@ -254,9 +263,8 @@ func get_layer_average_value() -> float:
 	return total / get_layer_count(active_layer)
 
 func get_type_value_mult(cube_type: CubeTypeData) -> float:
-	#a cube of this type's worth next to a plain one: its credits, Metal or Gem Payout, and Bursts
-	var mult := cube_type.credit_mult * GameState.get_rare_payout_mult(cube_type)
-	return mult * GameState.BURST_CREDITS_MULT if GameState.has_burst_for(cube_type) else mult
+	#a cube of this type's worth next to a plain one: its credits, and Metal or Gem Payout
+	return cube_type.credit_mult * GameState.get_rare_payout_mult(cube_type)
 
 func get_tithe_per_second() -> float:
 	#what Tithe pays each second (before credit bonuses): nothing between runs, when no layer is up
@@ -367,16 +375,15 @@ func get_cube_value(cube: Cube) -> float:
 		value *= GameState.bounty_mult
 	if GameState.has_skill(GameState.SCORCHED_EARTH_SKILL) and burns.has(cube):
 		value *= GameState.SCORCHED_EARTH_MULT
+	if cube.is_polished():
+		value *= GameState.POLISHED_CREDITS_MULT
 	if cube.layer == 0:
 		value *= 1.0 + get_core_appraisal()
 	return value
 
 func get_base_value(cube: Cube) -> float:
-	#its credits with its type's payouts, before Bounty and Scorched Earth
-	var value := cube.credit_reward * GameState.get_rare_payout_mult(cube.cube_type)
-	if cube.cube_type and GameState.has_burst_for(cube.cube_type):
-		value *= GameState.BURST_CREDITS_MULT
-	return value
+	#its credits with its type's payouts, before Bounty, Scorched Earth and Polishing
+	return cube.credit_reward * GameState.get_rare_payout_mult(cube.cube_type)
 
 func is_last_in_layer(cube: Cube) -> bool:
 	#Bounty: the last cube left in its layer
@@ -398,7 +405,7 @@ func _on_cube_broken(_credit_reward: float, cube: Cube) -> void:
 	transmute_progress.erase(cube)
 	count_work(cube, -1)
 	if cube_explodes(cube):
-		explode_after_delay(cube.grid_pos, grid_generation, cube.layer, get_explosion_radius(cube), cube.max_hp)
+		explode_after_delay(cube.grid_pos, cube.position, grid_generation, cube.layer, GameState.explosion_radius)
 	apply_motherlode(cube.layer)
 
 	if not shells[active_layer].is_empty():
@@ -484,40 +491,63 @@ func get_effects_root() -> Node3D:
 
 #region - EXPLOSIONS & SPLASH
 func cube_explodes(cube: Cube) -> bool:
-	if cube.cube_type == null:
-		return false
-	if cube.cube_type.explodes:
-		return true
-	#Metal and Gem Bursts
-	return GameState.has_burst_for(cube.cube_type)
+	#only Explosive Cubes explode
+	return cube.cube_type != null and cube.cube_type.explodes
 
-func get_explosion_radius(cube: Cube) -> int:
-	#Prismatic Blast: metal and gem explosions reach further
-	var radius := GameState.explosion_radius
-	if GameState.is_rare(cube.cube_type) and GameState.has_skill(GameState.PRISMATIC_BLAST_SKILL):
-		radius += GameState.PRISMATIC_RADIUS_BONUS
-	return radius
+static func get_blast_reach(radius: int) -> int:
+	#a cube is inside a blast of this radius when its squared distance (in grid steps) from the center is at most
+	#this, which rounds the blast off like a spell's radius: radius 1 is the 3x3 square, bigger ones lose their corners
+	return radius * (radius + 1)
 
-func explode_after_delay(center: Vector3i, generation: int, layer: int, radius: int, source_hp: float) -> void:
+static func get_blast_offsets(radius: int) -> Array[Vector3i]:
+	#every grid step from a blast's center out to the ring just outside its radius, worked out once per radius
+	if blast_offsets.has(radius):
+		return blast_offsets[radius]
+	var offsets: Array[Vector3i] = []
+	var ring_reach := get_blast_reach(radius + 1)
+	for x in range(-radius - 1, radius + 2):
+		for y in range(-radius - 1, radius + 2):
+			for z in range(-radius - 1, radius + 2):
+				var step := Vector3i(x, y, z)
+				if step != Vector3i.ZERO and step.length_squared() <= ring_reach:
+					offsets.append(step)
+	blast_offsets[radius] = offsets
+	return offsets
+
+func explode_after_delay(center: Vector3i, at: Vector3, generation: int, layer: int, radius: int) -> void:
 	await get_tree().create_timer(explosion_delay).timeout
 	if generation != grid_generation:
 		return
-	#big topples small: the blast breaks every cube around it with no more HP left than its power (Explosion Damage
-	#plus the exploding cube's own max HP) and only hits the rest for Explosion Damage, so blasts don't stack up
-	#to break a tougher cube. The cubes it breaks that explode carry the chain on
+	play_blast(at, radius)
+	#the blast destroys every cube in its layer within its radius, whatever its HP (the Explosive ones among them
+	#carry the chain on), and its shockwave hits the ring just outside for Explosion Damage. Fiery Explosions sets
+	#that ring on fire
 	var damage := GameState.click_damage * GameState.explosion_damage_mult
-	var power := damage + source_hp * GameState.BLAST_HP_SHARE
-	for cube in get_cubes_in_radius(center, radius):
-		if cube.layer != layer:
+	var reach := get_blast_reach(radius)
+	var fiery := GameState.has_skill(GameState.FIERY_EXPLOSIONS_SKILL)
+	for step: Vector3i in get_blast_offsets(radius):
+		var cube: Cube = cells.get(center + step)
+		if cube == null or cube.layer != layer:
 			continue
-		var hit := maxf(damage, cube.cur_hp) if cube.cur_hp <= power else damage
+		var inside := step.length_squared() <= reach
+		var hit := cube.cur_hp if inside else damage
 		if not cube.take_damage(hit, LiveStats.DamageSource.EXPLOSION):
 			continue
 		if damage_numbers:
 			damage_numbers.spawn(hit, cube.global_position, false)
-		if GameState.has_skill(GameState.FIERY_EXPLOSIONS_SKILL):
-			#Fiery Explosions: the fire burns for a share of Explosion Damage (not of the exploding cube's HP)
+		if fiery and not inside:
 			burn_from_hit(cube, damage, 1.0)
+
+func play_blast(at: Vector3, radius: int) -> void:
+	#an Explosive Cube's flash and shock ring, sized to its radius. A long chain only shows so many at once
+	if active_blasts >= max_blast_effects:
+		return
+	var blast := BLAST_SCENE.instantiate() as Blast
+	get_effects_root().add_child(blast)
+	blast.position = at
+	blast.play(radius + 0.5)
+	active_blasts += 1
+	blast.tree_exited.connect(func() -> void: active_blasts -= 1)
 
 func get_cubes_in_radius(center: Vector3i, radius: int) -> Array[Cube]:
 	var found: Array[Cube] = []
