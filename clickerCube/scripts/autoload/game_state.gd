@@ -132,6 +132,10 @@ const RENAMED_UPGRADES: Dictionary[StringName, StringName] = {
 const BASE_EXPLOSIVE_CHANCE: float = 0.02
 const BASE_EXPLOSION_DAMAGE_MULT: float = 5.0
 const BASE_EXPLOSION_RADIUS: int = 1
+#a blast breaks every cube around it with no more HP left than Explosion Damage plus this share of the exploding
+#cube's own max HP (the rest only take Explosion Damage), so a cube topples the ones no tougher than itself: big
+#cubes start chains, small ones end them
+const BLAST_HP_SHARE: float = 1.0
 const EXPLOSIVE_CUBES_SKILL: SkillNodeData = preload("res://resources/skills/explosive_cubes.tres")
 const EXPLOSIVE_TYPE: CubeTypeData = preload("res://resources/cube_types/explosive.tres")
 const EXPLOSIVE_CHANCE_UPGRADE: UpgradeData = preload("res://resources/upgrades/explosive_chance.tres")

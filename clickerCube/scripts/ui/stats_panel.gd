@@ -290,7 +290,8 @@ func add_special_cube_stats() -> void:
 		add("Explosive chance", pct(GameState.explosive_chance))
 	if GameState.has_skill(GameState.EXPLOSIVE_CUBES_SKILL) or GameState.has_skill(GameState.METAL_BURST_SKILL) \
 			or GameState.has_skill(GameState.GEM_BURST_SKILL):
-		add("Explosion damage", num(GameState.click_damage * GameState.explosion_damage_mult))
+		add("Explosion damage", num(GameState.click_damage * GameState.explosion_damage_mult),
+			"Every blast deals this to the cubes around it, and breaks any with no more HP left than this plus %d%% of the exploding cube's max HP." % roundi(GameState.BLAST_HP_SHARE * 100.0))
 		add("Explosion radius", str(GameState.explosion_radius))
 	add_rare_family("Metal", GameState.get_unlocked_metals(), GameState.metal_payout_bonus)
 	add_rare_family("Gem", GameState.get_unlocked_gems(), GameState.gem_payout_bonus)

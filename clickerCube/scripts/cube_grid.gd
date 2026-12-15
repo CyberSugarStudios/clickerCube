@@ -398,7 +398,7 @@ func _on_cube_broken(_credit_reward: float, cube: Cube) -> void:
 	transmute_progress.erase(cube)
 	count_work(cube, -1)
 	if cube_explodes(cube):
-		explode_after_delay(cube.grid_pos, grid_generation, cube.layer, get_explosion_radius(cube))
+		explode_after_delay(cube.grid_pos, grid_generation, cube.layer, get_explosion_radius(cube), cube.max_hp)
 	apply_motherlode(cube.layer)
 
 	if not shells[active_layer].is_empty():
@@ -498,23 +498,25 @@ func get_explosion_radius(cube: Cube) -> int:
 		radius += GameState.PRISMATIC_RADIUS_BONUS
 	return radius
 
-func explode_after_delay(center: Vector3i, generation: int, layer: int, radius: int) -> void:
+func explode_after_delay(center: Vector3i, generation: int, layer: int, radius: int, source_hp: float) -> void:
 	await get_tree().create_timer(explosion_delay).timeout
 	if generation != grid_generation:
 		return
+	#big topples small: the blast breaks every cube around it with no more HP left than its power (Explosion Damage
+	#plus the exploding cube's own max HP) and only hits the rest for Explosion Damage, so blasts don't stack up
+	#to break a tougher cube. The cubes it breaks that explode carry the chain on
 	var damage := GameState.click_damage * GameState.explosion_damage_mult
+	var power := damage + source_hp * GameState.BLAST_HP_SHARE
 	for cube in get_cubes_in_radius(center, radius):
 		if cube.layer != layer:
 			continue
-		var hit := damage
-		if cube_explodes(cube):
-			hit = maxf(damage, cube.cur_hp)
+		var hit := maxf(damage, cube.cur_hp) if cube.cur_hp <= power else damage
 		if not cube.take_damage(hit, LiveStats.DamageSource.EXPLOSION):
 			continue
 		if damage_numbers:
 			damage_numbers.spawn(hit, cube.global_position, false)
 		if GameState.has_skill(GameState.FIERY_EXPLOSIONS_SKILL):
-			#Fiery Explosions: the fire burns for a share of the explosion's own damage
+			#Fiery Explosions: the fire burns for a share of Explosion Damage (not of the exploding cube's HP)
 			burn_from_hit(cube, damage, 1.0)
 
 func get_cubes_in_radius(center: Vector3i, radius: int) -> Array[Cube]:

@@ -63,8 +63,10 @@ class Mix:
 	#the last cube of a layer (Motherlode)
 	var last_hp_mult: float = 1.0
 	var last_value_mult: float = 1.0
-	#exploding cubes, as a share of all cubes, for each explosion radius
+	#exploding cubes, as a share of all cubes, for each explosion radius, and their HP (next to a plain cube's)
+	#added up the same way, for the share of it their blasts deal
 	var blasts: Dictionary[int, float] = {}
+	var blast_hp: Dictionary[int, float] = {}
 	#the core (Golden Core)
 	var core_hp_mult: float = 1.0
 	var core_value_mult: float = 1.0
@@ -164,6 +166,7 @@ static func get_mix(grid: CubeGrid) -> Mix:
 			if GameState.is_rare(cube_type) and GameState.has_skill(GameState.PRISMATIC_BLAST_SKILL):
 				radius += GameState.PRISMATIC_RADIUS_BONUS
 			mix.blasts[radius] = mix.blasts.get(radius, 0.0) + share
+			mix.blast_hp[radius] = mix.blast_hp.get(radius, 0.0) + share * get_hp_mult(cube_type)
 	#Motherlode turns the last cube of a layer into a Gold, Iridium or Gem Cube
 	mix.last_hp_mult = mix.hp_mult
 	mix.last_value_mult = mix.value_mult
@@ -253,11 +256,14 @@ static func get_layer(grid: CubeGrid, mix: Mix, half: int, layer_index: int) -> 
 	#Scorched Earth: cubes pay more while they burn
 	if GameState.has_skill(GameState.SCORCHED_EARTH_SKILL):
 		layer.value *= 1.0 + (GameState.SCORCHED_EARTH_MULT - 1.0) * get_burning_share(layer)
-	#exploding cubes hit the cubes around them as they break
+	#exploding cubes hit the cubes around them as they break: one no tougher than the blast's power (Explosion
+	#Damage plus the exploding cube's own HP) breaks, the rest only take Explosion Damage
 	var blast := GameState.click_damage * GameState.explosion_damage_mult
 	for radius: int in mix.blasts:
-		layer.blast_damage += layer.count * mix.blasts[radius] * get_landed(blast, layer.cube_hp) \
-				* get_live_neighbors(radius, layer.count)
+		var own_hp := plain_hp * mix.blast_hp[radius] / mix.blasts[radius]
+		var power := blast + own_hp * GameState.BLAST_HP_SHARE
+		var landed := layer.cube_hp if layer.cube_hp <= power else get_landed(blast, layer.cube_hp)
+		layer.blast_damage += layer.count * mix.blasts[radius] * landed * get_live_neighbors(radius, layer.count)
 	return layer
 
 static func add_merchants(grid: CubeGrid, layer: Layer, plain_hp: float, plain_value: float) -> void:
