@@ -11,5 +11,5 @@ stat = &"night_owl"
 goal = 1.0
 reward_percent = 2.0
 secret = true
-order = 680
+order = 930
 metadata/_custom_type_script = "uid://brja567j8twdg"

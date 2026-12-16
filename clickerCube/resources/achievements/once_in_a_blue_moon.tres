@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://dicpmt381conm"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"once_in_a_blue_moon"
+display_name = "Once in a Blue Moon"
+requirement = "Break 200 Sapphire Cubes"
+stat = &"broken_sapphire"
+goal = 200.0
+order = 650
+metadata/_custom_type_script = "uid://brja567j8twdg"

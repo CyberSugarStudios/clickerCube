@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://cgj5qg4oa8dg2"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"extinction_event"
+display_name = "Extinction Event"
+requirement = "Break 5,000 Iridium Cubes"
+stat = &"broken_iridium"
+goal = 5000.0
+order = 570
+metadata/_custom_type_script = "uid://brja567j8twdg"

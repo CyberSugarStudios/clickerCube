@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://bt5jrfq1g63hq"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"silversmith"
+display_name = "Silversmith"
+requirement = "Break 1,500 Silver Cubes"
+stat = &"broken_silver"
+goal = 1500.0
+order = 500
+metadata/_custom_type_script = "uid://brja567j8twdg"

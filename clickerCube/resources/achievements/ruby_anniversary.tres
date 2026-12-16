@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://deaar31mk35s8"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"ruby_anniversary"
+display_name = "Ruby Anniversary"
+requirement = "Break 1,500 Ruby Cubes"
+stat = &"broken_ruby"
+goal = 1500.0
+order = 690
+metadata/_custom_type_script = "uid://brja567j8twdg"

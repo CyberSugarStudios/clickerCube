@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://dj3p7qvxskcvl"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"royal_purple"
+display_name = "Royal Purple"
+requirement = "Break 5,000 Amethyst Cubes"
+stat = &"broken_amethyst"
+goal = 5000.0
+order = 600
+metadata/_custom_type_script = "uid://brja567j8twdg"

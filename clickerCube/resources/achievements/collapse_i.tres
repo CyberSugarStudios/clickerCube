@@ -9,5 +9,5 @@ display_name = "Collapse I"
 requirement = "Collapse"
 stat = &"collapses"
 goal = 1.0
-order = 540
+order = 790
 metadata/_custom_type_script = "uid://brja567j8twdg"

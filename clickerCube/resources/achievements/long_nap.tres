@@ -9,6 +9,6 @@ display_name = "Long Nap"
 requirement = "Come back after 24 hours away"
 stat = &"offline_seconds"
 goal = 86400.0
-order = 630
+order = 880
 progress = 2
 metadata/_custom_type_script = "uid://brja567j8twdg"

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://bnu33rm20ux6b"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"seeing_red"
+display_name = "Seeing Red"
+requirement = "Break a Ruby Cube"
+stat = &"broken_ruby"
+goal = 1.0
+order = 670
+metadata/_custom_type_script = "uid://brja567j8twdg"

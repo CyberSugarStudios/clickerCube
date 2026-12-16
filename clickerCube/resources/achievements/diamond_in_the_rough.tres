@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://buwru85h2iofw"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"diamond_in_the_rough"
+display_name = "Diamond in the Rough"
+requirement = "Break a Diamond Cube"
+stat = &"broken_diamond"
+goal = 1.0
+order = 700
+metadata/_custom_type_script = "uid://brja567j8twdg"

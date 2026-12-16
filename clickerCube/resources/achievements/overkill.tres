@@ -11,5 +11,5 @@ stat = &"overkill"
 goal = 1.0
 reward_percent = 2.0
 secret = true
-order = 770
+order = 1020
 metadata/_custom_type_script = "uid://brja567j8twdg"

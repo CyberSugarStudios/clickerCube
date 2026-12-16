@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://c6mdm116kduwk"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"under_pressure"
+display_name = "Under Pressure"
+requirement = "Break 100 Diamond Cubes"
+stat = &"broken_diamond"
+goal = 100.0
+order = 710
+metadata/_custom_type_script = "uid://brja567j8twdg"

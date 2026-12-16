@@ -11,6 +11,6 @@ stat = &"offline_seconds"
 goal = 5184000.0
 reward_percent = 2.0
 secret = true
-order = 730
+order = 980
 progress = 2
 metadata/_custom_type_script = "uid://brja567j8twdg"

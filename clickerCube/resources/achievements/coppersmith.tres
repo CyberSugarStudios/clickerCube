@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://dl2xl52didxh7"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"coppersmith"
+display_name = "Coppersmith"
+requirement = "Break 2,000 Copper Cubes"
+stat = &"broken_copper"
+goal = 2000.0
+order = 470
+metadata/_custom_type_script = "uid://brja567j8twdg"

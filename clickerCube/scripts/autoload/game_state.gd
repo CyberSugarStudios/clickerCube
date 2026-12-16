@@ -603,4 +603,3 @@ func set_grid_progress(size: int, layer: int) -> void:
 	current_grid_size = size
 	current_layer = layer
 #endregion
-

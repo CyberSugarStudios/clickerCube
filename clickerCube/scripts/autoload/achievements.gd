@@ -26,8 +26,11 @@ const DRONES_BOUGHT: StringName = &"drones_bought"
 const DRONES_OWNED: StringName = &"drones_owned"
 #most: cubes one chain of explosions broke
 const CHAIN: StringName = &"chain"
-const GOLD_BROKEN: StringName = &"gold_broken"
 const METAL_BROKEN: StringName = &"metal_broken"
+const GEM_BROKEN: StringName = &"gem_broken"
+#each Metal and Gem type also counts its own breaks, as this plus its id (broken_copper, broken_golden...; see
+#get_type_stat)
+const TYPE_BROKEN_PREFIX: String = "broken_"
 #once: every perk of the set owned at the same time
 const ALL_MILITANT: StringName = &"all_militant"
 const ALL_ECONOMIC: StringName = &"all_economic"
@@ -57,7 +60,7 @@ const THE_ANSWER: StringName = &"the_answer"
 #most: unspent Core Shards held at once
 const SHARDS_HELD: StringName = &"shards_held"
 const STATS: Array[StringName] = [CLICKS, CUBES_BROKEN, CREDITS_EARNED, CLICK_DAMAGE, CRITS, GRID_CLEARED, CORES,
-	DRONES_BOUGHT, DRONES_OWNED, CHAIN, GOLD_BROKEN, METAL_BROKEN, ALL_MILITANT, ALL_ECONOMIC, ALL_RELIGIOUS,
+	DRONES_BOUGHT, DRONES_OWNED, CHAIN, METAL_BROKEN, GEM_BROKEN, ALL_MILITANT, ALL_ECONOMIC, ALL_RELIGIOUS,
 	ALL_BRIDGES, COLLAPSES, RADIATION, BIG_BANGS, OFFLINE_SECONDS, LOCKED_CLICKS, EMPTY_CLICKS, DRONE_CLICKS, ABYSS,
 	NIGHT_OWL, LEAP_DAY, BACK_SOON, EARLY_BIRD, SO_CLOSE, RAGE_QUIT, COLLAPSE_CANCELS, OVERKILL, CRIT_MISSES,
 	THE_ANSWER, SHARDS_HELD]
@@ -79,6 +82,8 @@ const NIGHT_HOURS: Vector2i = Vector2i(1, 4)
 const MORNING_HOURS: Vector2i = Vector2i(6, 8)
 #how often the clock is checked for those two and 20 In a Lifetime
 const CLOCK_CHECK_SECONDS: float = 60.0
+#stats saved under an old name move to the new one as the file loads
+const RENAMED_STATS: Dictionary[StringName, StringName] = {&"gold_broken": &"broken_golden"}
 #endregion
 
 #region - VARS
@@ -89,6 +94,8 @@ var stats: Dictionary[StringName, float] = {}
 var unlocked_at: Dictionary[StringName, float] = {}
 #the achievements still locked, by the stat they follow, lowest goal first, so a stat only checks its next one
 var waiting: Dictionary[StringName, Array] = {}
+#each Metal and Gem type's own break stat (see get_type_stat)
+var type_stats: Dictionary[CubeTypeData, StringName] = {}
 #the +% credits from every unlocked achievement, kept up to date as they unlock
 var credit_bonus_percent: float = 0.0
 #unlocked before anything was listening (as the game starts), so the toasts can show them once they're ready
@@ -103,6 +110,8 @@ var loaded: bool = false
 
 func _ready() -> void:
 	#this autoload comes after SaveManager, so the game's save is already loaded
+	for cube_type in RareCubes.CUBE_LADDER:
+		type_stats[cube_type] = StringName(TYPE_BROKEN_PREFIX + String(cube_type.id))
 	load_catalog()
 	var had_file := load_file()
 	loaded = true
@@ -196,11 +205,21 @@ func note_click_crit(is_crit: bool) -> void:
 		crit_miss_streak = 0
 
 func note_broken(cube_type: CubeTypeData) -> void:
+	#Demolitions, Metallurgist, Gemologist, and each Metal and Gem type's own achievements
 	add(CUBES_BROKEN)
 	if RareCubes.is_metal(cube_type):
 		add(METAL_BROKEN)
-		if cube_type == RareCubes.GOLDEN_TYPE:
-			add(GOLD_BROKEN)
+	elif RareCubes.is_gem(cube_type):
+		add(GEM_BROKEN)
+	else:
+		return
+	var type_stat := get_type_stat(cube_type)
+	if type_stat != &"":
+		add(type_stat)
+
+func get_type_stat(cube_type: CubeTypeData) -> StringName:
+	#the stat counting this Metal or Gem type's breaks
+	return type_stats.get(cube_type, &"")
 
 func note_abandon(at_core: bool) -> void:
 	#So Close and Rage Quit
@@ -276,8 +295,8 @@ func load_catalog() -> void:
 		if ids.has(achievement.id):
 			push_warning("Two achievements share the id %s, skipping %s" % [achievement.id, file_name])
 			continue
-		if OS.is_debug_build() and achievement.stat not in STATS:
-			push_warning("%s follows %s, which isn't one of the stats in Achievements.STATS" % [file_name, achievement.stat])
+		if OS.is_debug_build() and achievement.stat not in STATS and achievement.stat not in type_stats.values():
+			push_warning("%s follows %s, which isn't in Achievements.STATS or a Metal or Gem type's stat" % [file_name, achievement.stat])
 		ids[achievement.id] = true
 		all_achievements.append(achievement)
 	all_achievements.sort_custom(func(a: AchievementData, b: AchievementData) -> bool: return a.order < b.order)
@@ -310,7 +329,8 @@ func load_file() -> bool:
 		return false
 	var saved_stats: Dictionary = data.get("stats", {})
 	for stat in saved_stats:
-		stats[StringName(stat)] = float(saved_stats[stat])
+		var stat_name := StringName(stat)
+		stats[RENAMED_STATS.get(stat_name, stat_name)] = float(saved_stats[stat])
 	var saved_unlocks: Dictionary = data.get("unlocked", {})
 	for id in saved_unlocks:
 		unlocked_at[StringName(id)] = float(saved_unlocks[id])

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://bqr5o77foy2j6"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"bronze_age"
+display_name = "Bronze Age"
+requirement = "Break 20,000 Copper Cubes"
+stat = &"broken_copper"
+goal = 20000.0
+order = 480
+metadata/_custom_type_script = "uid://brja567j8twdg"

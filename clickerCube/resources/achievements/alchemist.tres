@@ -6,8 +6,8 @@
 script = ExtResource("1_achvd")
 id = &"alchemist"
 display_name = "Alchemist"
-requirement = "Break 1,000 Golden Cubes"
-stat = &"gold_broken"
+requirement = "Break 1,000 Gold Cubes"
+stat = &"broken_golden"
 goal = 1000.0
-order = 480
+order = 530
 metadata/_custom_type_script = "uid://brja567j8twdg"

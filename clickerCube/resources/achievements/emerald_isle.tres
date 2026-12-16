@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://cycwcfnn5u2a4"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"emerald_isle"
+display_name = "Emerald Isle"
+requirement = "Break 300 Emerald Cubes"
+stat = &"broken_emerald"
+goal = 300.0
+order = 620
+metadata/_custom_type_script = "uid://brja567j8twdg"
