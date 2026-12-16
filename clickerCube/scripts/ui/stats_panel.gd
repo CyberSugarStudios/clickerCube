@@ -292,7 +292,7 @@ func add_special_cube_stats() -> void:
 	if GameState.has_skill(GameState.EXPLOSIVE_CUBES_SKILL):
 		add("Explosive chance", pct(GameState.explosive_chance))
 		add("Explosion radius", str(GameState.explosion_radius),
-			"An Explosive Cube's blast hits every cube in its layer this close to it, and sets off the Explosive ones.")
+			"An Explosive Cube's blast hits every unlocked cube this close to it, and sets off the Explosive ones.")
 		var bands := CubeGrid.get_band_shares(GameState.explosion_radius).map(func(share: float) -> String:
 			return trim(share * 100.0))
 		add("Blast bands", "/".join(bands) + "%", "Each band out from an Explosive Cube takes this share of its max HP. "

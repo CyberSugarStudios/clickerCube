@@ -98,6 +98,9 @@ var layer_plain: PackedInt32Array = []
 #the cubes drones and Merchants can reach: every cube of the outermost layer, and (Deep Breach) cubes of the open
 #layers under it once a cube over one of their faces is gone
 var exposed_cubes: Array = []
+#the process frame each layer opened on: blasts, splash and fire reach every open layer, but never one that the
+#same hit opened (see is_open_since)
+var opened_frames: PackedInt64Array = []
 #endregion
 
 func _ready() -> void:
@@ -186,6 +189,7 @@ func build_grid(size: int, start_layer: int = -1) -> void:
 		layer_types.append({})
 	layer_hp.resize(grid_half + 1)
 	layer_max_hp.resize(grid_half + 1)
+	opened_frames.resize(grid_half + 1)
 	total_hp = 0.0
 	total_max_hp = 0.0
 	player_target = null
@@ -209,6 +213,7 @@ func build_grid(size: int, start_layer: int = -1) -> void:
 func spawn_layer(layer: int) -> void:
 	var depth := grid_half - layer
 	inner_layer = mini(inner_layer, layer)
+	opened_frames[layer] = Engine.get_process_frames()
 	for pos in get_layer_positions(layer):
 		spawn_cube(pos, layer, depth)
 	#the outermost layer is all in reach; an inner one (Deep Breach) only where the layer over it has a gap
@@ -503,8 +508,8 @@ func _on_cube_broken(_credit_reward: float, cube: Cube) -> void:
 	exposed_cubes.erase(cube)
 	expose_under(cube)
 	if cube_explodes(cube):
-		explode_after_delay(cube.grid_pos, cube.position, grid_generation, cube.layer, GameState.explosion_radius,
-				cube.max_hp)
+		explode_after_delay(cube.grid_pos, cube.position, grid_generation, Engine.get_process_frames(),
+				GameState.explosion_radius, cube.max_hp)
 	apply_motherlode(cube.layer)
 
 	if not shells[active_layer].is_empty():
@@ -627,7 +632,7 @@ static func get_band_shares(radius: int) -> Array[float]:
 		shares.append(shares[-1] * 0.5)
 	return shares
 
-func explode_after_delay(center: Vector3i, at: Vector3, generation: int, layer: int, radius: int,
+func explode_after_delay(center: Vector3i, at: Vector3, generation: int, broke_frame: int, radius: int,
 		blast_hp: float) -> void:
 	await get_tree().create_timer(explosion_delay).timeout
 	if generation != grid_generation:
@@ -635,13 +640,14 @@ func explode_after_delay(center: Vector3i, at: Vector3, generation: int, layer: 
 	play_blast(at, radius)
 	#each band out from the Explosive Cube takes its share of the Explosive Cube's max HP (blast_hp), and every
 	#Explosive Cube in the blast breaks and carries the chain on. Blast damage pays more (BLAST_CREDITS_MULT), and
-	#Fiery Explosions sets the cubes it doesn't break on fire
+	#Fiery Explosions sets the cubes it doesn't break on fire. It reaches every layer that was open when the
+	#Explosive Cube broke (Deep Breach can have more than one), not ones that opened since
 	var shares := get_band_shares(radius)
 	var fiery := GameState.has_skill(GameState.FIERY_EXPLOSIONS_SKILL)
 	var fire_damage := GameState.click_damage * GameState.explosion_damage_mult
 	for step: Vector3i in get_blast_offsets(radius):
 		var cube: Cube = cells.get(center + step)
-		if cube == null or cube.layer != layer:
+		if cube == null or not is_open_since(cube, broke_frame):
 			continue
 		var hit: float = cube.cur_hp if cube_explodes(cube) else blast_hp * shares[get_blast_band(step)]
 		payout_mult = BLAST_CREDITS_MULT
@@ -678,18 +684,22 @@ func get_cubes_in_radius(center: Vector3i, radius: int) -> Array[Cube]:
 	return found
 
 func apply_splash(center: Vector3i, amount: float, burn_mult: float = 0.0, midas_chance: float = 0.0) -> void:
-	#hits every cube touching the center in its layer; with a burn_mult (Incendiary Clicks or Drones) they catch
-	#fire too, and with a midas_chance (Midas' Reach, clicks only) each Metal Cube may go up a metal first. A hit
-	#that breaks the last cube of a layer has already put the next one up under it, so the layer comes from the
-	#center's place, never from the cubes around it
-	var layer := get_pos_layer(center)
+	#hits every cube touching the center in the open layers; with a burn_mult (Incendiary Clicks or Drones) they
+	#catch fire too, and with a midas_chance (Midas' Reach, clicks only) each Metal Cube may go up a metal first.
+	#A hit that breaks the last cube of a layer has already opened the next one, so a layer that opened this frame
+	#is left out
+	var now := Engine.get_process_frames()
 	for cube in get_cubes_in_radius(center, 1):
-		if cube.layer != layer:
+		if not is_open_since(cube, now):
 			continue
 		if midas_chance > 0.0 and randf() < midas_chance:
 			try_midas(cube)
 		if cube.take_damage(amount, LiveStats.DamageSource.SPLASH):
 			burn_from_hit(cube, amount, burn_mult)
+
+func is_open_since(cube: Cube, frame: int) -> bool:
+	#the cube's layer opened before this frame, so an area hit from then can reach it
+	return opened_frames[cube.layer] < frame
 
 func get_splash_midas_chance() -> float:
 	#Midas' Reach: the chance each Metal Cube a click's splash hits goes up a metal
@@ -704,9 +714,6 @@ func try_midas(cube: Cube) -> bool:
 	change_cube_type(cube, GameState.METAL_TIERS[step])
 	midas_raised.emit(cube)
 	return true
-
-static func get_pos_layer(grid_pos: Vector3i) -> int:
-	return maxi(absi(grid_pos.x), maxi(absi(grid_pos.y), absi(grid_pos.z)))
 #endregion
 
 #region - MERCHANTS
@@ -862,11 +869,13 @@ func burn_tick(cube: Cube, burn: Burn) -> void:
 		damage_numbers.spawn_burn_number(amount, cube.global_position)
 
 func spread_burn(cube: Cube, burn: Burn) -> void:
-	#fire jumps to a random touching cube in the same layer, preferring one that isn't burning yet
+	#fire jumps to a random touching cube in any open layer (not one that opened this frame), preferring one that
+	#isn't burning yet
 	var fresh: Array[Cube] = []
 	var burning: Array[Cube] = []
+	var now := Engine.get_process_frames()
 	for other in get_cubes_in_radius(cube.grid_pos, 1):
-		if other.layer != cube.layer or other.is_broken or other.is_locked:
+		if other.is_broken or other.is_locked or not is_open_since(other, now):
 			continue
 		if burns.has(other):
 			burning.append(other)

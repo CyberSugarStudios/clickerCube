@@ -308,7 +308,7 @@ func find_unlit_cube(cubes: Array) -> Cube:
 	return best
 
 func get_cluster_hp(cube: Cube) -> float:
-	#the cube's HP plus every living cube's touching it in its layer: what a splash centered on it could hit
+	#the cube's HP plus every living cube's touching it (in any open layer): what a splash centered on it could hit
 	var frame := Engine.get_process_frames()
 	if frame != cluster_hp_frame:
 		cluster_hp_frame = frame
@@ -317,7 +317,7 @@ func get_cluster_hp(cube: Cube) -> float:
 		return cluster_hp[cube]
 	var total := cube.cur_hp
 	for other in grid.get_cubes_in_radius(cube.grid_pos, 1):
-		if other.layer == cube.layer and is_valid_cube(other):
+		if is_live(other):
 			total += other.cur_hp
 	cluster_hp[cube] = total
 	return total

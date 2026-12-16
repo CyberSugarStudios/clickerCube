@@ -8,5 +8,5 @@ id = &"explosive_cubes"
 display_name = "Explosive Cubes"
 description = "Adds a small chance that a Cube will spawn in as an Explosive Cube.
 
-When one breaks, its blast hits every Cube in its layer within its radius: the ones next to it for 200% of the Explosive Cube's HP, enough to break a plain Cube, and the bands further out for less. Explosive Cubes in the blast explode too, and blast damage pays 50% more credits."
+When one breaks, its blast hits every unlocked Cube within its radius: the ones next to it for 200% of the Explosive Cube's HP, enough to break a plain Cube, and the bands further out for less. Explosive Cubes in the blast explode too, and blast damage pays 50% more credits."
 metadata/_custom_type_script = "uid://cl8wswtdujur6"
