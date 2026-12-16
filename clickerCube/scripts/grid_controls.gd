@@ -105,7 +105,7 @@ func hit_once(cube: Cube, at: Vector3) -> bool:
 	#one click hit; false once the cube can't take more (broken or locked)
 	if GameState.has_skill(GameState.POLISHING_SKILL) and cube.can_polish():
 		#Polishing: a click on a Gem Cube that isn't polished yet polishes it instead of hitting it
-		if grid.polish_cube(cube):
+		if grid.work.polish_cube(cube):
 			damage_numbers.spawn_text("Polished!", at, POLISHED_COLOR, true)
 		else:
 			damage_numbers.spawn_text("%d/%d" % [cube.polish_clicks, cube.cube_type.polish_clicks], at, POLISH_COLOR)
@@ -127,7 +127,7 @@ func hit_once(cube: Cube, at: Vector3) -> bool:
 	var burn_mult := GameState.get_click_burn_mult()
 	if GameState.has_skill(GameState.SPLASH_SKILL):
 		grid.apply_splash(cube.grid_pos, damage * GameState.splash_fraction, burn_mult, grid.get_splash_midas_chance())
-	grid.burn_from_hit(cube, damage, burn_mult)
+	grid.fires.burn_from_hit(cube, damage, burn_mult)
 	return not cube.is_broken
 
 func queue_tap(screen_pos: Vector2) -> void:

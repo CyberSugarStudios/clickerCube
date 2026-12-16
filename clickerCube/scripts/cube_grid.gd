@@ -12,42 +12,10 @@ signal gem_polished(cube: Cube)
 
 #region - CONSTS
 const CUBE_SCENE: PackedScene = preload("res://scenes/cube.tscn")
-const BLAST_SCENE: PackedScene = preload("res://scenes/fx/blast.tscn")
 const CUBE_SPACING: float = 1.0
-#each band of an Explosive Cube's blast, innermost first, takes this share of the Explosive Cube's max HP, by the
-#blast's radius (each Explosion Radius level adds a band). An Explosive Cube has half a plain cube's HP, so only the
-#200% band breaks plain cubes, and Metal and Gem Cubes outlast every band
-const BLAST_BAND_SHARES: Array[Array] = [[], [2.0], [2.0, 0.5], [2.0, 1.0, 0.5], [2.0, 1.0, 0.5, 0.25]]
-#Explosive Cubes: blast damage pays this many times the credits other damage does
-const BLAST_CREDITS_MULT: float = 1.5
 const MIDAS_REACH_SKILL: SkillNodeData = preload("res://resources/skills/midas_reach.tres")
-const FLAMES_OF_MIDAS_SKILL: SkillNodeData = preload("res://resources/skills/flames_of_midas.tres")
-#Flames of Midas: each burn tick on a Metal Cube has this share of the Midas Touch chance
-const BURN_MIDAS_SHARE: float = 0.5
 #the group the grid is in, so the save can find it
 const GROUP: StringName = &"cube_grid"
-#how many frames it takes to work through every fire: a few of them each frame, each one about every tenth of
-#a second at 60 fps. Lots of fires stay cheap, and they don't all land in the same frame
-const BURN_SLICES: int = 6
-#how long (microseconds) a frame spends on blasts at most. A long chain sets off hundreds at once; the ones past
-#this wait for the next frame, so the chain plays out a little slower instead of the game freezing
-const BLAST_BUDGET_USEC: int = 5000
-#endregion
-
-#region - STATIC
-#every grid step from a blast's center out to its radius, for each radius (see get_blast_offsets)
-static var blast_offsets: Dictionary[int, Array] = {}
-#endregion
-
-#region - INNER CLASSES
-#one cube's fire from Incendiary Clicks, Incendiary Drones or Fiery Explosions
-class Burn:
-	var dps: float = 0.0
-	var spread_chance: float = 0.0
-	var time_left: float = 0.0
-	var tick_timer: float = 0.0
-	#burn_clock when it was last worked through
-	var seen_at: float = 0.0
 #endregion
 
 #region - EXPORTS
@@ -88,17 +56,8 @@ var layer_max_hp: Array[float] = []
 var player_target: Cube
 var camera_tween: Tween
 var hp_dirty: bool = false
-var burns: Dictionary[Cube, Burn] = {}
-var active_blasts: int = 0
-#what damage pays next to its usual credits: raised while a blast lands (BLAST_CREDITS_MULT)
+#what damage pays next to its usual credits: raised while a blast lands (GridBlasts.CREDITS_MULT)
 var payout_mult: float = 1.0
-#Merchant Drones: the beam time each cube has had on its current ladder step (or toward its next polish click,
-#with Lapidary). Every beam on it adds its own, so tethers and Merchants stack
-var transmute_progress: Dictionary[Cube, float] = {}
-#how many cubes in the current layer are on each step Merchant Drones can take up (0 plain ... 8 Ruby, and 9 for
-#Diamonds that aren't polished yet, which they polish with Lapidary), so they know the lowest one left without
-#looking at every cube
-var work_counts: PackedInt32Array = []
 #each layer's mix of cube types as it was made (Motherlode and Merchant Drones update it), for Tithe's average:
 #how many of each type, and how many plain cubes
 var layer_types: Array[Dictionary] = []
@@ -109,27 +68,15 @@ var exposed_cubes: Array = []
 #the process frame each layer opened on: blasts, splash and fire reach every open layer, but never one that the
 #same hit opened (see is_open_since)
 var opened_frames: PackedInt64Array = []
-#hides the cubes the camera can't see (see FaceCulling)
+#the parts of the grid's work kept in their own classes: hiding the cubes the camera can't see, fires, Explosive
+#Cubes' blasts, and the Merchant Drones' progress
 var culling: FaceCulling = FaceCulling.new(self)
-#the time fires go by, and which slice of them is up this frame (see BURN_SLICES)
-var burn_clock: float = 0.0
-var burn_slice: int = 0
+var fires: GridFires = GridFires.new(self)
+var blasts: GridBlasts = GridBlasts.new(self)
+var work: GridWork = GridWork.new(self)
 #credits earned by hits this frame, paid in one go (working out every credit bonus for each hit of a big chain of
 #blasts adds up). Paid at the start of the next frame, and before a run ends or the grid is cleared
 var pending_credits: float = 0.0
-#the odds a new cube rolls with, worked out once a frame (a new layer rolls thousands of cubes at once)
-var roll_frame: int = -1
-var roll_explosive: float = 0.0
-var roll_types: Array[CubeTypeData] = []
-var roll_chances: PackedFloat64Array = []
-var roll_total: float = 0.0
-var roll_gems: Array[CubeTypeData] = []
-var roll_transmutes: bool = false
-#Explosive Cubes waiting to go off, oldest first (from blast_head on), each due explosion_delay after it broke.
-#blast_clock is the time they're due by
-var blast_queue: Array[Dictionary] = []
-var blast_head: int = 0
-var blast_clock: float = 0.0
 #endregion
 
 func _ready() -> void:
@@ -140,10 +87,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	pay_pending_credits()
 	culling.update_view()
-	blast_clock += delta
-	set_off_blasts()
-	burn_clock += delta
-	tick_burns()
+	blasts.tick(delta)
+	fires.tick(delta)
 	#Tithe: pays out a few times a second, a share of a cube in the current layer for each second
 	tithe_timer += delta
 	if tithe_timer >= GameState.TITHE_TICK:
@@ -190,10 +135,9 @@ func clear_grid() -> void:
 	shells.clear()
 	exposed_cubes.clear()
 	culling.clear()
-	clear_blasts()
-	burns.clear()
-	transmute_progress.clear()
-	clear_work_counts()
+	blasts.clear()
+	fires.clear()
+	work.clear()
 	active_layer = -1
 	inner_layer = 0
 	total_hp = 0.0
@@ -208,9 +152,8 @@ func clear_grid() -> void:
 #region - BUILDING
 func build_grid(size: int, start_layer: int = -1) -> void:
 	cells.clear()
-	burns.clear()
-	transmute_progress.clear()
-	clear_work_counts()
+	fires.clear()
+	work.clear()
 	grid_generation += 1
 	@warning_ignore("integer_division")
 	grid_half = size / 2
@@ -228,7 +171,7 @@ func build_grid(size: int, start_layer: int = -1) -> void:
 	layer_max_hp.resize(grid_half + 1)
 	opened_frames.resize(grid_half + 1)
 	culling.reset()
-	clear_blasts()
+	blasts.clear()
 	total_hp = 0.0
 	total_max_hp = 0.0
 	player_target = null
@@ -292,7 +235,7 @@ func expose(cube: Cube) -> void:
 	cube.is_exposed = true
 	cube.exposed_slot = exposed_cubes.size()
 	exposed_cubes.append(cube)
-	count_work(cube, 1)
+	work.count_cube(cube, 1)
 
 func take_from_shell(cube: Cube) -> void:
 	#the layer's last cube moves into its place, so taking one out of thousands doesn't shift all the rest over
@@ -330,9 +273,8 @@ func remove_cube(cube: Cube) -> void:
 	#takes a cube away without paying for it or setting off anything (offline wear, and cubes a save had broken)
 	take_from_shell(cube)
 	cells.erase(cube.grid_pos)
-	burns.erase(cube)
-	transmute_progress.erase(cube)
-	count_work(cube, -1)
+	fires.forget(cube)
+	work.forget(cube)
 	take_from_exposed(cube)
 	total_hp -= cube.cur_hp
 	layer_hp[cube.layer] -= cube.cur_hp
@@ -461,44 +403,8 @@ func get_layer_positions(layer: int) -> Array[Vector3i]:
 #endregion
 
 #region - CUBE TYPES
-func update_roll_odds() -> void:
-	var frame := Engine.get_process_frames()
-	if frame == roll_frame:
-		return
-	roll_frame = frame
-	roll_explosive = GameState.explosive_chance if GameState.has_skill(GameState.EXPLOSIVE_CUBES_SKILL) else 0.0
-	roll_types = GameState.get_rollable_rare_types()
-	roll_chances.resize(roll_types.size())
-	roll_total = 0.0
-	for i in roll_types.size():
-		roll_chances[i] = GameState.get_rare_chance(roll_types[i])
-		roll_total += roll_chances[i]
-	roll_gems = GameState.get_unlocked_gems()
-	roll_transmutes = not roll_gems.is_empty() and GameState.has_skill(GameState.TRANSMUTATION_SKILL)
-
-func choose_cube_type() -> CubeTypeData:
-	update_roll_odds()
-	if roll_explosive > 0.0 and randf() < roll_explosive:
-		return GameState.EXPLOSIVE_TYPE
-	var rare := choose_rare_type()
-	#Transmutation: metal cubes can turn out as one of your unlocked gems instead
-	if roll_transmutes and GameState.is_metal(rare) and randf() < GameState.TRANSMUTATION_CHANCE:
-		return GameState.pick_weighted_type(roll_gems)
-	return rare
-
-func choose_rare_type() -> CubeTypeData:
-	#one roll for every metal and gem you own: each type takes a slice of 0..1 the size of its chance,
-	#and a roll past all the slices means a plain cube. If the slices add up past 1, they're scaled to fit
-	update_roll_odds()
-	var roll := randf() * maxf(roll_total, 1.0)
-	for i in roll_types.size():
-		roll -= roll_chances[i]
-		if roll < 0.0:
-			return roll_types[i]
-	return null
-
 func roll_cube_type(cube: Cube) -> void:
-	var chosen := choose_cube_type()
+	var chosen := CubeRolls.choose_cube_type()
 	if chosen:
 		apply_cube_type(cube, chosen)
 
@@ -522,9 +428,9 @@ func change_cube_type(cube: Cube, cube_type: CubeTypeData, squash: bool = true) 
 	var old_hp := cube.cur_hp
 	count_type(cube.layer, cube.cube_type, -1)
 	count_type(cube.layer, cube_type, 1)
-	count_work(cube, -1)
+	work.count_cube(cube, -1)
 	cube.cube_type = cube_type
-	count_work(cube, 1)
+	work.count_cube(cube, 1)
 	cube.max_hp = get_cube_hp(depth) * (GameState.get_type_hp_mult(cube_type) if cube_type else 1.0)
 	cube.cur_hp = cube.max_hp * old_hp / old_max
 	cube.credit_reward = get_cube_credits(depth) * (cube_type.credit_mult if cube_type else 1.0)
@@ -555,12 +461,12 @@ func get_cube_value(cube: Cube) -> float:
 	var value := get_base_value(cube)
 	if GameState.has_skill(GameState.BOUNTY_SKILL) and is_last_in_layer(cube):
 		value *= GameState.bounty_mult
-	if GameState.has_skill(GameState.SCORCHED_EARTH_SKILL) and burns.has(cube):
+	if GameState.has_skill(GameState.SCORCHED_EARTH_SKILL) and fires.is_burning(cube):
 		value *= GameState.SCORCHED_EARTH_MULT
 	if cube.is_polished():
 		value *= GameState.POLISHED_CREDITS_MULT
 	if cube.layer == 0:
-		value *= 1.0 + get_core_appraisal()
+		value *= 1.0 + work.get_core_appraisal()
 	return value
 
 func get_base_value(cube: Cube) -> float:
@@ -588,15 +494,13 @@ func pay_pending_credits() -> void:
 func _on_cube_broken(_credit_reward: float, cube: Cube) -> void:
 	take_from_shell(cube)
 	cells.erase(cube.grid_pos)
-	burns.erase(cube)
-	transmute_progress.erase(cube)
-	count_work(cube, -1)
+	fires.forget(cube)
+	work.forget(cube)
 	take_from_exposed(cube)
 	expose_under(cube)
 	culling.reveal_around(cube.grid_pos)
-	if cube_explodes(cube):
-		blast_queue.append({"center": cube.grid_pos, "at": cube.position, "frame": Engine.get_process_frames(),
-				"radius": GameState.explosion_radius, "hp": cube.max_hp, "due": blast_clock + explosion_delay})
+	if GridBlasts.explodes(cube):
+		blasts.add(cube)
 	apply_motherlode(cube.layer)
 
 	if not shells[active_layer].is_empty():
@@ -680,101 +584,7 @@ func get_effects_root() -> Node3D:
 	return effects
 #endregion
 
-#region - EXPLOSIONS & SPLASH
-func cube_explodes(cube: Cube) -> bool:
-	#only Explosive Cubes explode
-	return cube.cube_type != null and cube.cube_type.explodes
-
-static func get_blast_reach(radius: int) -> int:
-	#a cube is inside a blast of this radius when its squared distance (in grid steps) from the center is at most
-	#this, which rounds the blast off like a spell's radius: radius 1 is the 3x3 square, bigger ones lose their corners
-	return radius * (radius + 1)
-
-static func get_blast_offsets(radius: int) -> Array[Vector3i]:
-	#every grid step from a blast's center out to its radius, worked out once per radius
-	if blast_offsets.has(radius):
-		return blast_offsets[radius]
-	var offsets: Array[Vector3i] = []
-	var reach := get_blast_reach(radius)
-	for x in range(-radius, radius + 1):
-		for y in range(-radius, radius + 1):
-			for z in range(-radius, radius + 1):
-				var step := Vector3i(x, y, z)
-				if step != Vector3i.ZERO and step.length_squared() <= reach:
-					offsets.append(step)
-	blast_offsets[radius] = offsets
-	return offsets
-
-static func get_blast_band(step: Vector3i) -> int:
-	#0 for the cubes right around a blast's center (the 3x3), 1 for the band past those, and on out
-	var band := 0
-	while step.length_squared() > get_blast_reach(band + 1):
-		band += 1
-	return band
-
-static func get_band_shares(radius: int) -> Array[float]:
-	#BLAST_BAND_SHARES for this radius; past the last one listed, each band out is half the one before
-	var shares: Array[float] = []
-	shares.assign(BLAST_BAND_SHARES[clampi(radius, 0, BLAST_BAND_SHARES.size() - 1)])
-	while shares.size() < radius:
-		shares.append(shares[-1] * 0.5)
-	return shares
-
-func set_off_blasts() -> void:
-	#the blasts that are due, until the frame's budget runs out (a blast can queue more: a chain)
-	var start := Time.get_ticks_usec()
-	while blast_head < blast_queue.size() and Time.get_ticks_usec() - start < BLAST_BUDGET_USEC:
-		var blast: Dictionary = blast_queue[blast_head]
-		if blast.due > blast_clock:
-			break
-		blast_head += 1
-		explode(blast.center, blast.at, blast.frame, blast.radius, blast.hp)
-	if blast_head >= blast_queue.size():
-		clear_blasts()
-	elif blast_head > 256:
-		blast_queue = blast_queue.slice(blast_head)
-		blast_head = 0
-
-func clear_blasts() -> void:
-	#a new grid: blasts from the old one don't go off
-	blast_queue.clear()
-	blast_head = 0
-
-func explode(center: Vector3i, at: Vector3, broke_frame: int, radius: int, blast_hp: float) -> void:
-	play_blast(at, radius)
-	#each band out from the Explosive Cube takes its share of the Explosive Cube's max HP (blast_hp), and every
-	#Explosive Cube in the blast breaks and carries the chain on. Blast damage pays more (BLAST_CREDITS_MULT), and
-	#Fiery Explosions sets the cubes it doesn't break on fire. It reaches every layer that was open when the
-	#Explosive Cube broke (Deep Breach can have more than one), not ones that opened since
-	var shares := get_band_shares(radius)
-	var fiery := GameState.has_skill(GameState.FIERY_EXPLOSIONS_SKILL)
-	var fire_damage := GameState.click_damage * GameState.explosion_damage_mult
-	for step: Vector3i in get_blast_offsets(radius):
-		var cube: Cube = cells.get(center + step)
-		if cube == null or not is_open_since(cube, broke_frame):
-			continue
-		var hit: float = cube.cur_hp if cube_explodes(cube) else blast_hp * shares[get_blast_band(step)]
-		payout_mult = BLAST_CREDITS_MULT
-		var landed := cube.take_damage(hit, LiveStats.DamageSource.EXPLOSION)
-		payout_mult = 1.0
-		if not landed:
-			continue
-		if damage_numbers:
-			damage_numbers.spawn(hit, cube.global_position, false)
-		if fiery and not cube.is_broken:
-			burn_from_hit(cube, fire_damage, 1.0)
-
-func play_blast(at: Vector3, radius: int) -> void:
-	#an Explosive Cube's flash and shock ring, sized to its radius. A long chain only shows so many at once
-	if active_blasts >= max_blast_effects:
-		return
-	var blast := BLAST_SCENE.instantiate() as Blast
-	get_effects_root().add_child(blast)
-	blast.position = at
-	blast.play(radius + 0.5)
-	active_blasts += 1
-	blast.tree_exited.connect(func() -> void: active_blasts -= 1)
-
+#region - SPLASH
 func get_cubes_in_radius(center: Vector3i, radius: int) -> Array[Cube]:
 	var found: Array[Cube] = []
 	for x in range(-radius, radius + 1):
@@ -799,7 +609,7 @@ func apply_splash(center: Vector3i, amount: float, burn_mult: float = 0.0, midas
 		if midas_chance > 0.0 and randf() < midas_chance:
 			try_midas(cube)
 		if cube.take_damage(amount, LiveStats.DamageSource.SPLASH):
-			burn_from_hit(cube, amount, burn_mult)
+			fires.burn_from_hit(cube, amount, burn_mult)
 
 func is_open_since(cube: Cube, frame: int) -> bool:
 	#the cube's layer opened before this frame, so an area hit from then can reach it
@@ -818,181 +628,4 @@ func try_midas(cube: Cube) -> bool:
 	change_cube_type(cube, GameState.METAL_TIERS[step])
 	midas_raised.emit(cube)
 	return true
-#endregion
-
-#region - MERCHANTS
-func add_transmute_time(cube: Cube, seconds: float) -> void:
-	#one Merchant beam's time on a cube: once the beams on it have built up its step's time, it turns into the
-	#next type up the ladder (keeping its share of HP) and starts on the step after. With Lapidary, a Gem Cube
-	#that isn't polished yet gets polished first, a click at a time
-	if cube.can_polish() and GameState.has_skill(Drones.LAPIDARY_SKILL):
-		var polishing: float = transmute_progress.get(cube, 0.0) + seconds
-		if polishing >= Drones.get_merchant_polish_time():
-			polishing = 0.0
-			if polish_cube(cube):
-				gem_polished.emit(cube)
-		transmute_progress[cube] = polishing
-		return
-	var step := GameState.CUBE_LADDER.find(cube.cube_type) + 1
-	if step >= GameState.CUBE_LADDER.size():
-		return
-	var progress: float = transmute_progress.get(cube, 0.0) + seconds
-	if progress >= Drones.get_merchant_step_time(step):
-		progress = 0.0
-		change_cube_type(cube, GameState.CUBE_LADDER[step])
-	transmute_progress[cube] = progress
-
-func get_transmute_progress(cube: Cube) -> float:
-	return transmute_progress.get(cube, 0.0)
-
-func get_work_fraction(cube: Cube) -> float:
-	#how far the Merchants' beams on a cube are through its current step (or polish click, with Lapidary), 0 to 1,
-	#or -1 when there's nothing to work on it
-	if cube.can_polish() and GameState.has_skill(Drones.LAPIDARY_SKILL):
-		return clampf(get_transmute_progress(cube) / Drones.get_merchant_polish_time(), 0.0, 1.0)
-	var step := GameState.CUBE_LADDER.find(cube.cube_type) + 1
-	if step >= GameState.CUBE_LADDER.size():
-		return -1.0
-	return clampf(get_transmute_progress(cube) / Drones.get_merchant_step_time(step), 0.0, 1.0)
-
-func get_work_step(cube: Cube) -> int:
-	#the ladder step a Merchant can take this cube up from (0 plain ... 8 Ruby), 9 for a Diamond that isn't
-	#polished yet (Lapidary), or -1: the core, polished Diamonds and cubes off the ladder (Explosive)
-	if cube.layer == 0:
-		return -1
-	if cube.cube_type == null:
-		return 0
-	var step := GameState.CUBE_LADDER.find(cube.cube_type) + 1
-	if step == GameState.CUBE_LADDER.size():
-		return step if cube.polish_clicks < cube.cube_type.polish_clicks else -1
-	return step if step > 0 else -1
-
-func get_work_step_count() -> int:
-	#how many steps Merchants work: the Diamond polishing step only with Lapidary
-	return work_counts.size() if GameState.has_skill(Drones.LAPIDARY_SKILL) else work_counts.size() - 1
-
-func polish_cube(cube: Cube) -> bool:
-	#one polish click (from a click with Polishing, or a Merchant with Lapidary), keeping the Merchants' counts
-	#right: a Diamond leaves their work once it's polished. True if this finished polishing it
-	count_work(cube, -1)
-	cube.polish()
-	count_work(cube, 1)
-	return cube.is_polished()
-
-func count_work(cube: Cube, change: int) -> void:
-	#only cubes in reach count: Merchants can't get at the rest yet
-	if not cube.is_exposed:
-		return
-	var step := get_work_step(cube)
-	if step >= 0:
-		work_counts[step] += change
-
-func clear_work_counts() -> void:
-	#a step for each cube type below Diamond and one for plain cubes, then the Diamond polishing step
-	work_counts.resize(GameState.CUBE_LADDER.size() + 1)
-	work_counts.fill(0)
-
-func get_lowest_work_step() -> int:
-	#the lowest step any cube in the layer is on that Merchants can take up, or -1 if there's none
-	for step in get_work_step_count():
-		if work_counts[step] > 0:
-			return step
-	return -1
-
-func get_core_appraisal() -> float:
-	#Merchant Drones holding the core appraise it: each of their beams on it adds a share to the credits it pays
-	var drones := get_node_or_null(^"Drones")
-	if drones == null:
-		return 0.0
-	var beams := 0
-	for child in drones.get_children():
-		var drone := child as Drone
-		if drone and drone.is_appraising():
-			beams += drone.beam_targets.size()
-	return beams * Drones.MERCHANT_APPRAISAL
-#endregion
-
-#region - BURNING
-func burn_from_hit(cube: Cube, damage: float, burn_mult: float) -> void:
-	#a hit that sets its cube on fire: the fire's strength and spread follow the burn upgrades,
-	#scaled by burn_mult (1 for clicks and explosions, less for drones, 0 for no fire)
-	if burn_mult > 0.0:
-		ignite(cube, damage * GameState.burn_dps_fraction * burn_mult, GameState.burn_spread_chance * burn_mult)
-
-func ignite(cube: Cube, dps: float, spread_chance: float) -> void:
-	#sets a cube on fire, or refreshes its fire; a stronger fire replaces a weaker one
-	if not is_instance_valid(cube) or cube.is_broken or cube.is_locked or dps <= 0.0:
-		return
-	var burn: Burn = burns.get(cube)
-	if burn == null:
-		burn = Burn.new()
-		burn.tick_timer = GameState.BURN_TICK
-		burn.seen_at = burn_clock
-		burns[cube] = burn
-		cube.set_burning(true)
-	burn.dps = maxf(burn.dps, dps)
-	burn.spread_chance = maxf(burn.spread_chance, spread_chance)
-	burn.time_left = GameState.burn_duration
-
-func is_burning(cube: Cube) -> bool:
-	return burns.has(cube)
-
-func tick_burns() -> void:
-	#this frame's slice of the fires, each by the time since it was last worked through. Burning can break cubes
-	#and start new layers, so work on a copy of the list
-	burn_slice = (burn_slice + 1) % BURN_SLICES
-	var keys := burns.keys()
-	for i in range(burn_slice, keys.size(), BURN_SLICES):
-		var key: Variant = keys[i]
-		if not is_instance_valid(key):
-			burns.erase(key)
-			continue
-		var cube: Cube = key
-		var burn: Burn = burns.get(cube)
-		if burn == null:
-			continue
-		if cube.is_broken:
-			burns.erase(cube)
-			continue
-		var delta := burn_clock - burn.seen_at
-		burn.seen_at = burn_clock
-		burn.time_left -= delta
-		burn.tick_timer -= delta
-		if burn.tick_timer <= 0.0:
-			burn.tick_timer += GameState.BURN_TICK
-			burn_tick(cube, burn)
-		if burn.time_left <= 0.0 and burns.has(cube):
-			burns.erase(cube)
-			if is_instance_valid(cube) and not cube.is_broken:
-				cube.set_burning(false)
-
-func burn_tick(cube: Cube, burn: Burn) -> void:
-	var amount := burn.dps * GameState.BURN_TICK
-	#fire hurts Explosive Cubes more (only the plain Explosive type, not metal or gem cubes that burst)
-	if cube.cube_type == GameState.EXPLOSIVE_TYPE:
-		amount *= GameState.BURN_EXPLOSIVE_MULT
-	if randf() < burn.spread_chance:
-		spread_burn(cube, burn)
-	#Flames of Midas: before the fire hits, a burning Metal Cube may go up a metal
-	if GameState.has_skill(FLAMES_OF_MIDAS_SKILL) and randf() < GameState.get_midas_chance() * BURN_MIDAS_SHARE:
-		try_midas(cube)
-	if cube.take_damage(amount, LiveStats.DamageSource.BURN) and damage_numbers:
-		damage_numbers.spawn_burn_number(amount, cube.global_position)
-
-func spread_burn(cube: Cube, burn: Burn) -> void:
-	#fire jumps to a random touching cube in any open layer (not one that opened this frame), preferring one that
-	#isn't burning yet
-	var fresh: Array[Cube] = []
-	var burning: Array[Cube] = []
-	var now := Engine.get_process_frames()
-	for other in get_cubes_in_radius(cube.grid_pos, 1):
-		if other.is_broken or other.is_locked or not is_open_since(other, now):
-			continue
-		if burns.has(other):
-			burning.append(other)
-		else:
-			fresh.append(other)
-	var choices := fresh if not fresh.is_empty() else burning
-	if not choices.is_empty():
-		ignite(choices.pick_random(), burn.dps, burn.spread_chance)
 #endregion

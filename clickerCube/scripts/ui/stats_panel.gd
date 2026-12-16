@@ -293,11 +293,11 @@ func add_special_cube_stats() -> void:
 		add("Explosive chance", pct(GameState.explosive_chance))
 		add("Explosion radius", str(GameState.explosion_radius),
 			"An Explosive Cube's blast hits every unlocked cube this close to it, and sets off the Explosive ones.")
-		var bands := CubeGrid.get_band_shares(GameState.explosion_radius).map(func(share: float) -> String:
+		var bands := GridBlasts.get_band_shares(GameState.explosion_radius).map(func(share: float) -> String:
 			return trim(share * 100.0))
 		add("Blast bands", "/".join(bands) + "%", "Each band out from an Explosive Cube takes this share of its max HP. "
 			+ "It has half a plain cube's HP, so only the inner band breaks plain cubes.")
-		add("Blast payout", mult(CubeGrid.BLAST_CREDITS_MULT), "Blast damage pays this much more credits.")
+		add("Blast payout", mult(GridBlasts.CREDITS_MULT), "Blast damage pays this much more credits.")
 		add("Explosion damage", num(GameState.click_damage * GameState.explosion_damage_mult),
 			"Fiery Explosions' fires burn for a share of this every second (Burn Damage raises it), and Explosive Drones use it.")
 	add_rare_family("Metal", GameState.get_unlocked_metals(), GameState.metal_payout_bonus)
@@ -306,8 +306,8 @@ func add_special_cube_stats() -> void:
 				if GameState.has_skill(CubeGrid.MIDAS_REACH_SKILL) else ""
 		add("Midas Touch chance", pct(GameState.get_midas_chance()),
 			"Each click on a Metal Cube may turn it into the next metal up: Copper, Silver, Gold, then Iridium." + reach)
-		if GameState.has_skill(CubeGrid.FLAMES_OF_MIDAS_SKILL):
-			add("Flames of Midas chance", pct(GameState.get_midas_chance() * CubeGrid.BURN_MIDAS_SHARE),
+		if GameState.has_skill(GridFires.FLAMES_OF_MIDAS_SKILL):
+			add("Flames of Midas chance", pct(GameState.get_midas_chance() * GridFires.MIDAS_SHARE),
 				"Each burn tick (every %ss) on a burning Metal Cube may turn it into the next metal up." % trim(GameState.BURN_TICK))
 	add_rare_family("Gem", GameState.get_unlocked_gems(), GameState.gem_payout_bonus)
 	if GameState.has_skill(GameState.POLISHING_SKILL):

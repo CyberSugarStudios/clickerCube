@@ -285,7 +285,7 @@ func is_better(value: float, angle: float, best_value: float, best_angle: float)
 	return value >= best_value - tolerance and angle < best_angle
 
 func is_unlit(cube: Variant) -> bool:
-	return is_valid_cube(cube) and not grid.is_burning(cube)
+	return is_valid_cube(cube) and not grid.fires.is_burning(cube)
 
 func get_lit_soon() -> Dictionary[Cube, bool]:
 	#the cubes other fire-setting drones are headed for: their target, beams and strafing run. They'll be lit
@@ -520,9 +520,9 @@ func flame_on(cube: Variant, delta: float) -> void:
 		return
 	if not flame_damage.has(cube):
 		flame_damage[cube] = 0.0
-		if not grid.is_burning(cube):
+		if not grid.fires.is_burning(cube):
 			lit_by_flame[cube] = true
-		grid.burn_from_hit(cube, Drones.get_damage(drone_type), drone_type.burn_mult)
+		grid.fires.burn_from_hit(cube, Drones.get_damage(drone_type), drone_type.burn_mult)
 	flame_damage[cube] += Drones.get_flame_dps(drone_type) * delta
 
 func tick_flame(delta: float) -> void:
@@ -729,17 +729,17 @@ func get_work_pulse(cube: Variant) -> float:
 	#where a Merchant beam's pulse is: how far its cube is through the step (or polish click), none on the core
 	if tether_reveal < 1.0 or not can_transmute(cube):
 		return -1.0
-	return grid.get_work_fraction(cube)
+	return grid.work.get_fraction(cube)
 
 func transmute(delta: float) -> void:
 	#every beam adds its time to its cube's step; once the beams on a cube have built up enough, it turns into
-	#the next type (see CubeGrid.add_transmute_time)
+	#the next type (see GridWork.add_time)
 	if delta <= 0.0:
 		return
 	for i in beam_targets.size():
 		var cube: Variant = beam_targets[i]
 		if can_transmute(cube):
-			grid.add_transmute_time(cube, delta)
+			grid.work.add_time(cube, delta)
 #endregion
 
 #region - ZEALOTS
@@ -922,7 +922,7 @@ static func land_hit(on_grid: CubeGrid, numbers: DamageNumbers, type: DroneTypeD
 	numbers.spawn_drone_number(damage, number_point, is_crit, type.number_color, type.crit_number_color)
 	if type.splash:
 		on_grid.apply_splash(cube.grid_pos, damage * GameState.splash_fraction, type.burn_mult)
-	on_grid.burn_from_hit(cube, damage, type.burn_mult)
+	on_grid.fires.burn_from_hit(cube, damage, type.burn_mult)
 #endregion
 
 #region - CAPSULES

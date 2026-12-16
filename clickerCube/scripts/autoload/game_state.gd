@@ -134,7 +134,7 @@ const RENAMED_UPGRADES: Dictionary[StringName, StringName] = {
 const BASE_EXPLOSIVE_CHANCE: float = 0.02
 const BASE_EXPLOSION_DAMAGE_MULT: float = 5.0
 #an Explosive Cube's blast hits every cube in its layer within this many cubes of it (a round reach, see
-#CubeGrid.get_blast_reach), in bands that take less the further out they are (CubeGrid.BLAST_BAND_SHARES)
+#GridBlasts.get_reach), in bands that take less the further out they are (GridBlasts.BAND_SHARES)
 const BASE_EXPLOSION_RADIUS: int = 2
 const EXPLOSIVE_CUBES_SKILL: SkillNodeData = preload("res://resources/skills/explosive_cubes.tres")
 const EXPLOSIVE_TYPE: CubeTypeData = preload("res://resources/cube_types/explosive.tres")

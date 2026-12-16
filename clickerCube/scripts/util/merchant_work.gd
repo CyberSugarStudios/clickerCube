@@ -18,7 +18,7 @@ static func pick_cube(drone: Drone) -> Cube:
 	#this frame, so it tries again next frame. Once only the core is left, the core
 	drone.search_waiting = false
 	var grid := drone.grid
-	var lowest := grid.get_lowest_work_step()
+	var lowest := grid.work.get_lowest_step()
 	if lowest < 0:
 		var cubes := grid.get_active_cubes()
 		if cubes.size() == 1 and drone.is_valid_cube(cubes[0]) and drone.is_core(cubes[0]):
@@ -52,14 +52,14 @@ static func get_claims(drone: Drone) -> Dictionary[Cube, bool]:
 static func get_free_step(grid: CubeGrid, claimed: Dictionary[Cube, bool]) -> int:
 	#the lowest step with a cube on it that no other Merchant is on (from the grid's count of each step), or -1
 	var taken := PackedInt32Array()
-	taken.resize(grid.work_counts.size())
+	taken.resize(grid.work.counts.size())
 	for cube: Cube in claimed:
 		if cube.is_exposed:
-			var step := grid.get_work_step(cube)
+			var step := grid.work.get_step(cube)
 			if step >= 0:
 				taken[step] += 1
-	for step in grid.get_work_step_count():
-		if grid.work_counts[step] > taken[step]:
+	for step in grid.work.get_step_count():
+		if grid.work.counts[step] > taken[step]:
 			return step
 	return -1
 
@@ -82,7 +82,7 @@ static func find_near(drone: Drone, step: int, claimed: Dictionary[Cube, bool]) 
 		for y in range(-SEARCH_RADIUS, SEARCH_RADIUS + 1):
 			for z in range(-SEARCH_RADIUS, SEARCH_RADIUS + 1):
 				var cube: Cube = grid.cells.get(center + Vector3i(x, y, z))
-				if cube == null or not cube.is_exposed or grid.get_work_step(cube) != step or claimed.has(cube) \
+				if cube == null or not cube.is_exposed or grid.work.get_step(cube) != step or claimed.has(cube) \
 						or not drone.is_valid_cube(cube):
 					continue
 				var hover := drone.get_hover_dir(cube)
@@ -109,7 +109,7 @@ static func search_layer(drone: Drone, step: int, claimed: Dictionary[Cube, bool
 	var best_own := false
 	var best_nearness := -INF
 	for cube: Cube in grid.get_active_cubes():
-		if grid.get_work_step(cube) != step or claimed.has(cube) or not drone.is_valid_cube(cube):
+		if grid.work.get_step(cube) != step or claimed.has(cube) or not drone.is_valid_cube(cube):
 			continue
 		var hover := drone.get_hover_dir(cube)
 		var nearness := drone.dir.dot(hover)

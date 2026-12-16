@@ -184,7 +184,7 @@ static func get_value_mult(grid: CubeGrid, cube_type: CubeTypeData) -> float:
 	return grid.get_type_value_mult(cube_type) if cube_type else 1.0
 
 static func get_type_odds() -> Dictionary:
-	#how likely a new cube is to be each type (null for plain): the same rolls as CubeGrid.choose_cube_type
+	#how likely a new cube is to be each type (null for plain): the same rolls as CubeRolls.choose_cube_type
 	var odds: Dictionary = {}
 	var rest := 1.0
 	if GameState.has_skill(GameState.EXPLOSIVE_CUBES_SKILL):
@@ -251,14 +251,14 @@ static func get_layer(grid: CubeGrid, mix: Mix, half: int, layer_index: int) -> 
 	#its own HP; blast damage pays more
 	if mix.blast_share > 0.0:
 		var blast_hp := plain_hp * GameState.EXPLOSIVE_TYPE.hp_mult
-		var shares := CubeGrid.get_band_shares(GameState.explosion_radius)
+		var shares := GridBlasts.get_band_shares(GameState.explosion_radius)
 		var per_blast := 0.0
 		for band in shares.size():
 			var area := get_blast_area(band + 1) - get_blast_area(band)
 			per_blast += minf(blast_hp * shares[band], layer.cube_hp) * get_live_share(area, layer.count)
 		layer.blast_damage += layer.count * mix.blast_share * per_blast
 		var blasted := minf(layer.blast_damage / layer.hp, 0.9)
-		layer.value *= 1.0 + (CubeGrid.BLAST_CREDITS_MULT - 1.0) * blasted
+		layer.value *= 1.0 + (GridBlasts.CREDITS_MULT - 1.0) * blasted
 	return layer
 
 static func add_merchants(grid: CubeGrid, layer: Layer, plain_hp: float, plain_value: float) -> void:
@@ -345,8 +345,8 @@ static func get_landed(hit: float, cube_hp: float) -> float:
 
 static func get_blast_area(radius: int) -> int:
 	#how many cubes of a layer's face are within this radius of a blast's center, not counting the center: the same
-	#round reach as CubeGrid.get_blast_reach
-	var reach := CubeGrid.get_blast_reach(radius)
+	#round reach as GridBlasts.get_reach
+	var reach := GridBlasts.get_reach(radius)
 	var area := 0
 	for x in range(-radius, radius + 1):
 		for y in range(-radius, radius + 1):

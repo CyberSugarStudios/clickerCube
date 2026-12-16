@@ -30,7 +30,7 @@ static func encode_cube(grid: CubeGrid, cube: Cube, types: Array[String]) -> Str
 	var share := cube.cur_hp / cube.max_hp if cube.max_hp > 0.0 else 1.0
 	fields.append("" if share >= 0.99995 else String.num(share, 4))
 	fields.append(str(cube.polish_clicks) if cube.polish_clicks > 0 else "")
-	var progress := grid.get_transmute_progress(cube)
+	var progress := grid.work.get_progress(cube)
 	fields.append(String.num(progress, 2) if progress > 0.0 else "")
 	while not fields.is_empty() and fields[fields.size() - 1] == "":
 		fields.remove_at(fields.size() - 1)
@@ -77,12 +77,12 @@ static func restore_cube(grid: CubeGrid, cube: Cube, fields: PackedStringArray, 
 	cube.cur_hp = hp
 	var polish := int(fields[2]) if fields.size() > 2 and fields[2] != "" else 0
 	if polish != cube.polish_clicks:
-		grid.count_work(cube, -1)
+		grid.work.count_cube(cube, -1)
 		cube.polish_clicks = polish
-		grid.count_work(cube, 1)
+		grid.work.count_cube(cube, 1)
 		cube.update_polish_look()
 	if fields.size() > 3 and fields[3] != "":
-		grid.transmute_progress[cube] = float(fields[3])
+		grid.work.progress[cube] = float(fields[3])
 
 static func find_cube_type(id: StringName) -> CubeTypeData:
 	#a cube type by its id: Explosive, or one on the metal and gem ladder
