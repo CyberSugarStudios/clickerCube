@@ -38,8 +38,8 @@
 [ext_resource type="Script" uid="uid://365uu6l7n5vx" path="res://scripts/ui/stats_panel.gd" id="34_stats"]
 [ext_resource type="Script" uid="uid://1rdhikspqmwv" path="res://scripts/ui/drone_shop_button.gd" id="35_drnbt"]
 [ext_resource type="Script" uid="uid://skgm5appcy2v" path="res://scripts/ui/drone_menu.gd" id="36_drnmn"]
-
 [ext_resource type="Resource" uid="uid://j8eh1yrqgbcw" path="res://resources/upgrades/resale_value.tres" id="40_resal"]
+
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_ggfnh"]
 shader = ExtResource("1_og1vs")
 shader_parameter/space_color = Color(0.004, 0.004, 0.012, 1)
@@ -415,6 +415,7 @@ size_flags_horizontal = 3
 
 [node name="DroneMenu" type="Control" parent="UI" unique_id=1304637037 node_paths=PackedStringArray("shop_panel", "click_through")]
 visible = false
+layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0

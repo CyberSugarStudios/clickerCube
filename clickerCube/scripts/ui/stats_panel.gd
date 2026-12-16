@@ -289,9 +289,14 @@ func add_special_cube_stats() -> void:
 	if GameState.has_skill(GameState.EXPLOSIVE_CUBES_SKILL):
 		add("Explosive chance", pct(GameState.explosive_chance))
 		add("Explosion radius", str(GameState.explosion_radius),
-			"Every cube in its layer this close to an Explosive Cube is destroyed when it explodes.")
+			"An Explosive Cube's blast hits every cube in its layer this close to it, and sets off the Explosive ones.")
+		var bands := CubeGrid.get_band_shares(GameState.explosion_radius).map(func(share: float) -> String:
+			return trim(share * 100.0))
+		add("Blast bands", "/".join(bands) + "%", "Each band out from an Explosive Cube takes this share of its max HP. "
+			+ "It has half a plain cube's HP, so only the inner band breaks plain cubes.")
+		add("Blast payout", mult(CubeGrid.BLAST_CREDITS_MULT), "Blast damage pays this much more credits.")
 		add("Explosion damage", num(GameState.click_damage * GameState.explosion_damage_mult),
-			"The blast's shockwave hits the ring of cubes just outside its radius for this.")
+			"Fiery Explosions' fires burn for a share of this every second (Burn Damage raises it), and Explosive Drones use it.")
 	add_rare_family("Metal", GameState.get_unlocked_metals(), GameState.metal_payout_bonus)
 	if GameState.has_skill(GameState.MIDAS_TOUCH_SKILL):
 		add("Midas Touch chance", pct(GameState.get_midas_chance()),

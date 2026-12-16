@@ -247,16 +247,18 @@ static func get_layer(grid: CubeGrid, mix: Mix, half: int, layer_index: int) -> 
 	#Scorched Earth: cubes pay more while they burn
 	if GameState.has_skill(GameState.SCORCHED_EARTH_SKILL):
 		layer.value *= 1.0 + (GameState.SCORCHED_EARTH_MULT - 1.0) * get_burning_share(layer)
-	#each Explosive Cube's blast destroys the cubes still standing within its radius, and its shockwave hits the
-	#ring just outside for Explosion Damage
+	#each Explosive Cube's blast hits the cubes still standing within its radius, band by band, for a share of
+	#its own HP; blast damage pays more
 	if mix.blast_share > 0.0:
-		var radius := GameState.explosion_radius
-		var inside := get_blast_area(radius)
-		var ring := get_blast_area(radius + 1) - inside
-		var blast := GameState.click_damage * GameState.explosion_damage_mult
-		var per_blast := layer.cube_hp * get_live_share(inside, layer.count) \
-				+ get_landed(blast, layer.cube_hp) * get_live_share(ring, layer.count)
+		var blast_hp := plain_hp * GameState.EXPLOSIVE_TYPE.hp_mult
+		var shares := CubeGrid.get_band_shares(GameState.explosion_radius)
+		var per_blast := 0.0
+		for band in shares.size():
+			var area := get_blast_area(band + 1) - get_blast_area(band)
+			per_blast += minf(blast_hp * shares[band], layer.cube_hp) * get_live_share(area, layer.count)
 		layer.blast_damage += layer.count * mix.blast_share * per_blast
+		var blasted := minf(layer.blast_damage / layer.hp, 0.9)
+		layer.value *= 1.0 + (CubeGrid.BLAST_CREDITS_MULT - 1.0) * blasted
 	return layer
 
 static func add_merchants(grid: CubeGrid, layer: Layer, plain_hp: float, plain_value: float) -> void:

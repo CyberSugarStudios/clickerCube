@@ -10,10 +10,16 @@ signal hp_changed
 const CUBE_SCENE: PackedScene = preload("res://scenes/cube.tscn")
 const BLAST_SCENE: PackedScene = preload("res://scenes/fx/blast.tscn")
 const CUBE_SPACING: float = 1.0
+#each band of an Explosive Cube's blast, innermost first, takes this share of the Explosive Cube's max HP, by the
+#blast's radius (each Explosion Radius level adds a band). An Explosive Cube has half a plain cube's HP, so only the
+#200% band breaks plain cubes, and Metal and Gem Cubes outlast every band
+const BLAST_BAND_SHARES: Array[Array] = [[], [2.0], [2.0, 0.5], [2.0, 1.0, 0.5], [2.0, 1.0, 0.5, 0.25]]
+#Explosive Cubes: blast damage pays this many times the credits other damage does
+const BLAST_CREDITS_MULT: float = 1.5
 #endregion
 
 #region - STATIC
-#every grid step from a blast's center out to the ring just outside it, for each radius (see get_blast_offsets)
+#every grid step from a blast's center out to its radius, for each radius (see get_blast_offsets)
 static var blast_offsets: Dictionary[int, Array] = {}
 #endregion
 
@@ -63,6 +69,8 @@ var camera_tween: Tween
 var hp_dirty: bool = false
 var burns: Dictionary[Cube, Burn] = {}
 var active_blasts: int = 0
+#what damage pays next to its usual credits: raised while a blast lands (BLAST_CREDITS_MULT)
+var payout_mult: float = 1.0
 #Merchant Drones: the beam time each cube has had on its current ladder step. Every beam on it adds its own, so
 #tethers and Merchants stack
 var transmute_progress: Dictionary[Cube, float] = {}
@@ -396,7 +404,7 @@ func _on_cube_damaged(amount: float, cube: Cube) -> void:
 	total_hp -= amount
 	layer_hp[cube.layer] -= amount
 	hp_dirty = true
-	GameState.add_credits(get_cube_value(cube) * amount / cube.max_hp)
+	GameState.add_credits(get_cube_value(cube) * amount / cube.max_hp * payout_mult)
 
 func _on_cube_broken(_credit_reward: float, cube: Cube) -> void:
 	shells[cube.layer].erase(cube)
@@ -405,7 +413,8 @@ func _on_cube_broken(_credit_reward: float, cube: Cube) -> void:
 	transmute_progress.erase(cube)
 	count_work(cube, -1)
 	if cube_explodes(cube):
-		explode_after_delay(cube.grid_pos, cube.position, grid_generation, cube.layer, GameState.explosion_radius)
+		explode_after_delay(cube.grid_pos, cube.position, grid_generation, cube.layer, GameState.explosion_radius,
+				cube.max_hp)
 	apply_motherlode(cube.layer)
 
 	if not shells[active_layer].is_empty():
@@ -500,43 +509,61 @@ static func get_blast_reach(radius: int) -> int:
 	return radius * (radius + 1)
 
 static func get_blast_offsets(radius: int) -> Array[Vector3i]:
-	#every grid step from a blast's center out to the ring just outside its radius, worked out once per radius
+	#every grid step from a blast's center out to its radius, worked out once per radius
 	if blast_offsets.has(radius):
 		return blast_offsets[radius]
 	var offsets: Array[Vector3i] = []
-	var ring_reach := get_blast_reach(radius + 1)
-	for x in range(-radius - 1, radius + 2):
-		for y in range(-radius - 1, radius + 2):
-			for z in range(-radius - 1, radius + 2):
+	var reach := get_blast_reach(radius)
+	for x in range(-radius, radius + 1):
+		for y in range(-radius, radius + 1):
+			for z in range(-radius, radius + 1):
 				var step := Vector3i(x, y, z)
-				if step != Vector3i.ZERO and step.length_squared() <= ring_reach:
+				if step != Vector3i.ZERO and step.length_squared() <= reach:
 					offsets.append(step)
 	blast_offsets[radius] = offsets
 	return offsets
 
-func explode_after_delay(center: Vector3i, at: Vector3, generation: int, layer: int, radius: int) -> void:
+static func get_blast_band(step: Vector3i) -> int:
+	#0 for the cubes right around a blast's center (the 3x3), 1 for the band past those, and on out
+	var band := 0
+	while step.length_squared() > get_blast_reach(band + 1):
+		band += 1
+	return band
+
+static func get_band_shares(radius: int) -> Array[float]:
+	#BLAST_BAND_SHARES for this radius; past the last one listed, each band out is half the one before
+	var shares: Array[float] = []
+	shares.assign(BLAST_BAND_SHARES[clampi(radius, 0, BLAST_BAND_SHARES.size() - 1)])
+	while shares.size() < radius:
+		shares.append(shares[-1] * 0.5)
+	return shares
+
+func explode_after_delay(center: Vector3i, at: Vector3, generation: int, layer: int, radius: int,
+		blast_hp: float) -> void:
 	await get_tree().create_timer(explosion_delay).timeout
 	if generation != grid_generation:
 		return
 	play_blast(at, radius)
-	#the blast destroys every cube in its layer within its radius, whatever its HP (the Explosive ones among them
-	#carry the chain on), and its shockwave hits the ring just outside for Explosion Damage. Fiery Explosions sets
-	#that ring on fire
-	var damage := GameState.click_damage * GameState.explosion_damage_mult
-	var reach := get_blast_reach(radius)
+	#each band out from the Explosive Cube takes its share of the Explosive Cube's max HP (blast_hp), and every
+	#Explosive Cube in the blast breaks and carries the chain on. Blast damage pays more (BLAST_CREDITS_MULT), and
+	#Fiery Explosions sets the cubes it doesn't break on fire
+	var shares := get_band_shares(radius)
 	var fiery := GameState.has_skill(GameState.FIERY_EXPLOSIONS_SKILL)
+	var fire_damage := GameState.click_damage * GameState.explosion_damage_mult
 	for step: Vector3i in get_blast_offsets(radius):
 		var cube: Cube = cells.get(center + step)
 		if cube == null or cube.layer != layer:
 			continue
-		var inside := step.length_squared() <= reach
-		var hit := cube.cur_hp if inside else damage
-		if not cube.take_damage(hit, LiveStats.DamageSource.EXPLOSION):
+		var hit: float = cube.cur_hp if cube_explodes(cube) else blast_hp * shares[get_blast_band(step)]
+		payout_mult = BLAST_CREDITS_MULT
+		var landed := cube.take_damage(hit, LiveStats.DamageSource.EXPLOSION)
+		payout_mult = 1.0
+		if not landed:
 			continue
 		if damage_numbers:
 			damage_numbers.spawn(hit, cube.global_position, false)
-		if fiery and not inside:
-			burn_from_hit(cube, damage, 1.0)
+		if fiery and not cube.is_broken:
+			burn_from_hit(cube, fire_damage, 1.0)
 
 func play_blast(at: Vector3, radius: int) -> void:
 	#an Explosive Cube's flash and shock ring, sized to its radius. A long chain only shows so many at once
