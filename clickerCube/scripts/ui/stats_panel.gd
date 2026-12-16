@@ -343,6 +343,9 @@ func add_progress_stats() -> void:
 	add("Run", str(GameState.run_number))
 	if grid and grid.active_layer >= 0:
 		add("Layer", "%d of %d" % [grid.grid_half - grid.active_layer + 1, grid.grid_half + 1], "Counting from the outside in.")
+		if grid.active_layer > grid.inner_layer:
+			add("Open layers", str(grid.active_layer - grid.inner_layer + 1),
+				"Deep Breach: the layers open at once. Cubes in the inner ones are in reach once a cube over one of their faces is gone.")
 	for kind: CoreShards.Kind in CoreShards.Kind.values():
 		var faction := Factions.get_display_name(CoreShards.get_faction(kind))
 		add("%s Shards" % CoreShards.NAMES[kind], str(GameState.core_shards[kind]),

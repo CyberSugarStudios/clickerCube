@@ -74,7 +74,8 @@ static func plan(drone: Drone, length: int, streams: int) -> Run:
 	var nearest: Cube = null
 	var nearest_angle := INF
 	for cube: Cube in drone.grid.get_active_cubes():
-		if not drone.is_unlit(cube) or lit_soon.has(cube):
+		#runs sweep the outermost layer's faces (Deep Breach's inner cubes in reach aren't on them)
+		if cube.layer != layer or not drone.is_unlit(cube) or lit_soon.has(cube):
 			continue
 		var angle := drone.dir.angle_to(drone.get_hover_dir(cube))
 		if angle < NEAR_ANGLE:

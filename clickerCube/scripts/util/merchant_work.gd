@@ -54,7 +54,7 @@ static func get_free_step(grid: CubeGrid, claimed: Dictionary[Cube, bool]) -> in
 	var taken := PackedInt32Array()
 	taken.resize(grid.work_counts.size())
 	for cube: Cube in claimed:
-		if cube.layer == grid.active_layer:
+		if cube.is_exposed:
 			var step := grid.get_work_step(cube)
 			if step >= 0:
 				taken[step] += 1
@@ -64,10 +64,10 @@ static func get_free_step(grid: CubeGrid, claimed: Dictionary[Cube, bool]) -> in
 	return -1
 
 static func find_near(drone: Drone, step: int, claimed: Dictionary[Cube, bool]) -> Cube:
-	#the best cube on the step within a few cubes of its last one (of the spot under it, the first time on a
-	#layer). In order: one in its own patch (nearer to it than to any other Merchant); one that takes it away
-	#from the nearest other Merchant at least as far as it flies (so ones that start bunched up drift apart);
-	#then the nearest
+	#the best cube in reach on the step within a few cubes of its last one (of the spot under it, the first time on
+	#a layer; with Deep Breach that takes in the open layers under it). In order: one in its own patch (nearer to
+	#it than to any other Merchant); one that takes it away from the nearest other Merchant at least as far as it
+	#flies (so ones that start bunched up drift apart); then the nearest
 	var grid := drone.grid
 	var layer := grid.active_layer
 	var center := drone.work_pos
@@ -82,7 +82,7 @@ static func find_near(drone: Drone, step: int, claimed: Dictionary[Cube, bool]) 
 		for y in range(-SEARCH_RADIUS, SEARCH_RADIUS + 1):
 			for z in range(-SEARCH_RADIUS, SEARCH_RADIUS + 1):
 				var cube: Cube = grid.cells.get(center + Vector3i(x, y, z))
-				if cube == null or cube.layer != layer or grid.get_work_step(cube) != step or claimed.has(cube) \
+				if cube == null or not cube.is_exposed or grid.get_work_step(cube) != step or claimed.has(cube) \
 						or not drone.is_valid_cube(cube):
 					continue
 				var hover := drone.get_hover_dir(cube)
@@ -145,7 +145,7 @@ static func get_mates(drone: Drone, count: int) -> Array[Cube]:
 	var beside: Array[Cube] = []
 	var across: Array[Cube] = []
 	for cube in drone.grid.get_cubes_in_radius(target.grid_pos, 1):
-		if cube.layer != target.layer or claimed.has(cube) or not drone.can_transmute(cube) \
+		if cube.layer != target.layer or not cube.is_exposed or claimed.has(cube) or not drone.can_transmute(cube) \
 				or Drone.get_ladder_step(cube) != drone.target_step or not opens_like(cube, target):
 			continue
 		var offset := cube.grid_pos - target.grid_pos

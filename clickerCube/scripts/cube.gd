@@ -45,6 +45,9 @@ static var gem_burn_overlay: StandardMaterial3D
 var is_broken: bool = false
 var is_locked: bool = false
 var is_black_hole: bool = false
+#in reach of drones and Merchants: every cube of the outermost layer, and (Deep Breach) an inner one once a cube over
+#one of its faces is gone (see CubeGrid)
+var is_exposed: bool = false
 var cur_hp: float
 var layer: int = 0
 var grid_pos: Vector3i

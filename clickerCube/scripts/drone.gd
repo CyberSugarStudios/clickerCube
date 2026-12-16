@@ -205,7 +205,8 @@ func is_core(cube: Cube) -> bool:
 	return cube.position.length() < 0.01
 
 func is_valid_cube(cube: Variant) -> bool:
-	return is_live(cube)
+	#alive and in reach (Deep Breach: a cube under the outermost layer only once a cube over it is gone)
+	return is_live(cube) and (cube as Cube).is_exposed
 
 static func is_live(cube: Variant) -> bool:
 	#untyped on purpose: Restart and Abandon free every cube, and passing a freed cube
@@ -709,6 +710,12 @@ func is_appraising() -> bool:
 	return drone_type.attack_style == DroneTypeData.AttackStyle.TRANSMUTE and tether_reveal >= 1.0 \
 			and is_valid_cube(target) and is_core(target)
 
+func get_work_pulse(cube: Variant) -> float:
+	#where a Merchant beam's pulse is: how far its cube is through the step (or polish click), none on the core
+	if tether_reveal < 1.0 or not can_transmute(cube):
+		return -1.0
+	return grid.get_work_fraction(cube)
+
 func transmute(delta: float) -> void:
 	#every beam adds its time to its cube's step; once the beams on a cube have built up enough, it turns into
 	#the next type (see CubeGrid.add_transmute_time)
@@ -822,12 +829,15 @@ func update_tethers(active: bool, delta: float) -> void:
 		beam_targets = pick_beam_targets(count)
 	tether_reveal = minf(tether_reveal + delta / tether_grow_time, 1.0)
 
-	# The pulse leaves the drone so it reaches the cube exactly when the click lands.
+	# The pulse leaves the drone so it reaches the cube exactly when the click lands. A Merchant's crawls down each
+	# beam as its cube's step builds up, reaching the cube as it turns up
+	var merchant := drone_type.attack_style == DroneTypeData.AttackStyle.TRANSMUTE
 	var travel := minf(pulse_travel_time, Drones.get_interval(drone_type) * 0.8)
 	var pulse := 1.0 - click_timer / travel if click_timer <= travel and tether_reveal >= 1.0 else -1.0
 	for i in beams.size():
 		if i < beam_targets.size():
-			draw_beam(beams[i], beam_materials[i], beam_targets[i], pulse, get_beam_slot(i))
+			var beam_pulse := get_work_pulse(beam_targets[i]) if merchant else pulse
+			draw_beam(beams[i], beam_materials[i], beam_targets[i], beam_pulse, get_beam_slot(i))
 		else:
 			beams[i].visible = false
 

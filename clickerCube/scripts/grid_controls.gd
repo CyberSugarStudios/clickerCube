@@ -90,7 +90,8 @@ func hit_cube_at(screen_pos: Vector2) -> void:
 	if result.is_empty():
 		return
 	var cube := result.collider as Cube
-	if cube == null:
+	#Deep Breach: a cube under the outermost layer can be seen through a gap before it's in reach
+	if cube == null or not cube.is_exposed:
 		return
 	if not cube.is_locked:
 		grid.player_target = cube

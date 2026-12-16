@@ -17,8 +17,8 @@ const TYPES: Array[DroneTypeData] = [BASIC, INCENDIARY, EXPLOSIVE, MERCHANT, ZEA
 #selling gives back this share of what the last drone cost, before Resale Value
 const SELL_REFUND: float = 0.5
 #Merchant Drones: seconds for their first step up the ladder (plain to Copper), and how many times longer each
-#next step takes (4 s to Copper ... about 100 s Ruby to Diamond, 5 min in all), before Drone Click Rate speeds them up
-const MERCHANT_FIRST_STEP: float = 4.0
+#next step takes (3 s to Copper ... about 77 s Ruby to Diamond, 3.75 min in all), before Drone Click Rate speeds them up
+const MERCHANT_FIRST_STEP: float = 3.0
 const MERCHANT_STEP_GROWTH: float = 1.5
 #Merchant Drones on the core: each of their beams adds this share to the credits it pays
 const MERCHANT_APPRAISAL: float = 0.1

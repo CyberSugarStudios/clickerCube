@@ -114,9 +114,8 @@ const METAL_PAYOUT_UPGRADE: UpgradeData = preload("res://resources/upgrades/meta
 const GEM_CHANCE_UPGRADE: UpgradeData = preload("res://resources/upgrades/gem_chance.tres")
 const GEM_PAYOUT_UPGRADE: UpgradeData = preload("res://resources/upgrades/gem_payout.tres")
 const BOUNTY_PAYOUT_UPGRADE: UpgradeData = preload("res://resources/upgrades/bounty_payout.tres")
-#perks and upgrades replaced in the Metal and Gem rework (and Tithe II and III, now Coffers ranks):
-#old saves move to the new ones,
-#and an old perk file still in the project is skipped (with a warning) instead of showing up twice
+#perks and upgrades replaced in the Metal and Gem rework (and Tithe II and III, now Coffers ranks): old saves move
+#to the new ones, and an old perk file still in the project is skipped (with a warning) instead of showing up twice
 const RENAMED_SKILLS: Dictionary[StringName, StringName] = {
 	&"copper_cubes": &"metal_cubes", &"silver_cubes": &"gem_cubes", &"gold_cubes": &"motherlode",
 	&"gold_plating": &"transmutation", &"copper_bursts": &"midas_touch", &"silver_bursts": &"polishing",
@@ -197,9 +196,10 @@ const SIPHON_PERK: RadiationPerkData = preload("res://resources/radiation_perks/
 const BULK_BUYING_PERK: RadiationPerkData = preload("res://resources/radiation_perks/bulk_buying.tres")
 const TELEMETRY_PERK: RadiationPerkData = preload("res://resources/radiation_perks/telemetry.tres")
 const DORMANT_SHARDS_PERK: RadiationPerkData = preload("res://resources/radiation_perks/dormant_shards.tres")
+const DEEP_BREACH_PERK: RadiationPerkData = preload("res://resources/radiation_perks/deep_breach.tres")
 #in the order the Black Hole panel lists them
 const RADIATION_PERKS: Array[RadiationPerkData] = [TELEMETRY_PERK, BULK_BUYING_PERK, DORMANT_SHARDS_PERK,
-	FRACTURE_PERK, ECHO_PERK, STATIC_CHARGE_PERK, EVENT_HORIZON_PERK, SIPHON_PERK]
+	FRACTURE_PERK, ECHO_PERK, STATIC_CHARGE_PERK, EVENT_HORIZON_PERK, SIPHON_PERK, DEEP_BREACH_PERK]
 #Bulk Buying: how many levels one shop press buys. BULK_MAX buys as many as you can afford
 const BULK_MAX: int = -1
 const BULK_AMOUNTS: Array[int] = [1, 5, 10, BULK_MAX]

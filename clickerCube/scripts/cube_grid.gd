@@ -24,6 +24,8 @@ const MIDAS_REACH_SKILL: SkillNodeData = preload("res://resources/skills/midas_r
 const FLAMES_OF_MIDAS_SKILL: SkillNodeData = preload("res://resources/skills/flames_of_midas.tres")
 #Flames of Midas: each burn tick on a Metal Cube has this share of the Midas Touch chance
 const BURN_MIDAS_SHARE: float = 0.5
+#the group the grid is in, so the save can find it
+const GROUP: StringName = &"cube_grid"
 #endregion
 
 #region - STATIC
@@ -63,6 +65,9 @@ class Burn:
 var grid_size: int = 1
 var grid_half: int = 0
 var active_layer: int = 0
+#Deep Breach: the innermost layer spawned so far (the outermost, active_layer, without it). Layers between the two
+#are open too
+var inner_layer: int = 0
 var grid_generation: int = 0
 #seconds of Tithe not paid out yet
 var tithe_timer: float = 0.0
@@ -90,9 +95,13 @@ var work_counts: PackedInt32Array = []
 #how many of each type, and how many plain cubes
 var layer_types: Array[Dictionary] = []
 var layer_plain: PackedInt32Array = []
+#the cubes drones and Merchants can reach: every cube of the outermost layer, and (Deep Breach) cubes of the open
+#layers under it once a cube over one of their faces is gone
+var exposed_cubes: Array = []
 #endregion
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	GameState.run_started.connect(start_run)
 	start_run()
 
@@ -113,10 +122,13 @@ func _process(delta: float) -> void:
 func start_run() -> void:
 	if GameState.run_waiting:
 		return
+	#the cubes the save had in play: put back when resuming that run, dropped otherwise
+	var saved := SaveManager.take_saved_cubes()
 	if GameState.resume_pending:
 		GameState.resume_pending = false
 		grid_size = GameState.current_grid_size
 		build_grid(grid_size, GameState.current_layer)
+		restore_cubes(saved)
 		return
 	grid_size = 1 if GameState.run_number == 1 else GameState.get_max_grid_size()
 	build_grid(grid_size)
@@ -130,16 +142,20 @@ func abandon_run() -> void:
 	GameState.abandon_run()
 
 func clear_grid() -> void:
-	for cube: Cube in get_active_cubes():
-		cube.is_broken = true
-		cube.queue_free()
+	#every open layer's cubes (Deep Breach can have more than one open)
+	for shell in shells:
+		for cube: Cube in shell:
+			cube.is_broken = true
+			cube.queue_free()
 	grid_generation += 1
 	cells.clear()
 	shells.clear()
+	exposed_cubes.clear()
 	burns.clear()
 	transmute_progress.clear()
 	clear_work_counts()
 	active_layer = -1
+	inner_layer = 0
 	total_hp = 0.0
 	total_max_hp = 0.0
 	layer_hp.clear()
@@ -159,6 +175,8 @@ func build_grid(size: int, start_layer: int = -1) -> void:
 	@warning_ignore("integer_division")
 	grid_half = size / 2
 	active_layer = grid_half if start_layer < 0 else mini(start_layer, grid_half)
+	inner_layer = active_layer + 1
+	exposed_cubes.clear()
 	shells.clear()
 	layer_types.clear()
 	layer_plain.clear()
@@ -183,17 +201,77 @@ func build_grid(size: int, start_layer: int = -1) -> void:
 			layer_hp[layer] = 0.0
 
 	spawn_layer(active_layer)
-	show_locked_preview(active_layer - 1)
+	open_inner_layers()
 	zoom_camera_to(active_layer * 2 + 1)
 	hp_dirty = true
 	GameState.set_grid_progress(size, active_layer)
 
 func spawn_layer(layer: int) -> void:
 	var depth := grid_half - layer
+	inner_layer = mini(inner_layer, layer)
 	for pos in get_layer_positions(layer):
 		spawn_cube(pos, layer, depth)
+	#the outermost layer is all in reach; an inner one (Deep Breach) only where the layer over it has a gap
+	for cube: Cube in shells[layer]:
+		if layer == active_layer or has_open_face(cube):
+			expose(cube)
 	#the Stats panel's damage rates start over with each layer
 	LiveStats.clear_damage()
+
+func get_open_layers() -> int:
+	#Deep Breach: how many layers are open at once
+	return maxi(1, int(GameState.get_radiation_perk_value(GameState.DEEP_BREACH_PERK)))
+
+func open_inner_layers() -> void:
+	#Deep Breach: spawns the layers under the outermost that should be open, then shows the next one in as locked.
+	#The core waits until it's the outermost, so it's still the last cube of the run
+	var lowest := active_layer if active_layer <= 1 else maxi(active_layer - get_open_layers() + 1, 1)
+	while inner_layer > lowest:
+		spawn_layer(inner_layer - 1)
+	show_locked_preview(inner_layer - 1)
+
+func has_open_face(cube: Cube) -> bool:
+	#a cube with no cube over one of its outer faces (in the layer outside it)
+	for axis in 3:
+		if absi(cube.grid_pos[axis]) == cube.layer and cube.layer > 0:
+			var over := cube.grid_pos
+			over[axis] += signi(cube.grid_pos[axis])
+			if not cells.has(over):
+				return true
+	return false
+
+func expose(cube: Cube) -> void:
+	#puts the cube in reach of drones and Merchants
+	if cube.is_exposed or cube.is_broken:
+		return
+	cube.is_exposed = true
+	exposed_cubes.append(cube)
+	count_work(cube, 1)
+
+func expose_under(cube: Cube) -> void:
+	#a cube is gone: the cubes it was over, in the open layer under it, are in reach now
+	for axis in 3:
+		if absi(cube.grid_pos[axis]) == cube.layer and cube.layer > 0:
+			var under_pos := cube.grid_pos
+			under_pos[axis] -= signi(cube.grid_pos[axis])
+			var under: Cube = cells.get(under_pos)
+			if under and under.layer == cube.layer - 1:
+				expose(under)
+
+func remove_cube(cube: Cube) -> void:
+	#takes a cube away without paying for it or setting off anything (offline wear, and cubes a save had broken)
+	shells[cube.layer].erase(cube)
+	cells.erase(cube.grid_pos)
+	burns.erase(cube)
+	transmute_progress.erase(cube)
+	count_work(cube, -1)
+	exposed_cubes.erase(cube)
+	total_hp -= cube.cur_hp
+	layer_hp[cube.layer] -= cube.cur_hp
+	cube.is_broken = true
+	cube.queue_free()
+	expose_under(cube)
+	hp_dirty = true
 
 func spawn_cube(grid_pos: Vector3i, cube_layer: int, depth: int) -> void:
 	var cube := CUBE_SCENE.instantiate() as Cube
@@ -214,7 +292,6 @@ func spawn_cube(grid_pos: Vector3i, cube_layer: int, depth: int) -> void:
 	else:
 		roll_cube_type(cube)
 	count_type(cube.layer, cube.cube_type, 1)
-	count_work(cube, 1)
 	cube.set_locked(false)
 	if cube_layer == 0:
 		cube.become_black_hole()
@@ -351,8 +428,9 @@ func apply_cube_type(cube: Cube, cube_type: CubeTypeData) -> void:
 	layer_hp[cube.layer] += extra
 	layer_max_hp[cube.layer] += extra
 
-func change_cube_type(cube: Cube, cube_type: CubeTypeData) -> void:
-	#turns a cube that's already in play into another type (Motherlode), keeping the share of HP it has left
+func change_cube_type(cube: Cube, cube_type: CubeTypeData, squash: bool = true) -> void:
+	#turns a cube that's already in play into another type (Motherlode), keeping the share of HP it has left. Null
+	#makes it plain (a save putting a cube back)
 	var depth := grid_half - cube.layer
 	var old_max := cube.max_hp
 	var old_hp := cube.cur_hp
@@ -361,16 +439,17 @@ func change_cube_type(cube: Cube, cube_type: CubeTypeData) -> void:
 	count_work(cube, -1)
 	cube.cube_type = cube_type
 	count_work(cube, 1)
-	cube.max_hp = get_cube_hp(depth) * GameState.get_type_hp_mult(cube_type)
+	cube.max_hp = get_cube_hp(depth) * (GameState.get_type_hp_mult(cube_type) if cube_type else 1.0)
 	cube.cur_hp = cube.max_hp * old_hp / old_max
-	cube.credit_reward = get_cube_credits(depth) * cube_type.credit_mult
+	cube.credit_reward = get_cube_credits(depth) * (cube_type.credit_mult if cube_type else 1.0)
 	total_hp += cube.cur_hp - old_hp
 	total_max_hp += cube.max_hp - old_max
 	layer_hp[cube.layer] += cube.cur_hp - old_hp
 	layer_max_hp[cube.layer] += cube.max_hp - old_max
 	#set_locked puts the new type's material on
 	cube.set_locked(cube.is_locked)
-	cube.play_hit_squash()
+	if squash:
+		cube.play_hit_squash()
 	hp_dirty = true
 
 func apply_motherlode(layer: int) -> void:
@@ -421,6 +500,8 @@ func _on_cube_broken(_credit_reward: float, cube: Cube) -> void:
 	burns.erase(cube)
 	transmute_progress.erase(cube)
 	count_work(cube, -1)
+	exposed_cubes.erase(cube)
+	expose_under(cube)
 	if cube_explodes(cube):
 		explode_after_delay(cube.grid_pos, cube.position, grid_generation, cube.layer, GameState.explosion_radius,
 				cube.max_hp)
@@ -428,10 +509,13 @@ func _on_cube_broken(_credit_reward: float, cube: Cube) -> void:
 
 	if not shells[active_layer].is_empty():
 		return
-
-	layer_hp[active_layer] = 0.0
-
-	active_layer -= 1
+	#the outermost layer is cleared: the next one in takes its place. With Deep Breach it may be open already, or
+	#even cleared through the gaps, and then the one after it is next
+	while active_layer >= 0 and shells[active_layer].is_empty():
+		layer_hp[active_layer] = 0.0
+		active_layer -= 1
+		if active_layer >= 0 and active_layer < inner_layer:
+			spawn_layer(active_layer)
 	if active_layer < 0:
 		total_hp = 0.0
 		hp_dirty = true
@@ -441,8 +525,10 @@ func _on_cube_broken(_credit_reward: float, cube: Cube) -> void:
 			grid_size += 2
 			build_grid(grid_size)
 	else:
-		spawn_layer(active_layer)
-		show_locked_preview(active_layer - 1)
+		#the whole new outermost layer is in reach (its gaps were already open; this catches any left)
+		for outer: Cube in shells[active_layer]:
+			expose(outer)
+		open_inner_layers()
 		zoom_camera_to(active_layer * 2 + 1)
 		hp_dirty = true
 		GameState.set_grid_progress(grid_size, active_layer)
@@ -463,7 +549,7 @@ func get_active_layer_max_hp() -> float:
 func wear_active_layer(fraction: float) -> void:
 	#offline time: takes this share of the current layer away without paying for it (OfflineSim already has),
 	#breaking cubes at random and leaving at least one. A lone cube (the core) loses that share of its HP instead
-	var shell := get_active_cubes()
+	var shell: Array = shells[active_layer] if active_layer >= 0 and not shells.is_empty() else []
 	if shell.is_empty() or fraction <= 0.0:
 		return
 	if shell.size() == 1:
@@ -476,23 +562,17 @@ func wear_active_layer(fraction: float) -> void:
 		var picks := shell.duplicate()
 		picks.shuffle()
 		for cube: Cube in picks.slice(0, mini(floori(shell.size() * fraction), shell.size() - 1)):
-			shell.erase(cube)
-			cells.erase(cube.grid_pos)
-			transmute_progress.erase(cube)
-			count_work(cube, -1)
-			total_hp -= cube.cur_hp
-			layer_hp[active_layer] -= cube.cur_hp
-			cube.is_broken = true
-			cube.queue_free()
+			remove_cube(cube)
 		apply_motherlode(active_layer)
 	hp_dirty = true
 #endregion
 
 #region - DRONE SUPPORT
 func get_active_cubes() -> Array:
+	#the cubes in reach (see exposed_cubes)
 	if active_layer < 0 or shells.is_empty():
 		return []
-	return shells[active_layer]
+	return exposed_cubes
 
 func get_visible_size() -> int:
 	return maxi(active_layer, 0) * 2 + 1
@@ -654,6 +734,16 @@ func add_transmute_time(cube: Cube, seconds: float) -> void:
 func get_transmute_progress(cube: Cube) -> float:
 	return transmute_progress.get(cube, 0.0)
 
+func get_work_fraction(cube: Cube) -> float:
+	#how far the Merchants' beams on a cube are through its current step (or polish click, with Lapidary), 0 to 1,
+	#or -1 when there's nothing to work on it
+	if cube.can_polish() and GameState.has_skill(Drones.LAPIDARY_SKILL):
+		return clampf(get_transmute_progress(cube) / Drones.get_merchant_polish_time(), 0.0, 1.0)
+	var step := GameState.CUBE_LADDER.find(cube.cube_type) + 1
+	if step >= GameState.CUBE_LADDER.size():
+		return -1.0
+	return clampf(get_transmute_progress(cube) / Drones.get_merchant_step_time(step), 0.0, 1.0)
+
 func get_work_step(cube: Cube) -> int:
 	#the ladder step a Merchant can take this cube up from (0 plain ... 8 Ruby), 9 for a Diamond that isn't
 	#polished yet (Lapidary), or -1: the core, polished Diamonds and cubes off the ladder (Explosive)
@@ -679,6 +769,9 @@ func polish_cube(cube: Cube) -> bool:
 	return cube.is_polished()
 
 func count_work(cube: Cube, change: int) -> void:
+	#only cubes in reach count: Merchants can't get at the rest yet
+	if not cube.is_exposed:
+		return
 	var step := get_work_step(cube)
 	if step >= 0:
 		work_counts[step] += change
@@ -782,4 +875,96 @@ func spread_burn(cube: Cube, burn: Burn) -> void:
 	var choices := fresh if not fresh.is_empty() else burning
 	if not choices.is_empty():
 		ignite(choices.pick_random(), burn.dps, burn.spread_chance)
+#endregion
+
+#region - SAVING
+func get_save_state() -> Dictionary:
+	#every open layer's cubes as they are now, for the save file: per layer, one entry for each place in it (in
+	#get_layer_positions order), "x" where the cube is gone, else its type, HP share, polish clicks and Merchant
+	#progress, left off when plain, whole, 0 and 0. Types are listed once and entries give their place in that list
+	if active_layer < 0 or shells.is_empty():
+		return {}
+	var types: Array[String] = []
+	var layers: Dictionary = {}
+	for layer in range(inner_layer, active_layer + 1):
+		var entries := PackedStringArray()
+		for pos in get_layer_positions(layer):
+			var cube: Cube = cells.get(pos)
+			entries.append(encode_cube(cube, types) if cube and not cube.is_broken else "x")
+		layers[str(layer)] = ";".join(entries)
+	return {"size": grid_size, "layer": active_layer, "types": types, "layers": layers}
+
+func encode_cube(cube: Cube, types: Array[String]) -> String:
+	var fields := PackedStringArray()
+	if cube.cube_type == null:
+		fields.append("")
+	else:
+		var id := String(cube.cube_type.id)
+		if not types.has(id):
+			types.append(id)
+		fields.append(str(types.find(id)))
+	var share := cube.cur_hp / cube.max_hp if cube.max_hp > 0.0 else 1.0
+	fields.append("" if share >= 0.99995 else String.num(share, 4))
+	fields.append(str(cube.polish_clicks) if cube.polish_clicks > 0 else "")
+	var progress := get_transmute_progress(cube)
+	fields.append(String.num(progress, 2) if progress > 0.0 else "")
+	while not fields.is_empty() and fields[fields.size() - 1] == "":
+		fields.remove_at(fields.size() - 1)
+	return ",".join(fields)
+
+func restore_cubes(state: Dictionary) -> void:
+	#puts the cubes back as the save had them, for the grid and layer it was saved on: their types, HP, polish and
+	#Merchant progress, and the broken ones gone
+	if state.is_empty() or int(state.get("size", -1)) != grid_size or int(state.get("layer", -2)) != active_layer:
+		return
+	var types: Array = state.get("types", [])
+	var layers: Dictionary = state.get("layers", {})
+	for key: Variant in layers:
+		var layer := int(key)
+		if layer < inner_layer or layer > active_layer:
+			continue
+		var positions := get_layer_positions(layer)
+		var entries := String(layers[key]).split(";")
+		if entries.size() != positions.size():
+			continue
+		for i in positions.size():
+			var cube: Cube = cells.get(positions[i])
+			if cube == null:
+				continue
+			if entries[i] == "x":
+				remove_cube(cube)
+			else:
+				restore_cube(cube, entries[i].split(","), types)
+	hp_dirty = true
+
+func restore_cube(cube: Cube, fields: PackedStringArray, types: Array) -> void:
+	#the core's type comes from Golden Core, so only its HP goes back
+	if cube.layer > 0:
+		var cube_type: CubeTypeData = null
+		if fields[0] != "" and int(fields[0]) < types.size():
+			cube_type = find_cube_type(StringName(String(types[int(fields[0])])))
+		if cube_type != cube.cube_type:
+			change_cube_type(cube, cube_type, false)
+	var share := float(fields[1]) if fields.size() > 1 and fields[1] != "" else 1.0
+	var hp := cube.max_hp * clampf(share, 0.0001, 1.0)
+	total_hp += hp - cube.cur_hp
+	layer_hp[cube.layer] += hp - cube.cur_hp
+	cube.cur_hp = hp
+	var polish := int(fields[2]) if fields.size() > 2 and fields[2] != "" else 0
+	if polish != cube.polish_clicks:
+		count_work(cube, -1)
+		cube.polish_clicks = polish
+		count_work(cube, 1)
+		cube.update_polish_look()
+	if fields.size() > 3 and fields[3] != "":
+		transmute_progress[cube] = float(fields[3])
+
+static func find_cube_type(id: StringName) -> CubeTypeData:
+	#a cube type by its id: Explosive, or one on the metal and gem ladder
+	if id == GameState.EXPLOSIVE_TYPE.id:
+		return GameState.EXPLOSIVE_TYPE
+	for cube_type in GameState.CUBE_LADDER:
+		if cube_type.id == id:
+			return cube_type
+	return null
 #endregion
