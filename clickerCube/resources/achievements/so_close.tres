@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://b2lk1n817gw1p"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"so_close"
+display_name = "So Close"
+requirement = "Abandon a run at its core"
+stat = &"so_close"
+goal = 1.0
+reward_percent = 2.0
+secret = true
+order = 740
+metadata/_custom_type_script = "uid://brja567j8twdg"

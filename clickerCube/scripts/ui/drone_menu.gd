@@ -49,6 +49,7 @@ func _ready() -> void:
 	#the galaxy opens over it, so it's closed for when you come back
 	GameState.run_completed.connect(close.unbind(1))
 	GameState.collapsed.connect(close)
+	GameState.big_banged.connect(close)
 	panel.resized.connect(place)
 
 #region - LAYOUT

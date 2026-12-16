@@ -25,6 +25,7 @@ func _ready() -> void:
 	GameState.run_completed.connect(save_game.unbind(1))
 	GameState.skills_changed.connect(save_game)
 	GameState.collapsed.connect(save_game)
+	GameState.big_banged.connect(save_game)
 	#Radiation is only spent on cap raises, so save right away
 	GameState.radiation_changed.connect(save_game.unbind(1))
 	#an Exchange between Core Shard colors changes nothing else, so save whenever the shards change
@@ -35,7 +36,9 @@ func _notification(what: int) -> void:
 		save_game()
 
 func save_game() -> void:
-	var data := GameState.to_save_data()
+	#achievements keep a file of their own (nothing resets them), saved along with the game
+	Achievements.save_file()
+	var data := GameSave.get_data()
 	data["cubes"] = get_cube_state()
 	data["version"] = SAVE_VERSION
 	data["saved_at"] = Time.get_unix_time_from_system()
@@ -58,7 +61,7 @@ func load_game() -> void:
 	if int(data.get("version", 0)) > SAVE_VERSION:
 		push_error("Save file is from a newer version of the game")
 		return
-	GameState.load_save_data(data)
+	GameSave.load_data(data)
 	var cubes: Variant = data.get("cubes", {})
 	saved_cubes = cubes if cubes is Dictionary else {}
 	var now := Time.get_unix_time_from_system()

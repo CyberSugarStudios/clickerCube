@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://c84ns0gr1k0jk"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"heavy_hitter_iv"
+display_name = "Heavy Hitter IV"
+requirement = "Deal 500 damage with a single click"
+stat = &"click_damage"
+goal = 500.0
+order = 270
+metadata/_custom_type_script = "uid://brja567j8twdg"

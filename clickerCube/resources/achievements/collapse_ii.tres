@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://d0d0cq518popi"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"collapse_ii"
+display_name = "Collapse II"
+requirement = "Collapse 5 times"
+stat = &"collapses"
+goal = 5.0
+order = 550
+metadata/_custom_type_script = "uid://brja567j8twdg"

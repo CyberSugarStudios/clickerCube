@@ -17,14 +17,14 @@ static func update_odds() -> void:
 		return
 	odds_frame = frame
 	explosive = GameState.explosive_chance if GameState.has_skill(GameState.EXPLOSIVE_CUBES_SKILL) else 0.0
-	types = GameState.get_rollable_rare_types()
+	types = RareCubes.get_rollable_rare_types()
 	chances.resize(types.size())
 	total = 0.0
 	for i in types.size():
-		chances[i] = GameState.get_rare_chance(types[i])
+		chances[i] = RareCubes.get_rare_chance(types[i])
 		total += chances[i]
-	gems = GameState.get_unlocked_gems()
-	transmutes = not gems.is_empty() and GameState.has_skill(GameState.TRANSMUTATION_SKILL)
+	gems = RareCubes.get_unlocked_gems()
+	transmutes = not gems.is_empty() and GameState.has_skill(RareCubes.TRANSMUTATION_SKILL)
 
 static func choose_cube_type() -> CubeTypeData:
 	#null for a plain cube
@@ -33,8 +33,8 @@ static func choose_cube_type() -> CubeTypeData:
 		return GameState.EXPLOSIVE_TYPE
 	var rare := choose_rare_type()
 	#Transmutation: metal cubes can turn out as one of your unlocked gems instead
-	if transmutes and GameState.is_metal(rare) and randf() < GameState.TRANSMUTATION_CHANCE:
-		return GameState.pick_weighted_type(gems)
+	if transmutes and RareCubes.is_metal(rare) and randf() < RareCubes.TRANSMUTATION_CHANCE:
+		return RareCubes.pick_weighted_type(gems)
 	return rare
 
 static func choose_rare_type() -> CubeTypeData:

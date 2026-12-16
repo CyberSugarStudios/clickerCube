@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://ceb0gwha3m1mu"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"knock_knock"
+display_name = "Knock Knock"
+requirement = "Click a locked cube 100 times"
+stat = &"locked_clicks"
+goal = 100.0
+reward_percent = 2.0
+secret = true
+order = 640
+metadata/_custom_type_script = "uid://brja567j8twdg"

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://ck56tigo0vakf"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"did_you_get_the_worm"
+display_name = "Did you get the worm?"
+requirement = "Play between 6 and 8 AM"
+stat = &"early_bird"
+goal = 1.0
+reward_percent = 2.0
+secret = true
+order = 710
+metadata/_custom_type_script = "uid://brja567j8twdg"

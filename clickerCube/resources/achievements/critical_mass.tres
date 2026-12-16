@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://d1qi08uuh0h37"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"critical_mass"
+display_name = "Critical Mass"
+requirement = "Land 1,000 critical clicks"
+stat = &"crits"
+goal = 1000.0
+order = 300
+metadata/_custom_type_script = "uid://brja567j8twdg"

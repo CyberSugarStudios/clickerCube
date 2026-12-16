@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://cawsxrnu7ef4y"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"rich_vii"
+display_name = "Rich VII"
+requirement = "Earn 1Sx credits in total"
+stat = &"credits_earned"
+goal = 1e+21
+order = 220
+metadata/_custom_type_script = "uid://brja567j8twdg"

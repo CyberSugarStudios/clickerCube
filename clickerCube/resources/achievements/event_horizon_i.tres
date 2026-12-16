@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://cv05f5xgdfuek"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"event_horizon_i"
+display_name = "Event Horizon I"
+requirement = "Break a black hole core"
+stat = &"cores"
+goal = 1.0
+order = 360
+metadata/_custom_type_script = "uid://brja567j8twdg"

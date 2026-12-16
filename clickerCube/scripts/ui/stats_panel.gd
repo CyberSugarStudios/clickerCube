@@ -242,7 +242,7 @@ func add_drone_stats() -> void:
 		add("Tethers", str(tethers), "Every attack: beams for each Basic Drone, capsules for each Explosive Drone, "
 			+ "side-by-side flame streams for each Incendiary Drone, and cubes turned at once for each Merchant Drone.")
 	if Drones.get_owned(Drones.MERCHANT) > 0:
-		add("Merchant steps", "%ss to %ss" % [trim(Drones.get_merchant_step_time(0)), trim(Drones.get_merchant_step_time(GameState.CUBE_LADDER.size() - 1))],
+		add("Merchant steps", "%ss to %ss" % [trim(Drones.get_merchant_step_time(0)), trim(Drones.get_merchant_step_time(RareCubes.CUBE_LADDER.size() - 1))],
 			"How long one Merchant beam takes to turn a cube one step up: plain to Copper first, Ruby to Diamond last. Each tether holds a cube of its own (beams that have to share a cube add up their time), and Drone Click Rate speeds it up.")
 		if GameState.has_skill(Drones.LAPIDARY_SKILL):
 			add("Merchant polishing", "%ss a click" % trim(Drones.get_merchant_polish_time()),
@@ -280,7 +280,7 @@ func add_income_stats() -> void:
 	if grid and GameState.tithe_rate > 0.0:
 		add("Tithe per second", num(grid.get_tithe_per_second() * credit_mult),
 			"%s of this layer's average block worth (%s), every second." % [pct(GameState.tithe_rate), num(grid.get_layer_average_value() * credit_mult)])
-	add("Credit bonus", mult(credit_mult), "Lifetime Radiation, Appraisal, Spoils of War and Dormant Shards, on all credits.")
+	add("Credit bonus", mult(credit_mult), "Lifetime Radiation, achievements, Appraisal, Spoils of War and Dormant Shards, on all credits.")
 	if grid:
 		add("Plain block worth", num(grid.get_layer_cube_credits() * credit_mult), "A plain block in this layer, with your credit bonus.")
 	if Drones.get_total() > 0 or GameState.tithe_rate > 0.0:
@@ -300,22 +300,22 @@ func add_special_cube_stats() -> void:
 		add("Blast payout", mult(GridBlasts.CREDITS_MULT), "Blast damage pays this much more credits.")
 		add("Explosion damage", num(GameState.click_damage * GameState.explosion_damage_mult),
 			"Fiery Explosions' fires burn for a share of this every second (Burn Damage raises it), and Explosive Drones use it.")
-	add_rare_family("Metal", GameState.get_unlocked_metals(), GameState.metal_payout_bonus)
-	if GameState.has_skill(GameState.MIDAS_TOUCH_SKILL):
+	add_rare_family("Metal", RareCubes.get_unlocked_metals(), GameState.metal_payout_bonus)
+	if GameState.has_skill(RareCubes.MIDAS_TOUCH_SKILL):
 		var reach := " Midas' Reach: each Metal Cube your click splash hits rolls it too." \
 				if GameState.has_skill(CubeGrid.MIDAS_REACH_SKILL) else ""
-		add("Midas Touch chance", pct(GameState.get_midas_chance()),
+		add("Midas Touch chance", pct(RareCubes.get_midas_chance()),
 			"Each click on a Metal Cube may turn it into the next metal up: Copper, Silver, Gold, then Iridium." + reach)
 		if GameState.has_skill(GridFires.FLAMES_OF_MIDAS_SKILL):
-			add("Flames of Midas chance", pct(GameState.get_midas_chance() * GridFires.MIDAS_SHARE),
+			add("Flames of Midas chance", pct(RareCubes.get_midas_chance() * GridFires.MIDAS_SHARE),
 				"Each burn tick (every %ss) on a burning Metal Cube may turn it into the next metal up." % trim(GameState.BURN_TICK))
-	add_rare_family("Gem", GameState.get_unlocked_gems(), GameState.gem_payout_bonus)
-	if GameState.has_skill(GameState.POLISHING_SKILL):
-		add("Polished gem payout", mult(GameState.POLISHED_CREDITS_MULT),
+	add_rare_family("Gem", RareCubes.get_unlocked_gems(), GameState.gem_payout_bonus)
+	if GameState.has_skill(RareCubes.POLISHING_SKILL):
+		add("Polished gem payout", mult(RareCubes.POLISHED_CREDITS_MULT),
 			"Clicks polish a Gem Cube before they damage it: 2 for Amethyst, up to 10 for Diamond.")
-	if GameState.has_skill(GameState.BOUNTY_SKILL):
+	if GameState.has_skill(RareCubes.BOUNTY_SKILL):
 		add("Bounty payout", mult(GameState.bounty_mult), "The last block in each layer.")
-	var core_type := GameState.get_core_type()
+	var core_type := RareCubes.get_core_type()
 	if core_type:
 		add("Core", core_type.display_name, "Golden Core: the black hole core counts as this type for HP and credits.")
 
@@ -324,7 +324,7 @@ func add_rare_family(family: String, types: Array[CubeTypeData], payout_bonus: f
 		return
 	var names: Array[String] = []
 	for cube_type in types:
-		names.append("%s %s" % [cube_type.display_name, pct(GameState.get_rare_chance(cube_type))])
+		names.append("%s %s" % [cube_type.display_name, pct(RareCubes.get_rare_chance(cube_type))])
 	add("%s chance" % family, pct(LiveStats.get_rare_family_chance(types)), ", ".join(names))
 	if payout_bonus > 0.0:
 		add("%s payout" % family, "+%s" % pct(payout_bonus))
@@ -353,12 +353,12 @@ func add_progress_stats() -> void:
 	if GameState.has_radiation_perk(GameState.DORMANT_SHARDS_PERK):
 		add("Dormant damage", "+" + pct(GameState.get_dormant_bonus(CoreShards.Kind.RED)), "Dormant Shards: from unspent Red Shards.")
 		add("Dormant credits", "+" + pct(GameState.get_dormant_bonus(CoreShards.Kind.YELLOW)), "Dormant Shards: from unspent Yellow Shards.")
-	if GameState.get_kept_credit_fraction() > 0.0:
-		add("Collapse keeps", "%s of credits" % pct(GameState.get_kept_credit_fraction()), "Coffers, and Dormant Shards from unspent Purple Shards.")
+	if Prestige.get_kept_credit_fraction() > 0.0:
+		add("Collapse keeps", "%s of credits" % pct(Prestige.get_kept_credit_fraction()), "Coffers, and Dormant Shards from unspent Purple Shards.")
 	var pays := CoreShards.get_run_mix()
 	add("This run pays", CoreShards.describe(pays, true), "%s Core Shards, when its core breaks." % CoreShards.describe(pays))
 	if GameState.run_number >= GameState.COLLAPSE_MIN_RUN:
-		add("Collapse pays", "%d Radiation" % GameState.get_collapse_reward(), "If you Collapse now.")
+		add("Collapse pays", "%d Radiation" % Prestige.get_collapse_reward(), "If you Collapse now.")
 	else:
 		add("Collapse", "from run %d" % GameState.COLLAPSE_MIN_RUN)
 	if GameState.lifetime_radiation > 0:

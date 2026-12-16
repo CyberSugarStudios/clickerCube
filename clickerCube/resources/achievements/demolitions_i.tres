@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://d1k035q5januy"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"demolitions_i"
+display_name = "Demolitions I"
+requirement = "Break a cube"
+stat = &"cubes_broken"
+goal = 1.0
+order = 100
+metadata/_custom_type_script = "uid://brja567j8twdg"

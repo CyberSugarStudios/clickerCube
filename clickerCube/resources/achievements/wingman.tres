@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://bf2icccdkwdmr"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"wingman"
+display_name = "Wingman"
+requirement = "Buy your first drone"
+stat = &"drones_bought"
+goal = 1.0
+order = 390
+metadata/_custom_type_script = "uid://brja567j8twdg"

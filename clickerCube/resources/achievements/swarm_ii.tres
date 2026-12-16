@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://d28l8gai2qfg1"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"swarm_ii"
+display_name = "Swarm II"
+requirement = "Own 50 drones at once"
+stat = &"drones_owned"
+goal = 50.0
+order = 410
+metadata/_custom_type_script = "uid://brja567j8twdg"

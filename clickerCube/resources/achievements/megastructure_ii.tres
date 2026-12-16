@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://cdbbej1lboga0"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"megastructure_ii"
+display_name = "Megastructure II"
+requirement = "Clear a 15x15x15 cube"
+stat = &"grid_cleared"
+goal = 15.0
+order = 330
+progress = 2
+metadata/_custom_type_script = "uid://brja567j8twdg"

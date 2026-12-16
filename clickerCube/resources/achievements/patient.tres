@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://d4o1yxpyq7b0e"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"patient"
+display_name = "Patient"
+requirement = "Come back after 1 hour away"
+stat = &"offline_seconds"
+goal = 3600.0
+order = 620
+progress = 2
+metadata/_custom_type_script = "uid://brja567j8twdg"

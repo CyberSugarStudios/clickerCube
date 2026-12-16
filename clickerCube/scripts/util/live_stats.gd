@@ -62,6 +62,6 @@ static func get_rare_family_chance(types: Array[CubeTypeData]) -> float:
 	#how likely a new cube is to be any of these types (before Transmutation)
 	var total := 0.0
 	for cube_type in types:
-		total += GameState.get_rare_chance(cube_type)
+		total += RareCubes.get_rare_chance(cube_type)
 	return minf(total, 1.0)
 #endregion

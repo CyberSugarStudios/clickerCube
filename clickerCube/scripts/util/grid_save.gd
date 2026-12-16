@@ -88,7 +88,7 @@ static func find_cube_type(id: StringName) -> CubeTypeData:
 	#a cube type by its id: Explosive, or one on the metal and gem ladder
 	if id == GameState.EXPLOSIVE_TYPE.id:
 		return GameState.EXPLOSIVE_TYPE
-	for cube_type in GameState.CUBE_LADDER:
+	for cube_type in RareCubes.CUBE_LADDER:
 		if cube_type.id == id:
 			return cube_type
 	return null

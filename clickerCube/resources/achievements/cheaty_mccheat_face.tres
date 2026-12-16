@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://bfa0e47mu6wpy"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"cheaty_mccheat_face"
+display_name = "Cheaty McCheat-Face"
+requirement = "Click cubes 1,000,000,000 times"
+stat = &"clicks"
+goal = 1000000000.0
+order = 90
+metadata/_custom_type_script = "uid://brja567j8twdg"

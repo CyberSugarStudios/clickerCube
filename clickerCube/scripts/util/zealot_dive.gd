@@ -1,0 +1,59 @@
+class_name ZealotDive
+extends RefCounted
+#Zealot Drones: once the run's core is all that's left, they dive into it, strike it on the way in, and come back
+#with the next grid. Everything here is static
+
+static func process_zealot(drone: Drone, delta: float) -> bool:
+	#true while the Zealot is diving or gone, so it does nothing else. It dives as soon as the run's core is all
+	#that's left, and comes back once a new grid is up (the next run, or Restart)
+	if drone.dove:
+		if drone.grid.active_layer > 0:
+			come_back(drone)
+			return false
+		return true
+	if not drone.diving:
+		var core := drone.grid.get_exposed_core()
+		if core == null:
+			return false
+		start_dive(drone, core)
+	dive(drone, delta)
+	return true
+
+static func start_dive(drone: Drone, core: Cube) -> void:
+	drone.diving = true
+	drone.dive_core = weakref(core)
+	drone.target = null
+	drone.tether_target = null
+	drone.tether_reveal = 0.0
+	drone.beam_targets.clear()
+	drone.hide_beams()
+
+static func dive(drone: Drone, delta: float) -> void:
+	#straight down into the center, shrinking as it goes: it strikes the core on the way in, then it's gone
+	drone.radius = move_toward(drone.radius, 0.0, drone.dive_speed * delta)
+	drone.model.scale = drone.base_model_scale * clampf(drone.radius / drone.core_ring_radius, 0.05, 1.0)
+	drone.position = drone.dir * drone.radius
+	drone.face(drone.grid.global_position)
+	if drone.dive_core and drone.radius <= drone.dive_strike_radius:
+		strike_core(drone)
+		drone.dive_core = null
+	if drone.radius <= 0.05:
+		drone.visible = false
+		drone.diving = false
+		drone.dove = true
+
+static func strike_core(drone: Drone) -> void:
+	#a share of the core's max HP, whatever the drone upgrades (another Zealot may have broken it already)
+	var core: Variant = drone.dive_core.get_ref()
+	if not Drone.is_live(core):
+		return
+	var damage := (core as Cube).max_hp * Drones.ZEALOT_CORE_DAMAGE
+	if (core as Cube).take_damage(damage, LiveStats.DamageSource.DRONE):
+		drone.damage_numbers.spawn_drone_number(damage, drone.global_position, false, drone.drone_type.number_color,
+				drone.drone_type.crit_number_color)
+
+static func come_back(drone: Drone) -> void:
+	drone.dove = false
+	drone.visible = true
+	drone.model.scale = drone.base_model_scale
+	drone.radius = drone.get_orbit_radius()

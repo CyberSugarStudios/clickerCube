@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://ba0ian17564t8"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"relentless"
+display_name = "Relentless"
+requirement = "Click cubes 100,000 times"
+stat = &"clicks"
+goal = 100000.0
+order = 50
+metadata/_custom_type_script = "uid://brja567j8twdg"

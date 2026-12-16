@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://d7qnpn4wfheii"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"the_abyss_stares_back"
+display_name = "The Abyss Stares Back"
+requirement = "Leave the core unclicked for 60 seconds"
+stat = &"abyss"
+goal = 1.0
+reward_percent = 2.0
+secret = true
+order = 670
+metadata/_custom_type_script = "uid://brja567j8twdg"

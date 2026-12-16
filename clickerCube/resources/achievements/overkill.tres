@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://cwe0jw6nsn0dw"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"overkill"
+display_name = "Overkill"
+requirement = "Deal 100 times a cube's max HP in one click"
+stat = &"overkill"
+goal = 1.0
+reward_percent = 2.0
+secret = true
+order = 770
+metadata/_custom_type_script = "uid://brja567j8twdg"

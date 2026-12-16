@@ -115,6 +115,7 @@ static func buy(type: DroneTypeData) -> bool:
 	var count := get_buy_count(type)
 	GameState.credits -= get_buy_cost(type, count)
 	GameState.drone_counts[type.id] = get_bought(type) + count
+	Achievements.add(Achievements.DRONES_BOUGHT, count)
 	announce()
 	return true
 

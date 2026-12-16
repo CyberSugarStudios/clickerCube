@@ -19,7 +19,7 @@ func clear() -> void:
 	#a new grid: no progress, and a step for each cube type below Diamond and one for plain cubes, then the
 	#Diamond polishing step
 	progress.clear()
-	counts.resize(GameState.CUBE_LADDER.size() + 1)
+	counts.resize(RareCubes.CUBE_LADDER.size() + 1)
 	counts.fill(0)
 
 func forget(cube: Cube) -> void:
@@ -39,13 +39,13 @@ func add_time(cube: Cube, seconds: float) -> void:
 				grid.gem_polished.emit(cube)
 		progress[cube] = polishing
 		return
-	var step := GameState.CUBE_LADDER.find(cube.cube_type) + 1
-	if step >= GameState.CUBE_LADDER.size():
+	var step := RareCubes.CUBE_LADDER.find(cube.cube_type) + 1
+	if step >= RareCubes.CUBE_LADDER.size():
 		return
 	var built: float = progress.get(cube, 0.0) + seconds
 	if built >= Drones.get_merchant_step_time(step):
 		built = 0.0
-		grid.change_cube_type(cube, GameState.CUBE_LADDER[step])
+		grid.change_cube_type(cube, RareCubes.CUBE_LADDER[step])
 	progress[cube] = built
 
 func get_progress(cube: Cube) -> float:
@@ -56,8 +56,8 @@ func get_fraction(cube: Cube) -> float:
 	#or -1 when there's nothing to work on it
 	if cube.can_polish() and GameState.has_skill(Drones.LAPIDARY_SKILL):
 		return clampf(get_progress(cube) / Drones.get_merchant_polish_time(), 0.0, 1.0)
-	var step := GameState.CUBE_LADDER.find(cube.cube_type) + 1
-	if step >= GameState.CUBE_LADDER.size():
+	var step := RareCubes.CUBE_LADDER.find(cube.cube_type) + 1
+	if step >= RareCubes.CUBE_LADDER.size():
 		return -1.0
 	return clampf(get_progress(cube) / Drones.get_merchant_step_time(step), 0.0, 1.0)
 
@@ -68,8 +68,8 @@ func get_step(cube: Cube) -> int:
 		return -1
 	if cube.cube_type == null:
 		return 0
-	var step := GameState.CUBE_LADDER.find(cube.cube_type) + 1
-	if step == GameState.CUBE_LADDER.size():
+	var step := RareCubes.CUBE_LADDER.find(cube.cube_type) + 1
+	if step == RareCubes.CUBE_LADDER.size():
 		return step if cube.polish_clicks < cube.cube_type.polish_clicks else -1
 	return step if step > 0 else -1
 
@@ -108,6 +108,6 @@ func get_core_appraisal() -> float:
 	var beams := 0
 	for child in drones.get_children():
 		var drone := child as Drone
-		if drone and drone.is_appraising():
+		if drone and MerchantWork.is_appraising(drone):
 			beams += drone.beam_targets.size()
 	return beams * Drones.MERCHANT_APPRAISAL

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://dt4c63updajyq"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"statistically_unlikely"
+display_name = "Statistically Unlikely"
+requirement = "Miss 20 crits in a row with at least 75% Crit Chance"
+stat = &"crit_misses"
+goal = 20.0
+reward_percent = 2.0
+secret = true
+order = 780
+metadata/_custom_type_script = "uid://brja567j8twdg"

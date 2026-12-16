@@ -20,6 +20,7 @@ config/icon="res://icon.svg"
 
 GameState="*uid://cpvh1orjxoixm"
 SaveManager="*uid://f7wb2wdhddcp"
+Achievements="*uid://cij2cjfcbe47f"
 
 [display]
 

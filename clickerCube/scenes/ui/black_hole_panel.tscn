@@ -183,17 +183,24 @@ layout_mode = 2
 layout_mode = 2
 
 [node name="BigBangButton" type="Button" parent="Panel/Margin/Layout/BottomRow" unique_id=1240297056]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-tooltip_text = "Big Bang and Trials arrive in a later update."
-disabled = true
-text = "Big Bang & Trials (coming later)"
+tooltip_text = "Start the universe over from the first run, keeping only your achievements. Trials arrive in a later update."
+text = "Big Bang"
 
 [node name="CloseButton" type="Button" parent="Panel/Margin/Layout/BottomRow" unique_id=879098805]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(120, 0)
 layout_mode = 2
 text = "Close"
+
+[node name="ConfirmBigBang" type="ConfirmationDialog" parent="." unique_id=1450450654]
+oversampling_override = 1.0
+title = "Big Bang?"
+size = Vector2i(600, 100)
+ok_button_text = "Big Bang"
+dialog_autowrap = true
 
 [node name="ConfirmCollapse" type="ConfirmationDialog" parent="." unique_id=572288469]
 title = "Collapse?"

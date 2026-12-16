@@ -25,6 +25,12 @@ var head: int = 0
 var clock: float = 0.0
 #how many blast flashes are showing (CubeGrid.max_blast_effects at most)
 var showing: int = 0
+#Chain Reaction: each blast belongs to a chain, numbered from 1; an Explosive Cube that a blast breaks joins that
+#blast's chain. chain_breaks counts the cubes each chain has broken, and blasting is the chain going off right now
+#(0 between blasts, when a blast starts a chain of its own)
+var chain_breaks: Dictionary[int, int] = {}
+var last_chain: int = 0
+var blasting: int = 0
 
 func _init(owner: CubeGrid) -> void:
 	grid = owner
@@ -70,8 +76,13 @@ static func get_band_shares(radius: int) -> Array[float]:
 
 func add(cube: Cube) -> void:
 	#an Explosive Cube broke: its blast goes off once explosion_delay is up
+	var chain := blasting
+	if chain == 0:
+		last_chain += 1
+		chain = last_chain
 	queue.append({"center": cube.grid_pos, "at": cube.position, "frame": Engine.get_process_frames(),
-			"radius": GameState.explosion_radius, "hp": cube.max_hp, "due": clock + grid.explosion_delay})
+			"radius": GameState.explosion_radius, "hp": cube.max_hp, "due": clock + grid.explosion_delay,
+			"chain": chain})
 
 func tick(delta: float) -> void:
 	#the blasts that are due, until the frame's budget runs out (a blast can queue more: a chain)
@@ -82,7 +93,9 @@ func tick(delta: float) -> void:
 		if blast.due > clock:
 			break
 		head += 1
+		blasting = blast.chain
 		explode(blast.center, blast.at, blast.frame, blast.radius, blast.hp)
+		blasting = 0
 	if head >= queue.size():
 		clear()
 	elif head > 256:
@@ -90,9 +103,10 @@ func tick(delta: float) -> void:
 		head = 0
 
 func clear() -> void:
-	#a new grid: blasts from the old one don't go off
+	#a new grid: blasts from the old one don't go off. With none waiting, every chain is over
 	queue.clear()
 	head = 0
+	chain_breaks.clear()
 
 func explode(center: Vector3i, at: Vector3, broke_frame: int, radius: int, blast_hp: float) -> void:
 	play(at, radius)
@@ -113,10 +127,18 @@ func explode(center: Vector3i, at: Vector3, broke_frame: int, radius: int, blast
 		grid.payout_mult = 1.0
 		if not landed:
 			continue
+		if cube.is_broken:
+			count_break()
 		if grid.damage_numbers:
 			grid.damage_numbers.spawn(hit, cube.global_position, false)
 		if fiery and not cube.is_broken:
 			grid.fires.burn_from_hit(cube, fire_damage, 1.0)
+
+func count_break() -> void:
+	#Chain Reaction: a blast broke a cube, one more for its chain
+	var breaks: int = chain_breaks.get(blasting, 0) + 1
+	chain_breaks[blasting] = breaks
+	Achievements.note_max(Achievements.CHAIN, breaks)
 
 func play(at: Vector3, radius: int) -> void:
 	#an Explosive Cube's flash and shock ring, sized to its radius. A long chain only shows so many at once

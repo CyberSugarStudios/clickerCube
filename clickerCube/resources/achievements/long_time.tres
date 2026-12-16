@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://c38okdu54f43s"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"long_time"
+display_name = "Long Time..."
+requirement = "Come back after 30 days away"
+stat = &"offline_seconds"
+goal = 2592000.0
+reward_percent = 2.0
+secret = true
+order = 720
+progress = 2
+metadata/_custom_type_script = "uid://brja567j8twdg"

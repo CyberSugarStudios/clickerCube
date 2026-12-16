@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://cejberpny8xwb"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"lucky_strike"
+display_name = "Lucky Strike"
+requirement = "Land your first critical click"
+stat = &"crits"
+goal = 1.0
+order = 290
+metadata/_custom_type_script = "uid://brja567j8twdg"

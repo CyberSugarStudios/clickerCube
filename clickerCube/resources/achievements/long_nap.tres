@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://daowl8ktjblyh"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"long_nap"
+display_name = "Long Nap"
+requirement = "Come back after 24 hours away"
+stat = &"offline_seconds"
+goal = 86400.0
+order = 630
+progress = 2
+metadata/_custom_type_script = "uid://brja567j8twdg"

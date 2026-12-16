@@ -164,21 +164,21 @@ static func get_mix(grid: CubeGrid) -> Mix:
 	#Motherlode turns the last cube of a layer into a Gold, Iridium or Gem Cube
 	mix.last_hp_mult = mix.hp_mult
 	mix.last_value_mult = mix.value_mult
-	if GameState.has_skill(GameState.MOTHERLODE_SKILL):
-		var types := GameState.get_motherlode_types()
+	if GameState.has_skill(RareCubes.MOTHERLODE_SKILL):
+		var types := RareCubes.get_motherlode_types()
 		if not types.is_empty():
 			mix.last_hp_mult = get_weighted(types, func(cube_type: CubeTypeData) -> float:
 				return get_hp_mult(cube_type))
 			mix.last_value_mult = get_weighted(types, func(cube_type: CubeTypeData) -> float:
 				return get_value_mult(grid, cube_type))
 	#Golden Core
-	var core_type := GameState.get_core_type()
+	var core_type := RareCubes.get_core_type()
 	mix.core_hp_mult = get_hp_mult(core_type)
 	mix.core_value_mult = get_value_mult(grid, core_type)
 	return mix
 
 static func get_hp_mult(cube_type: CubeTypeData) -> float:
-	return GameState.get_type_hp_mult(cube_type) if cube_type else 1.0
+	return RareCubes.get_type_hp_mult(cube_type) if cube_type else 1.0
 
 static func get_value_mult(grid: CubeGrid, cube_type: CubeTypeData) -> float:
 	return grid.get_type_value_mult(cube_type) if cube_type else 1.0
@@ -190,24 +190,24 @@ static func get_type_odds() -> Dictionary:
 	if GameState.has_skill(GameState.EXPLOSIVE_CUBES_SKILL):
 		odds[GameState.EXPLOSIVE_TYPE] = GameState.explosive_chance
 		rest -= GameState.explosive_chance
-	var types := GameState.get_rollable_rare_types()
+	var types := RareCubes.get_rollable_rare_types()
 	var total := 0.0
 	for cube_type in types:
-		total += GameState.get_rare_chance(cube_type)
+		total += RareCubes.get_rare_chance(cube_type)
 	var scale := 1.0 / maxf(total, 1.0)
 	#Transmutation: a share of metal cubes come out as one of your gems instead, weighted like pick_weighted_type
-	var gems := GameState.get_unlocked_gems()
+	var gems := RareCubes.get_unlocked_gems()
 	var transmute := 0.0
-	if GameState.has_skill(GameState.TRANSMUTATION_SKILL) and not gems.is_empty():
-		transmute = GameState.TRANSMUTATION_CHANCE
+	if GameState.has_skill(RareCubes.TRANSMUTATION_SKILL) and not gems.is_empty():
+		transmute = RareCubes.TRANSMUTATION_CHANCE
 	var gem_weight := 0.0
 	for gem in gems:
 		gem_weight += gem.base_chance
 	var plain := rest
 	for cube_type in types:
-		var share := rest * GameState.get_rare_chance(cube_type) * scale
+		var share := rest * RareCubes.get_rare_chance(cube_type) * scale
 		plain -= share
-		if GameState.is_metal(cube_type) and transmute > 0.0:
+		if RareCubes.is_metal(cube_type) and transmute > 0.0:
 			for gem in gems:
 				odds[gem] = odds.get(gem, 0.0) + share * transmute * gem.base_chance / gem_weight
 			share *= 1.0 - transmute
@@ -230,7 +230,7 @@ static func get_layer(grid: CubeGrid, mix: Mix, half: int, layer_index: int) -> 
 	var plain_hp := grid.get_cube_hp(depth)
 	var plain_value := grid.get_cube_credits(depth)
 	#Bounty pays the last cube left in each layer (the core too) several times over
-	var bounty := GameState.bounty_mult if GameState.has_skill(GameState.BOUNTY_SKILL) else 1.0
+	var bounty := GameState.bounty_mult if GameState.has_skill(RareCubes.BOUNTY_SKILL) else 1.0
 	if layer_index == 0:
 		layer.hp = plain_hp * mix.core_hp_mult
 		layer.cube_hp = layer.hp
@@ -275,13 +275,13 @@ static func add_merchants(grid: CubeGrid, layer: Layer, plain_hp: float, plain_v
 	var value_gain := 0.0
 	var below: CubeTypeData = null
 	var below_value := 1.0
-	for reached in GameState.CUBE_LADDER:
-		var cost := Drones.get_merchant_step_time(GameState.CUBE_LADDER.find(reached))
+	for reached in RareCubes.CUBE_LADDER:
+		var cost := Drones.get_merchant_step_time(RareCubes.CUBE_LADDER.find(reached))
 		var value := get_value_mult(grid, reached)
 		if lapidary and reached.polish_clicks > 0:
 			var kept := below.polish_clicks if below else 0
 			cost += (reached.polish_clicks - kept) * Drones.get_merchant_polish_time()
-			value *= GameState.POLISHED_CREDITS_MULT
+			value *= RareCubes.POLISHED_CREDITS_MULT
 		var cubes := minf(beam_time / cost, layer.count)
 		if cubes <= 0.0:
 			break

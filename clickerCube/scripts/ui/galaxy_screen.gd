@@ -1,7 +1,7 @@
 extends Control
 class_name GalaxyScreen
 #the galaxy between runs: the faction perk tree, Continue, and the black hole at its center,
-#which opens the Black Hole panel (Collapse, Radiation and cap raises). After a Collapse you stay here
+#which opens the Black Hole panel (Collapse, Radiation, cap raises and the Big Bang). After a Collapse you stay here
 #to spend what you have. Except before the very first run, Continue offers black holes to choose from. Each faction's Core Shards show in its column header, and Exchange
 #(bottom left) trades one color for another
 
@@ -19,6 +19,7 @@ func _ready() -> void:
 	continue_button.pressed.connect(_on_continue_pressed)
 	exchange_button.pressed.connect(exchange_dialog.open)
 	black_hole_choice.picked.connect(start_run)
+	black_hole_panel.big_bang_confirmed.connect(play_big_bang)
 	GameState.core_shards_changed.connect(refresh.unbind(1))
 	GameState.radiation_changed.connect(refresh.unbind(1))
 	GameState.run_completed.connect(refresh.unbind(1))
@@ -35,7 +36,7 @@ func refresh() -> void:
 	info_label.text = "%s: %d   (lifetime bonus +%d%%)" % [
 		GameState.COLLAPSE_CURRENCY_NAME, GameState.radiation, GameState.get_lifetime_bonus_percent()]
 	#the black hole hints when a Collapse is ready
-	black_hole_button.tooltip_text = "The Black Hole: Collapse is ready" if GameState.can_collapse() else "The Black Hole"
+	black_hole_button.tooltip_text = "The Black Hole: Collapse is ready" if Prestige.can_collapse() else "The Black Hole"
 	exchange_button.disabled = not CoreShards.can_exchange()
 	exchange_button.tooltip_text = "Trade %d Core Shards of one color for 1 of another" % CoreShards.EXCHANGE_RATE
 	if exchange_button.disabled:
@@ -50,3 +51,16 @@ func _on_continue_pressed() -> void:
 func start_run(lean: int) -> void:
 	hide()
 	GameState.start_next_run(lean)
+
+func play_big_bang() -> void:
+	#the black hole implodes and the screen goes white; behind the white, everything resets and run 1 starts
+	var effect := BigBangEffect.new()
+	get_tree().root.add_child(effect)
+	effect.flashed.connect(_on_big_bang_flashed)
+	effect.play(black_hole_button)
+
+func _on_big_bang_flashed() -> void:
+	black_hole_button.scale = Vector2.ONE
+	black_hole_button.rotation = 0.0
+	hide()
+	Prestige.big_bang()

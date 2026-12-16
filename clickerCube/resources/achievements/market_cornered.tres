@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://bgeaxs0u1en8w"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"market_cornered"
+display_name = "Market Cornered"
+requirement = "Own every Economic perk at once"
+stat = &"all_economic"
+goal = 1.0
+order = 510
+metadata/_custom_type_script = "uid://brja567j8twdg"

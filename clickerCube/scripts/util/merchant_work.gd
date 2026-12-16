@@ -39,7 +39,7 @@ static func get_claims(drone: Drone) -> Dictionary[Cube, bool]:
 	#the cubes other Merchants are on: their targets, and every cube their beams hold. Cubes damage drones are on
 	#don't count, so Merchants still turn those up
 	var claimed: Dictionary[Cube, bool] = {}
-	for other in drone.get_other_merchants():
+	for other in get_other_merchants(drone):
 		if is_instance_valid(other.target):
 			claimed[other.target] = true
 		#by index, so a freed cube goes straight to is_instance_valid
@@ -75,7 +75,7 @@ static func find_near(drone: Drone, step: int, claimed: Dictionary[Cube, bool]) 
 		var to := drone.dir
 		var widest := maxf(absf(to.x), maxf(absf(to.y), absf(to.z)))
 		center = Vector3i((to * (layer / maxf(widest, 0.001))).round())
-	var others := drone.get_other_merchants()
+	var others := get_other_merchants(drone)
 	var best: Cube = null
 	var best_rank: Array = []
 	for x in range(-SEARCH_RADIUS, SEARCH_RADIUS + 1):
@@ -104,7 +104,7 @@ static func search_layer(drone: Drone, step: int, claimed: Dictionary[Cube, bool
 		return null
 	layer_search_frame = frame
 	var grid := drone.grid
-	var others := drone.get_other_merchants()
+	var others := get_other_merchants(drone)
 	var best: Cube = null
 	var best_own := false
 	var best_nearness := -INF
@@ -145,8 +145,8 @@ static func get_mates(drone: Drone, count: int) -> Array[Cube]:
 	var beside: Array[Cube] = []
 	var across: Array[Cube] = []
 	for cube in drone.grid.get_cubes_in_radius(target.grid_pos, 1):
-		if cube.layer != target.layer or not cube.is_exposed or claimed.has(cube) or not drone.can_transmute(cube) \
-				or Drone.get_ladder_step(cube) != drone.target_step or not opens_like(cube, target):
+		if cube.layer != target.layer or not cube.is_exposed or claimed.has(cube) or not can_transmute(drone, cube) \
+				or get_ladder_step(cube) != drone.target_step or not opens_like(cube, target):
 			continue
 		var offset := cube.grid_pos - target.grid_pos
 		if absi(offset.x) + absi(offset.y) + absi(offset.z) == 1:
@@ -163,3 +163,75 @@ static func opens_like(cube: Cube, other: Cube) -> bool:
 		if absi(other.grid_pos[axis]) == other.layer and cube.grid_pos[axis] != other.grid_pos[axis]:
 			return false
 	return true
+
+#region - DRONE CHECKS
+#what a Merchant Drone checks about its own cubes
+static func can_transmute(drone: Drone, cube: Variant) -> bool:
+	#Merchant Drones work on plain cubes and cubes on the ladder below Diamond, never the core or Explosive Cubes.
+	#With Lapidary they also polish Gem Cubes, Diamonds too
+	if not drone.is_valid_cube(cube) or drone.is_core(cube):
+		return false
+	var checked := cube as Cube
+	var step := RareCubes.CUBE_LADDER.find(checked.cube_type)
+	if checked.cube_type == null or (step >= 0 and step < RareCubes.CUBE_LADDER.size() - 1):
+		return true
+	return checked.can_polish() and GameState.has_skill(Drones.LAPIDARY_SKILL)
+
+static func is_work_step(drone: Drone, cube: Cube) -> bool:
+	#the cube is on the step this Merchant's cube was on when it picked it. With Lapidary, a polished gem it turned
+	#up keeps its polish (the next gem takes more clicks), so it stays on that one until it's polished too
+	var step := get_ladder_step(cube)
+	if step == drone.target_step:
+		return true
+	return step == drone.target_step + 1 and cube.polish_clicks > 0 and cube.can_polish() \
+			and GameState.has_skill(Drones.LAPIDARY_SKILL)
+
+static func get_ladder_step(cube: Cube) -> int:
+	#how far up the ladder it is: 0 plain, 1 Copper ... 9 Diamond
+	return RareCubes.CUBE_LADDER.find(cube.cube_type) + 1
+
+static func keep_over(drone: Drone, perch: Vector3) -> bool:
+	#true once the Merchant is right over its cube and out past the layer's corners, so its beams can go on and go
+	#in through open faces. While they're on, other drones nudging it can't push it off its spot
+	var off := drone.dir.angle_to(perch)
+	var hold := drone.latch_angle * 0.9
+	if drone.tether_target == drone.target and drone.tether_reveal > 0.0 and off > hold:
+		drone.dir = perch.slerp(drone.dir, hold / off)
+		off = hold
+	return off < drone.latch_angle and drone.radius > drone.get_orbit_radius() - drone.orbit_margin
+
+static func needs_new_cube(drone: Drone) -> bool:
+	#its cube went up a step (or can't go further). On the core it stays until the core breaks
+	if drone.is_core(drone.target):
+		return false
+	return not can_transmute(drone, drone.target) or not is_work_step(drone, drone.target)
+
+static func get_other_merchants(drone: Drone) -> Array[Drone]:
+	var found: Array[Drone] = []
+	for child in DroneSearch.get_drones(drone.get_parent()):
+		var other := child as Drone
+		if other and other != drone and other.drone_type.attack_style == DroneTypeData.AttackStyle.TRANSMUTE:
+			found.append(other)
+	return found
+
+static func is_appraising(drone: Drone) -> bool:
+	#a Merchant with its beams on the core: each one adds to the credits the core pays (see CubeGrid)
+	return drone.drone_type.attack_style == DroneTypeData.AttackStyle.TRANSMUTE and drone.tether_reveal >= 1.0 \
+			and drone.is_valid_cube(drone.target) and drone.is_core(drone.target)
+
+static func get_work_pulse(drone: Drone, cube: Variant) -> float:
+	#where a Merchant beam's pulse is: how far its cube is through the step (or polish click), none on the core
+	if drone.tether_reveal < 1.0 or not can_transmute(drone, cube):
+		return -1.0
+	return drone.grid.work.get_fraction(cube)
+
+static func transmute(drone: Drone, delta: float) -> void:
+	#every beam adds its time to its cube's step; once the beams on a cube have built up enough, it turns into
+	#the next type (see GridWork.add_time)
+	if delta <= 0.0:
+		return
+	for i in drone.beam_targets.size():
+		var cube: Variant = drone.beam_targets[i]
+		if can_transmute(drone, cube):
+			drone.grid.work.add_time(cube, delta)
+#endregion

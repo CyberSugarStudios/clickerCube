@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://b3ceqg4u5do6l"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"warming_up"
+display_name = "Warming Up"
+requirement = "Click cubes 100 times"
+stat = &"clicks"
+goal = 100.0
+order = 20
+metadata/_custom_type_script = "uid://brja567j8twdg"

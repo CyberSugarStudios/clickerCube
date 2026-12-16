@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://bg7dtdhhsc1f5"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"the_answer"
+display_name = "The Answer"
+requirement = "Own exactly 42 drones"
+stat = &"the_answer"
+goal = 1.0
+reward_percent = 2.0
+secret = true
+order = 790
+metadata/_custom_type_script = "uid://brja567j8twdg"

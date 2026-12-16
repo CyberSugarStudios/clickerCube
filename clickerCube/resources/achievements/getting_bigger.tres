@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://dkkxmxga5ri3y"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"getting_bigger"
+display_name = "Getting Bigger"
+requirement = "Clear a 5x5x5 cube"
+stat = &"grid_cleared"
+goal = 5.0
+order = 310
+progress = 2
+metadata/_custom_type_script = "uid://brja567j8twdg"

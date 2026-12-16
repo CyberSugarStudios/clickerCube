@@ -6,6 +6,8 @@ const POLISH_COLOR := Color(0.75, 0.92, 1.0)
 const POLISHED_COLOR := Color(0.55, 1.0, 0.95)
 #Midas Touch's word over a metal it raises
 const MIDAS_COLOR := Color(1.0, 0.82, 0.25)
+#Leave it Alone: a click this close to a drone on screen (in pixels) clicks it
+const DRONE_CLICK_RADIUS: float = 28.0
 #endregion
 
 #region - VARS
@@ -19,6 +21,8 @@ const MIDAS_COLOR := Color(1.0, 0.82, 0.25)
 @export var rotate_speed: float = 0.01
 @export var click_streak_window: float = 0.35
 @export var damage_numbers: DamageNumbers
+##the node that holds the drones (Leave it Alone counts clicks on them)
+@export var drones_root: Node3D
 #endregion
 
 var is_mouse_rotating: bool = false
@@ -30,6 +34,8 @@ var press_pos: Vector2
 var pending_tap: bool  = false
 var tap_pos: Vector2
 var press_time: float = 0.0
+#The Abyss Stares Back: how long the run's core has gone unclicked
+var core_wait: float = 0.0
 #endregion
 
 func _ready() -> void:
@@ -77,6 +83,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		if is_dragging:
 			rotate_grid(event.relative)
 
+func _process(delta: float) -> void:
+	#The Abyss Stares Back: the run's core, all that's left, goes a minute without a click
+	if GameState.run_waiting or grid.get_exposed_core() == null:
+		core_wait = 0.0
+		return
+	core_wait += delta
+	if core_wait >= Achievements.ABYSS_SECONDS:
+		Achievements.note_once(Achievements.ABYSS)
+
 func _physics_process(_delta: float) -> void:
 	if pending_tap:
 		pending_tap = false
@@ -87,15 +102,25 @@ func hit_cube_at(screen_pos: Vector2) -> void:
 	var to := from + camera.project_ray_normal(screen_pos) * 1000.0
 	var query := PhysicsRayQueryParameters3D.create(from, to)
 	var result := camera.get_world_3d().direct_space_state.intersect_ray(query)
+	if is_near_drone(screen_pos):
+		Achievements.add(Achievements.DRONE_CLICKS)
 	if result.is_empty():
+		Achievements.add(Achievements.EMPTY_CLICKS)
 		return
 	var cube := result.collider as Cube
-	#Deep Breach: a cube under the outermost layer can be seen through a gap before it's in reach
+	#Deep Breach: a cube under the outermost layer can be seen through a gap before it's in reach. A miss on the
+	#grid (the gray preview of the next layer) or on a cube out of reach is a click on a locked cube
 	if cube == null or not cube.is_exposed:
+		Achievements.add(Achievements.LOCKED_CLICKS)
 		return
-	if not cube.is_locked:
+	if cube.is_locked:
+		Achievements.add(Achievements.LOCKED_CLICKS)
+	else:
 		grid.player_target = cube
+	if cube.is_black_hole:
+		core_wait = 0.0
 	LiveStats.record_click()
+	Achievements.add(Achievements.CLICKS)
 	#Echo: one click can hit several times; each hit rolls its own crit, splashes and burns
 	for _hit in GameState.get_click_hits():
 		if not hit_once(cube, result.position):
@@ -103,16 +128,17 @@ func hit_cube_at(screen_pos: Vector2) -> void:
 
 func hit_once(cube: Cube, at: Vector3) -> bool:
 	#one click hit; false once the cube can't take more (broken or locked)
-	if GameState.has_skill(GameState.POLISHING_SKILL) and cube.can_polish():
+	if GameState.has_skill(RareCubes.POLISHING_SKILL) and cube.can_polish():
 		#Polishing: a click on a Gem Cube that isn't polished yet polishes it instead of hitting it
 		if grid.work.polish_cube(cube):
 			damage_numbers.spawn_text("Polished!", at, POLISHED_COLOR, true)
 		else:
 			damage_numbers.spawn_text("%d/%d" % [cube.polish_clicks, cube.cube_type.polish_clicks], at, POLISH_COLOR)
 		return true
-	if GameState.has_skill(GameState.MIDAS_TOUCH_SKILL) and randf() < GameState.get_midas_chance():
+	if GameState.has_skill(RareCubes.MIDAS_TOUCH_SKILL) and randf() < RareCubes.get_midas_chance():
 		grid.try_midas(cube)
 	var is_crit := GameState.roll_click_crit()
+	Achievements.note_click_crit(is_crit)
 	var damage := GameState.get_click_damage(is_crit)
 	var total := damage
 	if cube.is_black_hole:
@@ -121,14 +147,28 @@ func hit_once(cube: Cube, at: Vector3) -> bool:
 	else:
 		#Fracture: a share of the cube's max HP on top, never on the core
 		total += GameState.get_fracture_damage(cube.max_hp)
+	var max_hp := cube.max_hp
 	if not cube.take_damage(total, LiveStats.DamageSource.CLICK):
 		return false
+	Achievements.note_max(Achievements.CLICK_DAMAGE, total)
+	if total >= max_hp * Achievements.OVERKILL_MULT:
+		Achievements.note_once(Achievements.OVERKILL)
 	damage_numbers.spawn(total, at, is_crit)
 	var burn_mult := GameState.get_click_burn_mult()
 	if GameState.has_skill(GameState.SPLASH_SKILL):
 		grid.apply_splash(cube.grid_pos, damage * GameState.splash_fraction, burn_mult, grid.get_splash_midas_chance())
 	grid.fires.burn_from_hit(cube, damage, burn_mult)
 	return not cube.is_broken
+
+func is_near_drone(screen_pos: Vector2) -> bool:
+	#Leave it Alone: drones can't be hit, so a click close to one on screen counts as clicking it
+	if drones_root == null:
+		return false
+	for drone in drones_root.get_children():
+		var spot: Vector3 = (drone as Node3D).global_position
+		if not camera.is_position_behind(spot) and camera.unproject_position(spot).distance_to(screen_pos) <= DRONE_CLICK_RADIUS:
+			return true
+	return false
 
 func queue_tap(screen_pos: Vector2) -> void:
 	pending_tap = true

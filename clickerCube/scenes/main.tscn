@@ -39,6 +39,8 @@
 [ext_resource type="Script" uid="uid://1rdhikspqmwv" path="res://scripts/ui/drone_shop_button.gd" id="35_drnbt"]
 [ext_resource type="Script" uid="uid://skgm5appcy2v" path="res://scripts/ui/drone_menu.gd" id="36_drnmn"]
 [ext_resource type="Resource" uid="uid://j8eh1yrqgbcw" path="res://resources/upgrades/resale_value.tres" id="40_resal"]
+[ext_resource type="PackedScene" uid="uid://brrqfgwa42y2u" path="res://scenes/ui/achievements_panel.tscn" id="41_achpn"]
+[ext_resource type="Script" uid="uid://b8d36fajngpns" path="res://scripts/ui/achievement_toasts.gd" id="42_achts"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_ggfnh"]
 shader = ExtResource("1_og1vs")
@@ -351,12 +353,18 @@ theme_override_font_sizes/font_size = 12
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="RunControls" type="HBoxContainer" parent="UI/HPBars" unique_id=153836480 node_paths=PackedStringArray("grid", "galaxy_screen")]
+[node name="RunControls" type="HBoxContainer" parent="UI/HPBars" unique_id=153836480 node_paths=PackedStringArray("grid", "galaxy_screen", "achievements_panel")]
 layout_mode = 2
 alignment = 2
 script = ExtResource("21_jscy8")
 grid = NodePath("../../../CubeGrid")
 galaxy_screen = NodePath("../../GalaxyScreen")
+achievements_panel = NodePath("../../AchievementsPanel")
+
+[node name="AchievementsButton" type="Button" parent="UI/HPBars/RunControls" unique_id=1092965741]
+layout_mode = 2
+tooltip_text = "Every achievement and its progress. They're kept through every reset and add to all credits."
+text = "Achievements"
 
 [node name="RestartButton" type="Button" parent="UI/HPBars/RunControls" unique_id=1577133285]
 layout_mode = 2
@@ -428,13 +436,30 @@ click_through = [NodePath("../ShopPanel/ShopLayout/BulkBar")]
 [node name="GalaxyScreen" parent="UI" unique_id=1617890461 instance=ExtResource("7_tipki")]
 visible = false
 
+[node name="AchievementsPanel" parent="UI" unique_id=1591712509 instance=ExtResource("41_achpn")]
+visible = false
+
 [node name="OfflinePopup" type="AcceptDialog" parent="UI" unique_id=2105353493 node_paths=PackedStringArray("grid")]
 title = "While you were away"
 script = ExtResource("23_y6deb")
 grid = NodePath("../../CubeGrid")
 
-[node name="GridControls" type="Node" parent="." unique_id=523963857 node_paths=PackedStringArray("camera", "grid", "damage_numbers")]
+[node name="AchievementToasts" type="VBoxContainer" parent="UI" unique_id=731523930]
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -210.0
+offset_top = 104.0
+offset_right = 210.0
+offset_bottom = 104.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+script = ExtResource("42_achts")
+
+[node name="GridControls" type="Node" parent="." unique_id=523963857 node_paths=PackedStringArray("camera", "grid", "damage_numbers", "drones_root")]
 script = ExtResource("3_sugp2")
 camera = NodePath("../Camera3D")
 grid = NodePath("../CubeGrid")
 damage_numbers = NodePath("../UI/DamageNumbers")
+drones_root = NodePath("../CubeGrid/Drones")

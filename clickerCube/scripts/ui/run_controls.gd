@@ -2,8 +2,10 @@ extends HBoxContainer
 
 @export var grid: CubeGrid
 @export var galaxy_screen: GalaxyScreen
+@export var achievements_panel: AchievementsPanel
 @export var auto_continue_delay: float = 1.5
 
+@onready var achievements_button: Button = $AchievementsButton
 @onready var restart_button: Button = $RestartButton
 @onready var abandon_button: Button = $AbandonButton
 @onready var auto_continue: CheckBox = $AutoContinue
@@ -11,6 +13,7 @@ extends HBoxContainer
 @onready var confirm_abandon: ConfirmationDialog = $ConfirmAbandon
 
 func _ready() -> void:
+	achievements_button.pressed.connect(achievements_panel.open)
 	restart_button.pressed.connect(confirm_restart.popup_centered)
 	abandon_button.pressed.connect(confirm_abandon.popup_centered)
 	confirm_restart.confirmed.connect(grid.restart_grid)
@@ -25,6 +28,7 @@ func refresh() -> void:
 	abandon_button.disabled = GameState.run_waiting
 
 func _on_abandon_confirmed() -> void:
+	Achievements.note_abandon(grid.get_exposed_core() != null)
 	grid.abandon_run()
 	galaxy_screen.open()
 

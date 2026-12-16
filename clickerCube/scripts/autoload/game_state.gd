@@ -10,6 +10,8 @@ signal skills_changed
 signal radiation_changed(new_amount: int)
 signal radiation_perks_changed
 signal collapsed
+#the Big Bang reset everything but achievements (Prestige.big_bang)
+signal big_banged
 #endregion
 
 #region - DEBUG
@@ -63,71 +65,6 @@ const BASE_BURN_SPREAD_CHANCE: float = 0.08
 const BURN_EXPLOSIVE_MULT: float = 2.0
 #Scorched Earth: burning cubes pay this much more
 const SCORCHED_EARTH_MULT: float = 1.25
-#endregion
-
-#region - CONSTS: METAL & GEM CUBES
-const METAL_SKILL: SkillNodeData = preload("res://resources/skills/metal_cubes.tres")
-const GEM_SKILL: SkillNodeData = preload("res://resources/skills/gem_cubes.tres")
-const POLISHING_SKILL: SkillNodeData = preload("res://resources/skills/polishing.tres")
-const MIDAS_TOUCH_SKILL: SkillNodeData = preload("res://resources/skills/midas_touch.tres")
-const PROSPECTING_SKILL: SkillNodeData = preload("res://resources/skills/prospecting.tres")
-const BOUNTY_SKILL: SkillNodeData = preload("res://resources/skills/bounty.tres")
-const MOTHERLODE_SKILL: SkillNodeData = preload("res://resources/skills/motherlode.tres")
-const SMELTING_SKILL: SkillNodeData = preload("res://resources/skills/smelting.tres")
-const APPRAISAL_SKILL: SkillNodeData = preload("res://resources/skills/appraisal.tres")
-const TRANSMUTATION_SKILL: SkillNodeData = preload("res://resources/skills/transmutation.tres")
-const SPOILS_OF_WAR_SKILL: SkillNodeData = preload("res://resources/skills/spoils_of_war.tres")
-const PROSPECTING_MULT: float = 1.5
-const BOUNTY_MULT: float = 5.0
-const SMELTING_HP_MULT: float = 0.7
-const APPRAISAL_MULT: float = 1.25
-const TRANSMUTATION_CHANCE: float = 0.25
-const SPOILS_PER_DRONE: float = 0.02
-#Polishing: a polished Gem Cube pays this much more
-const POLISHED_CREDITS_MULT: float = 2.0
-#Midas Touch: each rank's chance that a click on a Metal Cube turns it into the next metal up
-const MIDAS_CHANCES: Array[float] = [0.05, 0.15, 0.25]
-const COPPER_TYPE: CubeTypeData = preload("res://resources/cube_types/copper.tres")
-const SILVER_TYPE: CubeTypeData = preload("res://resources/cube_types/silver.tres")
-const GOLDEN_TYPE: CubeTypeData = preload("res://resources/cube_types/golden.tres")
-const IRIDIUM_TYPE: CubeTypeData = preload("res://resources/cube_types/iridium.tres")
-const AMETHYST_TYPE: CubeTypeData = preload("res://resources/cube_types/amethyst.tres")
-const EMERALD_TYPE: CubeTypeData = preload("res://resources/cube_types/emerald.tres")
-const SAPPHIRE_TYPE: CubeTypeData = preload("res://resources/cube_types/sapphire.tres")
-const RUBY_TYPE: CubeTypeData = preload("res://resources/cube_types/ruby.tres")
-const DIAMOND_TYPE: CubeTypeData = preload("res://resources/cube_types/diamond.tres")
-#lowest tier first: the perk unlocks the first, and each level of Metal Tiers or Gem Tiers adds the next.
-#Each type's base_chance sets how common it is: Copper to Iridium is 4:3:2:1, Amethyst to Diamond 8:5:3:2:1
-const METAL_TIERS: Array[CubeTypeData] = [COPPER_TYPE, SILVER_TYPE, GOLDEN_TYPE, IRIDIUM_TYPE]
-const GEM_TIERS: Array[CubeTypeData] = [AMETHYST_TYPE, EMERALD_TYPE, SAPPHIRE_TYPE, RUBY_TYPE, DIAMOND_TYPE]
-#every metal then every gem, cheapest first: each Golden Core rank is the next step for the core, and Merchant
-#Drones walk cubes up it one step at a time
-const CUBE_LADDER: Array[CubeTypeData] = [COPPER_TYPE, SILVER_TYPE, GOLDEN_TYPE, IRIDIUM_TYPE, AMETHYST_TYPE,
-	EMERALD_TYPE, SAPPHIRE_TYPE, RUBY_TYPE, DIAMOND_TYPE]
-#Motherlode turns the last cube of a layer into one of these (the ones you've unlocked), weighted by base chance
-const MOTHERLODE_TYPES: Array[CubeTypeData] = [DIAMOND_TYPE, RUBY_TYPE, SAPPHIRE_TYPE, EMERALD_TYPE, AMETHYST_TYPE,
-	IRIDIUM_TYPE, GOLDEN_TYPE]
-const METAL_TIER_UPGRADE: UpgradeData = preload("res://resources/upgrades/metal_tier.tres")
-const GEM_TIER_UPGRADE: UpgradeData = preload("res://resources/upgrades/gem_tier.tres")
-const METAL_CHANCE_UPGRADE: UpgradeData = preload("res://resources/upgrades/metal_chance.tres")
-const METAL_PAYOUT_UPGRADE: UpgradeData = preload("res://resources/upgrades/metal_payout.tres")
-const GEM_CHANCE_UPGRADE: UpgradeData = preload("res://resources/upgrades/gem_chance.tres")
-const GEM_PAYOUT_UPGRADE: UpgradeData = preload("res://resources/upgrades/gem_payout.tres")
-const BOUNTY_PAYOUT_UPGRADE: UpgradeData = preload("res://resources/upgrades/bounty_payout.tres")
-#perks and upgrades replaced in the Metal and Gem rework (and Tithe II and III, now Coffers ranks): old saves move
-#to the new ones, and an old perk file still in the project is skipped (with a warning) instead of showing up twice
-const RENAMED_SKILLS: Dictionary[StringName, StringName] = {
-	&"copper_cubes": &"metal_cubes", &"silver_cubes": &"gem_cubes", &"gold_cubes": &"motherlode",
-	&"gold_plating": &"transmutation", &"copper_bursts": &"midas_touch", &"silver_bursts": &"polishing",
-	&"gold_explode": &"prismatic_blast", &"tithe_ii": &"coffers", &"tithe_iii": &"coffers", &"gem_bursts": &"polishing",
-	&"metal_bursts": &"midas_touch",
-}
-#perks taken out of the game, with their Core Shard cost: a save that owns one gets it back (half Red, half Yellow:
-#Prismatic Blast was a Militant/Economic bridge), and an old perk file still in the project is skipped
-const REMOVED_SKILLS: Dictionary[StringName, int] = {&"prismatic_blast": 3}
-const RENAMED_UPGRADES: Dictionary[StringName, StringName] = {
-	&"gold_cube_chance": &"metal_chance", &"gold_cube_payout": &"metal_payout",
-}
 #endregion
 
 #region - CONSTS: EXPLOSIVE CUBES
@@ -280,7 +217,7 @@ var metal_chance_mult: float = 1.0
 var gem_chance_mult: float = 1.0
 var metal_payout_bonus: float = 0.0
 var gem_payout_bonus: float = 0.0
-var bounty_mult: float = BOUNTY_MULT
+var bounty_mult: float = RareCubes.BOUNTY_MULT
 var burn_dps_fraction: float = BASE_BURN_DPS_FRACTION
 var burn_duration: float = BASE_BURN_DURATION
 var burn_spread_chance: float = BASE_BURN_SPREAD_CHANCE
@@ -321,11 +258,11 @@ func recalc_stats() -> void:
 	drone_damage_mult = minf(BASE_DRONE_DAMAGE_MULT + get_level(DRONE_DAMAGE_UPGRADE) * DRONE_DAMAGE_UPGRADE.effect_per_level, MAX_DRONE_DAMAGE_MULT)
 	drone_click_interval = BASE_DRONE_CLICK_INTERVAL / (1.0 + get_level(DRONE_SPEED_UPGRADE) * DRONE_SPEED_UPGRADE.effect_per_level)
 
-	metal_chance_mult = 1.0 + get_level(METAL_CHANCE_UPGRADE) * METAL_CHANCE_UPGRADE.effect_per_level
-	gem_chance_mult = 1.0 + get_level(GEM_CHANCE_UPGRADE) * GEM_CHANCE_UPGRADE.effect_per_level
-	metal_payout_bonus = get_level(METAL_PAYOUT_UPGRADE) * METAL_PAYOUT_UPGRADE.effect_per_level
-	gem_payout_bonus = get_level(GEM_PAYOUT_UPGRADE) * GEM_PAYOUT_UPGRADE.effect_per_level
-	bounty_mult = BOUNTY_MULT + get_level(BOUNTY_PAYOUT_UPGRADE) * BOUNTY_PAYOUT_UPGRADE.effect_per_level
+	metal_chance_mult = 1.0 + get_level(RareCubes.METAL_CHANCE_UPGRADE) * RareCubes.METAL_CHANCE_UPGRADE.effect_per_level
+	gem_chance_mult = 1.0 + get_level(RareCubes.GEM_CHANCE_UPGRADE) * RareCubes.GEM_CHANCE_UPGRADE.effect_per_level
+	metal_payout_bonus = get_level(RareCubes.METAL_PAYOUT_UPGRADE) * RareCubes.METAL_PAYOUT_UPGRADE.effect_per_level
+	gem_payout_bonus = get_level(RareCubes.GEM_PAYOUT_UPGRADE) * RareCubes.GEM_PAYOUT_UPGRADE.effect_per_level
+	bounty_mult = RareCubes.BOUNTY_MULT + get_level(RareCubes.BOUNTY_PAYOUT_UPGRADE) * RareCubes.BOUNTY_PAYOUT_UPGRADE.effect_per_level
 
 	burn_dps_fraction = BASE_BURN_DPS_FRACTION + get_level(BURN_DAMAGE_UPGRADE) * BURN_DAMAGE_UPGRADE.effect_per_level
 	burn_duration = BASE_BURN_DURATION + get_level(BURN_TIME_UPGRADE) * BURN_TIME_UPGRADE.effect_per_level
@@ -355,11 +292,11 @@ func get_zealotry_mult() -> float:
 
 func get_credit_mult() -> float:
 	#everything that scales all credits earned, offline included
-	var mult := get_radiation_mult()
-	if has_skill(APPRAISAL_SKILL):
-		mult *= APPRAISAL_MULT
-	if has_skill(SPOILS_OF_WAR_SKILL):
-		mult *= 1.0 + SPOILS_PER_DRONE * Drones.get_total()
+	var mult := get_radiation_mult() * Achievements.get_credit_mult()
+	if has_skill(RareCubes.APPRAISAL_SKILL):
+		mult *= RareCubes.APPRAISAL_MULT
+	if has_skill(RareCubes.SPOILS_OF_WAR_SKILL):
+		mult *= 1.0 + RareCubes.SPOILS_PER_DRONE * Drones.get_total()
 	return mult * (1.0 + get_dormant_bonus(CoreShards.Kind.YELLOW))
 
 func get_dormant_bonus(kind: CoreShards.Kind) -> float:
@@ -383,6 +320,7 @@ func add_credits(amount: float, track: bool = true) -> float:
 	#track is false for lump sums (offline earnings), so they don't spike the Stats panel's credits per second
 	var earned := amount * get_credit_mult() * DEBUG_CREDITS_MULT
 	credits += earned
+	Achievements.add(Achievements.CREDITS_EARNED, earned)
 	if track:
 		LiveStats.credits.add(earned)
 	credits_dirty = true
@@ -561,10 +499,10 @@ func load_skill_catalog() -> void:
 		var skill := load(SKILLS_DIR + file_name) as SkillNodeData
 		if skill == null:
 			continue
-		if RENAMED_SKILLS.has(skill.id):
-			push_warning("%s is an old perk file, replaced by %s. Delete it from %s" % [file_name, RENAMED_SKILLS[skill.id], SKILLS_DIR])
+		if GameSave.RENAMED_SKILLS.has(skill.id):
+			push_warning("%s is an old perk file, replaced by %s. Delete it from %s" % [file_name, GameSave.RENAMED_SKILLS[skill.id], SKILLS_DIR])
 			continue
-		if REMOVED_SKILLS.has(skill.id):
+		if GameSave.REMOVED_SKILLS.has(skill.id):
 			push_warning("%s is a perk that was taken out of the game. Delete it from %s" % [file_name, SKILLS_DIR])
 			continue
 		if skills_by_id.has(skill.id):
@@ -616,92 +554,6 @@ func try_buy_skill(skill: SkillNodeData, first_part: int = -1) -> bool:
 	return true
 #endregion
 
-#region - METAL & GEM CUBES
-func is_metal(cube_type: CubeTypeData) -> bool:
-	return cube_type != null and cube_type.family == CubeTypeData.Family.METAL
-
-func is_gem(cube_type: CubeTypeData) -> bool:
-	return cube_type != null and cube_type.family == CubeTypeData.Family.GEM
-
-func is_rare(cube_type: CubeTypeData) -> bool:
-	return is_metal(cube_type) or is_gem(cube_type)
-
-func get_unlocked_tiers(skill: SkillNodeData, tiers: Array[CubeTypeData], tier_upgrade: UpgradeData) -> Array[CubeTypeData]:
-	#the perk unlocks the lowest tier, and each level of its tier upgrade adds the next one
-	if not has_skill(skill):
-		return []
-	return tiers.slice(0, mini(1 + get_level(tier_upgrade), tiers.size()))
-
-func get_unlocked_metals() -> Array[CubeTypeData]:
-	return get_unlocked_tiers(METAL_SKILL, METAL_TIERS, METAL_TIER_UPGRADE)
-
-func get_unlocked_gems() -> Array[CubeTypeData]:
-	return get_unlocked_tiers(GEM_SKILL, GEM_TIERS, GEM_TIER_UPGRADE)
-
-func get_midas_chance() -> float:
-	var rank := get_skill_rank(MIDAS_TOUCH_SKILL)
-	return MIDAS_CHANCES[mini(rank, MIDAS_CHANCES.size()) - 1] if rank > 0 else 0.0
-
-func get_rollable_rare_types() -> Array[CubeTypeData]:
-	#the rare cubes a new cube can turn out as, rarest first: unlocked gems, then unlocked metals
-	var types: Array[CubeTypeData] = []
-	types.append_array(get_unlocked_metals())
-	types.append_array(get_unlocked_gems())
-	types.reverse()
-	return types
-
-func get_motherlode_types() -> Array[CubeTypeData]:
-	#Gold, Iridium and the gems, if unlocked. Kept without them (through Reliquary), Motherlode falls back
-	#to whatever metals you have, so it always does something when you have any rare cube
-	var types: Array[CubeTypeData] = []
-	var unlocked := get_rollable_rare_types()
-	for cube_type in MOTHERLODE_TYPES:
-		if cube_type in unlocked:
-			types.append(cube_type)
-	return types if not types.is_empty() else unlocked
-
-func get_rare_chance(cube_type: CubeTypeData) -> float:
-	#how likely a new cube is to be this type: its base chance, times Metal or Gem Chance, times Prospecting
-	var mult := metal_chance_mult if is_metal(cube_type) else gem_chance_mult
-	if has_skill(PROSPECTING_SKILL):
-		mult *= PROSPECTING_MULT
-	return cube_type.base_chance * mult
-
-func pick_weighted_type(types: Array[CubeTypeData]) -> CubeTypeData:
-	#one of these types at random, weighted by their base chances (so Amethyst is 8x as likely as Diamond).
-	#null if the list is empty
-	if types.is_empty():
-		return null
-	var total := 0.0
-	for cube_type in types:
-		total += cube_type.base_chance
-	var roll := randf() * total
-	for cube_type in types:
-		roll -= cube_type.base_chance
-		if roll < 0.0:
-			return cube_type
-	return types.back()
-
-func get_type_hp_mult(cube_type: CubeTypeData) -> float:
-	#Smelting: metal and gem cubes are easier to break
-	if is_rare(cube_type) and has_skill(SMELTING_SKILL):
-		return cube_type.hp_mult * SMELTING_HP_MULT
-	return cube_type.hp_mult
-
-func get_rare_payout_mult(cube_type: CubeTypeData) -> float:
-	#Metal Payout and Gem Payout
-	if is_metal(cube_type):
-		return 1.0 + metal_payout_bonus
-	if is_gem(cube_type):
-		return 1.0 + gem_payout_bonus
-	return 1.0
-
-func get_core_type() -> CubeTypeData:
-	#Golden Core: the core's type, a step up the ladder per rank (Copper to Diamond); null without it
-	var rank := mini(get_skill_rank(GOLDEN_CORE_SKILL), CUBE_LADDER.size())
-	return CUBE_LADDER[rank - 1] if rank > 0 else null
-#endregion
-
 #region - RUN LOOP
 func get_max_grid_size() -> int:
 	return run_number * 2 + 1
@@ -725,6 +577,7 @@ func complete_run() -> void:
 	var earned := CoreShards.sum(mix)
 	cycle_shards_earned += earned
 	choice_seed = randi()
+	Achievements.add(Achievements.CORES)
 	core_shards_changed.emit(CoreShards.get_total())
 	run_completed.emit(earned)
 
@@ -751,249 +604,3 @@ func set_grid_progress(size: int, layer: int) -> void:
 	current_layer = layer
 #endregion
 
-#region - COLLAPSE
-func can_collapse() -> bool:
-	return run_waiting and run_number >= COLLAPSE_MIN_RUN
-
-func get_collapse_reward() -> int:
-	var reward := sqrt(float(cycle_shards_earned))
-	if has_skill(HALLOWED_RADIATION_SKILL):
-		reward *= HALLOWED_RADIATION_MULT
-	return floori(reward)
-
-func get_kept_perks() -> Array[SkillNodeData]:
-	#owned perks that survive a Collapse on their own (Religious and Religious + Militant bridges)
-	var kept: Array[SkillNodeData] = []
-	for skill in all_skills:
-		if skill.is_kept_through_collapse() and has_skill(skill):
-			kept.append(skill)
-	return kept
-
-func get_base_kept_ids() -> Array[StringName]:
-	#what a Collapse keeps before any Reliquary: Religious and bridge perks, and Clicker Drone with Faithful Drones
-	var kept: Array[StringName] = []
-	for skill in get_kept_perks():
-		kept.append(skill.id)
-	if has_skill(FAITHFUL_DRONES_SKILL) and not kept.has(CLICKER_DRONE_SKILL.id):
-		kept.append(CLICKER_DRONE_SKILL.id)
-	return kept
-
-func get_reliquary_options(reliquary: int, kept: Array[StringName]) -> Array[SkillNodeData]:
-	#owned Militant or Economic perks within this Reliquary's tiers that aren't kept already
-	#(by the base perks or the Reliquaries below it). Their prerequisites don't need to be kept
-	var options: Array[SkillNodeData] = []
-	var tiers := RELIQUARY_TIERS[reliquary]
-	for skill in all_skills:
-		if skill.tier < tiers.x or skill.tier > tiers.y:
-			continue
-		if skill.is_bridge() or skill.is_kept_through_collapse() or not has_skill(skill):
-			continue
-		if kept.has(skill.id):
-			continue
-		options.append(skill)
-	return options
-
-func get_kept_credit_fraction() -> float:
-	#the share of credits a Collapse keeps: Coffers at its current rank plus Dormant Shards' Purple, at most all of them
-	var fraction := get_dormant_bonus(CoreShards.Kind.PURPLE)
-	var rank := get_skill_rank(COFFERS_SKILL)
-	if rank > 0:
-		fraction += COFFERS_FRACTIONS[mini(rank, COFFERS_FRACTIONS.size()) - 1]
-	return minf(fraction, 1.0)
-
-func get_kept_credits() -> float:
-	#the credits a Collapse keeps (Coffers and Dormant Shards)
-	return credits * get_kept_credit_fraction()
-
-func collapse(reliquary_picks: Array[StringName] = []) -> void:
-	if not can_collapse():
-		return
-	#work out everything that stays before anything is reset
-	var kept_skills := get_base_kept_ids()
-	#reliquary_picks holds one perk id per Reliquary, lowest first; each is checked against what's kept below it
-	for i in mini(RELIQUARY_SKILLS.size(), reliquary_picks.size()):
-		if not has_skill(RELIQUARY_SKILLS[i]):
-			continue
-		for skill in get_reliquary_options(i, kept_skills):
-			if skill.id == reliquary_picks[i]:
-				kept_skills.append(skill.id)
-				break
-	var kept_credits := get_kept_credits()
-	var kept_drones := Drones.get_kept_counts(kept_skills)
-
-	var reward := get_collapse_reward()
-	radiation += reward
-	lifetime_radiation += reward
-	collapse_count += 1
-
-	credits = kept_credits
-	core_shards = [0, 0, 0]
-	cycle_shards_earned = 0
-	upgrade_levels.clear()
-	drone_counts = kept_drones
-	free_drone_sold = false
-	unlocked_skills = kept_skills
-	#ranks only stay for the perks that stay
-	for id in skill_ranks.keys():
-		if id not in kept_skills:
-			skill_ranks.erase(id)
-	run_number = 1
-	if has_skill(PILGRIMAGE_SKILL):
-		#Pilgrimage skips the first runs, but still pays their Core Shards
-		for run in range(1, PILGRIMAGE_START_RUN):
-			CoreShards.add(CoreShards.get_mix(run, CoreShards.get_random_lean(), randi()))
-		cycle_shards_earned = CoreShards.get_total()
-		run_number = PILGRIMAGE_START_RUN
-	#you stay in the galaxy to spend the new Radiation; Continue then offers black holes for the
-	#first run, which is played as if abandoned (run_number doesn't go up)
-	choice_seed = randi()
-	run_waiting = true
-	run_abandoned = true
-	current_grid_size = 0
-	current_layer = -1
-	recalc_stats()
-
-	credits_changed.emit(credits)
-	core_shards_changed.emit(CoreShards.get_total())
-	radiation_changed.emit(radiation)
-	upgrades_changed.emit()
-	skills_changed.emit()
-	collapsed.emit()
-#endregion
-
-#region - SAVE DATA
-func to_save_data() -> Dictionary:
-	return {
-		"credits": credits,
-		"core_shards": core_shards,
-		"run_lean": run_lean,
-		"run_seed": run_seed,
-		"choice_seed": choice_seed,
-		"run_number": run_number,
-		"run_waiting": run_waiting,
-		"run_abandoned": run_abandoned,
-		"collapse_count": collapse_count,
-		"radiation": radiation,
-		"lifetime_radiation": lifetime_radiation,
-		"cycle_shards_earned": cycle_shards_earned,
-		"upgrade_levels": upgrade_levels,
-		"drone_counts": drone_counts,
-		"free_drone_sold": free_drone_sold,
-		"cap_raises": cap_raises,
-		"radiation_perks": radiation_perk_levels,
-		"bulk_amount": bulk_amount,
-		"unlocked_skills": unlocked_skills,
-		"skill_ranks": skill_ranks,
-		"stats_open": stats_open,
-		"stats_closed_sections": stats_closed_sections,
-		"reliquary_memory": reliquary_memory,
-		"current_grid_size": current_grid_size,
-		"current_layer": current_layer,
-	}
-
-func load_save_data(data: Dictionary) -> void:
-	# Saves from before the Credits rename stored credits as "gold".
-	credits = float(data.get("credits", data.get("gold", 0.0)))
-	core_shards = CoreShards.from_save(data.get("core_shards", 0))
-	run_lean = int(data.get("run_lean", CoreShards.get_random_lean())) as CoreShards.Kind
-	run_seed = int(data.get("run_seed", randi()))
-	choice_seed = int(data.get("choice_seed", randi()))
-	run_number = int(data.get("run_number", 1))
-	run_waiting = bool(data.get("run_waiting", false))
-	run_abandoned = bool(data.get("run_abandoned", false))
-	collapse_count = int(data.get("collapse_count", 0))
-	radiation = int(data.get("radiation", 0))
-	# Saves from before Radiation could be spent: everything earned is still unspent.
-	lifetime_radiation = int(data.get("lifetime_radiation", radiation))
-	# Saves from before Collapse existed: assume every run so far paid its shards (1 + 2 + ... + run).
-	@warning_ignore("integer_division")
-	var shards_so_far := run_number * (run_number + 1) / 2
-	cycle_shards_earned = int(data.get("cycle_shards_earned", shards_so_far))
-
-	# Saves from before the Metal and Gem rework: renamed upgrades and perks move to their new ids.
-	upgrade_levels.clear()
-	var levels: Dictionary = data.get("upgrade_levels", {})
-	for id in levels:
-		upgrade_levels[RENAMED_UPGRADES.get(StringName(id), StringName(id))] = int(levels[id])
-
-	# Saves from before drone types bought drones as a shop upgrade: they're all Basic Drones now.
-	drone_counts.clear()
-	var drones: Dictionary = data.get("drone_counts", {Drones.BASIC.id: upgrade_levels.get(BUY_DRONE_UPGRADE.id, 0)})
-	for id in drones:
-		drone_counts[StringName(id)] = int(drones[id])
-	upgrade_levels.erase(BUY_DRONE_UPGRADE.id)
-	free_drone_sold = bool(data.get("free_drone_sold", false))
-
-	cap_raises.clear()
-	var raises: Dictionary = data.get("cap_raises", {})
-	for id in raises:
-		cap_raises[RENAMED_UPGRADES.get(StringName(id), StringName(id))] = int(raises[id])
-
-	radiation_perk_levels.clear()
-	var perks: Dictionary = data.get("radiation_perks", {})
-	for id in perks:
-		radiation_perk_levels[StringName(id)] = int(perks[id])
-	bulk_amount = int(data.get("bulk_amount", 1))
-	if bulk_amount not in BULK_AMOUNTS:
-		bulk_amount = 1
-
-	unlocked_skills.clear()
-	skill_ranks.clear()
-	var ranks: Dictionary = data.get("skill_ranks", {})
-	for id in ranks:
-		skill_ranks[StringName(id)] = int(ranks[id])
-	# Saves from before Coffers (they have no skill ranks): Tithe I-III become Coffers ranks 1-3,
-	# and "tithe" is now the passive-income perk, so it can't be read as an id there.
-	var from_before_coffers := not data.has("skill_ranks")
-	var old_tithe_rank := 0
-	for id in data.get("unlocked_skills", []):
-		var skill_id := StringName(id)
-		if from_before_coffers and skill_id in OLD_TITHE_IDS:
-			old_tithe_rank = maxi(old_tithe_rank, OLD_TITHE_IDS.find(skill_id) + 1)
-			continue
-		skill_id = RENAMED_SKILLS.get(skill_id, skill_id)
-		if REMOVED_SKILLS.has(skill_id):
-			refund_removed_skill(skill_id)
-		elif skill_id not in unlocked_skills:
-			unlocked_skills.append(skill_id)
-	if old_tithe_rank > 0:
-		unlocked_skills.append(COFFERS_SKILL.id)
-		skill_ranks[COFFERS_SKILL.id] = old_tithe_rank
-	# Saves from before Crusading Swarm: the old Eternal Swarm now sits on top of it, so grant it too.
-	if has_skill(ETERNAL_SWARM_SKILL) and not has_skill(CRUSADING_SWARM_SKILL):
-		unlocked_skills.append(CRUSADING_SWARM_SKILL.id)
-	# Saves from before Golden Core had ranks: its old 4 shards buy ranks 1 and 2 (a Silver core).
-	if has_skill(GOLDEN_CORE_SKILL) and not skill_ranks.has(GOLDEN_CORE_SKILL.id):
-		skill_ranks[GOLDEN_CORE_SKILL.id] = 2
-
-	stats_open = bool(data.get("stats_open", true))
-	stats_closed_sections.clear()
-	for section in data.get("stats_closed_sections", []):
-		stats_closed_sections.append(str(section))
-	reliquary_memory.clear()
-	for id in data.get("reliquary_memory", []):
-		reliquary_memory.append(RENAMED_SKILLS.get(StringName(str(id)), StringName(str(id))))
-
-	current_grid_size = int(data.get("current_grid_size", 0))
-	current_layer = int(data.get("current_layer", -1))
-
-	# Offline time always counts as Auto-Continue: a run left waiting starts the next one.
-	if run_waiting:
-		if not run_abandoned:
-			run_number += 1
-		choose_black_hole(-1)
-		run_waiting = false
-		run_abandoned = false
-		current_grid_size = 0
-		current_layer = -1
-
-	resume_pending = current_grid_size > 0
-	recalc_stats()
-
-func refund_removed_skill(skill_id: StringName) -> void:
-	#a save that owns a perk taken out of the game gets its Core Shards back, half in Red and half in Yellow
-	var cost: int = REMOVED_SKILLS[skill_id]
-	core_shards[CoreShards.Kind.RED] += ceili(cost / 2.0)
-	core_shards[CoreShards.Kind.YELLOW] += floori(cost / 2.0)
-	skill_ranks.erase(skill_id)
-#endregion

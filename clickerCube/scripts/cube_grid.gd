@@ -302,7 +302,7 @@ func spawn_cube(grid_pos: Vector3i, cube_layer: int, depth: int) -> void:
 	cells[grid_pos] = cube
 	if cube_layer == 0:
 		#Golden Core: the core counts as its rank's type for HP and credits, but still looks like a black hole
-		var core_type := GameState.get_core_type()
+		var core_type := RareCubes.get_core_type()
 		if core_type:
 			apply_cube_type(cube, core_type)
 	else:
@@ -375,7 +375,7 @@ func get_layer_average_value() -> float:
 
 func get_type_value_mult(cube_type: CubeTypeData) -> float:
 	#a cube of this type's worth next to a plain one: its credits, and Metal or Gem Payout
-	return cube_type.credit_mult * GameState.get_rare_payout_mult(cube_type)
+	return cube_type.credit_mult * RareCubes.get_rare_payout_mult(cube_type)
 
 func get_tithe_per_second() -> float:
 	#what Tithe pays each second (before credit bonuses): nothing between runs, when no layer is up
@@ -411,7 +411,7 @@ func roll_cube_type(cube: Cube) -> void:
 func apply_cube_type(cube: Cube, cube_type: CubeTypeData) -> void:
 	var old_max := cube.max_hp
 	cube.cube_type = cube_type
-	cube.max_hp *= GameState.get_type_hp_mult(cube_type)
+	cube.max_hp *= RareCubes.get_type_hp_mult(cube_type)
 	cube.cur_hp = cube.max_hp
 	cube.credit_reward *= cube_type.credit_mult
 	var extra := cube.max_hp - old_max
@@ -431,7 +431,7 @@ func change_cube_type(cube: Cube, cube_type: CubeTypeData, squash: bool = true) 
 	work.count_cube(cube, -1)
 	cube.cube_type = cube_type
 	work.count_cube(cube, 1)
-	cube.max_hp = get_cube_hp(depth) * (GameState.get_type_hp_mult(cube_type) if cube_type else 1.0)
+	cube.max_hp = get_cube_hp(depth) * (RareCubes.get_type_hp_mult(cube_type) if cube_type else 1.0)
 	cube.cur_hp = cube.max_hp * old_hp / old_max
 	cube.credit_reward = get_cube_credits(depth) * (cube_type.credit_mult if cube_type else 1.0)
 	total_hp += cube.cur_hp - old_hp
@@ -446,32 +446,32 @@ func change_cube_type(cube: Cube, cube_type: CubeTypeData, squash: bool = true) 
 
 func apply_motherlode(layer: int) -> void:
 	#Motherlode: the last cube left in a layer turns into an unlocked Gold, Iridium or Gem Cube, unless it already is one
-	if layer <= 0 or not GameState.has_skill(GameState.MOTHERLODE_SKILL):
+	if layer <= 0 or not GameState.has_skill(RareCubes.MOTHERLODE_SKILL):
 		return
 	var shell: Array = shells[layer]
 	if shell.size() != 1:
 		return
 	var last: Cube = shell[0]
-	var types := GameState.get_motherlode_types()
+	var types := RareCubes.get_motherlode_types()
 	if types.is_empty() or last.cube_type in types:
 		return
-	change_cube_type(last, GameState.pick_weighted_type(types))
+	change_cube_type(last, RareCubes.pick_weighted_type(types))
 
 func get_cube_value(cube: Cube) -> float:
 	var value := get_base_value(cube)
-	if GameState.has_skill(GameState.BOUNTY_SKILL) and is_last_in_layer(cube):
+	if GameState.has_skill(RareCubes.BOUNTY_SKILL) and is_last_in_layer(cube):
 		value *= GameState.bounty_mult
 	if GameState.has_skill(GameState.SCORCHED_EARTH_SKILL) and fires.is_burning(cube):
 		value *= GameState.SCORCHED_EARTH_MULT
 	if cube.is_polished():
-		value *= GameState.POLISHED_CREDITS_MULT
+		value *= RareCubes.POLISHED_CREDITS_MULT
 	if cube.layer == 0:
 		value *= 1.0 + work.get_core_appraisal()
 	return value
 
 func get_base_value(cube: Cube) -> float:
 	#its credits with its type's payouts, before Bounty, Scorched Earth and Polishing
-	return cube.credit_reward * GameState.get_rare_payout_mult(cube.cube_type)
+	return cube.credit_reward * RareCubes.get_rare_payout_mult(cube.cube_type)
 
 func is_last_in_layer(cube: Cube) -> bool:
 	#Bounty: the last cube left in its layer
@@ -499,6 +499,7 @@ func _on_cube_broken(_credit_reward: float, cube: Cube) -> void:
 	take_from_exposed(cube)
 	expose_under(cube)
 	culling.reveal_around(cube.grid_pos)
+	Achievements.note_broken(cube.cube_type)
 	if GridBlasts.explodes(cube):
 		blasts.add(cube)
 	apply_motherlode(cube.layer)
@@ -515,6 +516,7 @@ func _on_cube_broken(_credit_reward: float, cube: Cube) -> void:
 	if active_layer < 0:
 		total_hp = 0.0
 		hp_dirty = true
+		Achievements.note_max(Achievements.GRID_CLEARED, grid_size)
 		if grid_size >= GameState.get_max_grid_size():
 			pay_pending_credits()
 			GameState.complete_run()
@@ -617,15 +619,15 @@ func is_open_since(cube: Cube, frame: int) -> bool:
 
 func get_splash_midas_chance() -> float:
 	#Midas' Reach: the chance each Metal Cube a click's splash hits goes up a metal
-	return GameState.get_midas_chance() if GameState.has_skill(MIDAS_REACH_SKILL) else 0.0
+	return RareCubes.get_midas_chance() if GameState.has_skill(MIDAS_REACH_SKILL) else 0.0
 
 func try_midas(cube: Cube) -> bool:
 	#Midas Touch: a Metal Cube turns into the next metal up, keeping its share of HP. Iridium is the top, and the
 	#core is left to Golden Core. True if it went up
-	var step := GameState.METAL_TIERS.find(cube.cube_type) + 1
-	if step <= 0 or step >= GameState.METAL_TIERS.size() or cube.is_black_hole or cube.is_locked or cube.is_broken:
+	var step := RareCubes.METAL_TIERS.find(cube.cube_type) + 1
+	if step <= 0 or step >= RareCubes.METAL_TIERS.size() or cube.is_black_hole or cube.is_locked or cube.is_broken:
 		return false
-	change_cube_type(cube, GameState.METAL_TIERS[step])
+	change_cube_type(cube, RareCubes.METAL_TIERS[step])
 	midas_raised.emit(cube)
 	return true
 #endregion

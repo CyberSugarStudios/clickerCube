@@ -1,0 +1,98 @@
+[gd_scene format=3 uid="uid://brrqfgwa42y2u"]
+
+[ext_resource type="Script" uid="uid://b2galuyiy2mp6" path="res://scripts/ui/achievements_panel.gd" id="1_achpn"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_achpn"]
+bg_color = Color(0.04, 0.03, 0.08, 0.96)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 0.8, 0.3, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+shadow_color = Color(1, 0.75, 0.2, 0.2)
+shadow_size = 20
+
+[node name="AchievementsPanel" type="Control" unique_id=1873402291]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_achpn")
+
+[node name="Dim" type="ColorRect" parent="." unique_id=604118835]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.75)
+
+[node name="Panel" type="PanelContainer" parent="." unique_id=1129475570]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -440.0
+offset_top = -300.0
+offset_right = 440.0
+offset_bottom = 300.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_achpn")
+
+[node name="Margin" type="MarginContainer" parent="Panel" unique_id=377614212]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 20
+
+[node name="Layout" type="VBoxContainer" parent="Panel/Margin" unique_id=1685229903]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Header" type="HBoxContainer" parent="Panel/Margin/Layout" unique_id=920745126]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Panel/Margin/Layout/Header" unique_id=1559081177]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 26
+text = "Achievements"
+
+[node name="SummaryLabel" type="Label" parent="Panel/Margin/Layout/Header" unique_id=246910393]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Achievements are kept through every Collapse and the Big Bang. Each one adds to every credit you earn."
+mouse_filter = 1
+text = "0 / 0 unlocked"
+
+[node name="Scroll" type="ScrollContainer" parent="Panel/Margin/Layout" unique_id=1980310624]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="List" type="VBoxContainer" parent="Panel/Margin/Layout/Scroll" unique_id=693771465]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="BottomRow" type="HBoxContainer" parent="Panel/Margin/Layout" unique_id=1415566790]
+layout_mode = 2
+alignment = 2
+
+[node name="CloseButton" type="Button" parent="Panel/Margin/Layout/BottomRow" unique_id=1046302751]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+text = "Close"

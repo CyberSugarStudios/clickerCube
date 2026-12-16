@@ -165,13 +165,13 @@ func _exit_tree() -> void:
 	flames.clear()
 
 func _process(delta: float) -> void:
-	if drone_type.martyr and process_zealot(delta):
+	if drone_type.martyr and ZealotDive.process_zealot(self, delta):
 		return
 	if drone_type.attack_style == DroneTypeData.AttackStyle.FLAME:
-		process_flame(delta)
+		DroneFlames.process_flame(self, delta)
 		return
 	var merchant := drone_type.attack_style == DroneTypeData.AttackStyle.TRANSMUTE
-	if not is_valid_cube(target) or (merchant and needs_new_cube()):
+	if not is_valid_cube(target) or (merchant and MerchantWork.needs_new_cube(self)):
 		pick_target()
 
 	var in_range := false
@@ -188,7 +188,7 @@ func _process(delta: float) -> void:
 			in_range = dir.angle_to(perch) < attack_range
 		apply_separation(delta)
 		if merchant and target:
-			in_range = keep_over(perch)
+			in_range = MerchantWork.keep_over(self, perch)
 	place_body(on_core, target.global_position if target else grid.global_position, delta)
 
 	#Beam drones attack once their tether has latched on (Merchants start turning their cubes); Capsule drones
@@ -197,7 +197,7 @@ func _process(delta: float) -> void:
 	if beam_drone:
 		update_tethers(in_range, delta)
 	if merchant:
-		transmute(delta if in_range and tether_reveal >= 1.0 else 0.0)
+		MerchantWork.transmute(self, delta if in_range and tether_reveal >= 1.0 else 0.0)
 	elif in_range and (tether_reveal >= 1.0 or not beam_drone):
 		tick_click(delta)
 	elif drone_type.attacks_in_flight:
@@ -229,7 +229,7 @@ func pick_target() -> void:
 				target = null
 			return
 		target = picked
-		target_step = get_ladder_step(target) if target else 0
+		target_step = MerchantWork.get_ladder_step(target) if target else 0
 		if target and not is_core(target):
 			work_pos = target.grid_pos
 			work_layer = target.layer
@@ -376,7 +376,7 @@ func has_invalid_beam_target() -> bool:
 		var cube: Variant = beam_targets[i]
 		if not is_valid_cube(cube):
 			return true
-		if merchant and (not can_transmute(cube) or not is_work_step(cube)):
+		if merchant and (not MerchantWork.can_transmute(self, cube) or not MerchantWork.is_work_step(self, cube)):
 			return true
 	return false
 
@@ -415,164 +415,6 @@ static func get_open_normal(cube: Cube) -> Vector3:
 		if absi(pos[axis]) == cube.layer:
 			normal[axis] = signi(pos[axis])
 	return normal.normalized()
-#endregion
-
-#region - FLAMETHROWER
-func process_flame(delta: float) -> void:
-	#Flame drones: while there are cubes to light, strafing runs over them one after another; once everything
-	#burns (or the core is all that's left), they hover over one cube and flame it nonstop. Either way the
-	#flame does damage the whole time it's on a cube
-	if not sweeping and (run == null or not run.has_live_cube()):
-		set_run(StrafeRuns.plan(self, Drones.get_strafe_length(), Drones.get_tether_count()))
-	if run:
-		strafe(delta)
-	else:
-		hold_fire(delta)
-	tick_flame(delta)
-
-func set_run(new_run: StrafeRuns.Run) -> void:
-	run = new_run
-	run_cubes.clear()
-	if run:
-		run_cubes = run.get_cubes()
-	sweep_progress = 0.0
-	beam_targets.clear()
-
-func strafe(delta: float) -> void:
-	#fly to the start of the run, then sweep along it with the flame on, burning each band of cubes (one per
-	#stream) as the drone passes over it. A new run starts as soon as the drone gets to it
-	locked_on_core = false
-	var count := run.path.size()
-	if sweeping:
-		sweep_progress = minf(sweep_progress + delta / sweep_time, 1.0)
-		var point := run.get_point(sweep_progress * count)
-		ease_radius(point.length() + strafe_height, delta)
-		dir = point.normalized()
-	else:
-		var start := run.get_point(0.0)
-		#far runs are flown to at orbit height, clearing the layer's edges; near ones drop down to strafe
-		var far := dir.angle_to(start.normalized()) > strafe_climb_angle
-		ease_radius(get_orbit_radius() if far else start.length() + strafe_height, delta)
-		move_toward_dir(start.normalized(), delta, 0.0)
-		if dir.angle_to(start.normalized()) < strafe_start_angle and is_clear_of(start):
-			sweeping = true
-			sweep_time = strafe_time_per_cube * count
-	#the band under the flame now; by index, so a freed cube goes straight to is_live
-	var along := sweep_progress * count
-	var under := clampi(floori(along), 0, count - 1)
-	var current: Variant = run.path[under]
-	target = null
-	if is_live(current):
-		target = current
-	var to_world := get_parent() as Node3D
-	place_body(false, to_world.to_global(run.get_point(along)), delta)
-	var finished := sweeping and sweep_progress >= 1.0
-	var aims: Array[Vector3] = []
-	if sweeping and not finished:
-		for offset in run.band_offsets[under]:
-			aims.append(to_world.to_global(run.get_side_point(along, offset)))
-		for cube: Variant in run.bands[under]:
-			flame_on(cube, delta)
-	set_flames(aims)
-	if finished:
-		sweeping = false
-		set_run(null)
-
-func hold_fire(delta: float) -> void:
-	#nothing to light: hover over one cube (the nearest no other drone is on) and flame it nonstop, with a
-	#stream per tether on it and the cubes touching it
-	if not is_valid_cube(target):
-		target = pick_nearest()
-	if target == null:
-		#the grid is empty or being rebuilt: wait at orbit height
-		set_flames([])
-		beam_targets.clear()
-		ease_radius(get_orbit_radius(), delta)
-		place_body(false, grid.global_position, delta)
-		return
-	var on_core := is_core(target)
-	var in_range := true
-	if on_core:
-		hold_core_slot(delta)
-	else:
-		locked_on_core = false
-		ease_radius(target.position.length() + strafe_height, delta)
-		var hover := get_hover_dir(target)
-		move_toward_dir(hover, delta, settle_angle)
-		in_range = dir.angle_to(hover) < attack_range and is_clear_of(target.position)
-		apply_separation(delta)
-	var count := Drones.get_tether_count()
-	if not in_range:
-		beam_targets.clear()
-	elif beam_targets.size() != count or has_invalid_beam_target() or beam_targets[0] != target:
-		beam_targets = pick_beam_targets(count)
-	place_body(on_core, get_beam_end(target), delta)
-	var aims: Array[Vector3] = []
-	for cube in beam_targets:
-		aims.append(get_beam_end(cube))
-		flame_on(cube, delta)
-	set_flames(aims)
-
-func flame_on(cube: Variant, delta: float) -> void:
-	#a cube under a stream: it catches fire as the flame reaches it (at the type's share of a click's burn),
-	#and builds up the stream's damage for as long as it stays in the flame
-	if not is_live(cube):
-		return
-	if not flame_damage.has(cube):
-		flame_damage[cube] = 0.0
-		if not grid.fires.is_burning(cube):
-			lit_by_flame[cube] = true
-		grid.fires.burn_from_hit(cube, Drones.get_damage(drone_type), drone_type.burn_mult)
-	flame_damage[cube] += Drones.get_flame_dps(drone_type) * delta
-
-func tick_flame(delta: float) -> void:
-	#every burn tick, each cube that was in a flame takes what it built up. With Mercenary Contracts it can crit,
-	#unless the flame only just set it on fire. One number shows the total, at the cube flamed last. Cubes still
-	#in the flame catch fire again, keeping their fire going
-	flame_tick -= delta
-	if flame_tick > 0.0:
-		return
-	flame_tick = maxf(flame_tick + GameState.BURN_TICK, 0.0)
-	var total := 0.0
-	var number_point := Vector3.ZERO
-	var any_crit := false
-	for cube: Variant in flame_damage:
-		var amount: float = flame_damage[cube]
-		if amount <= 0.0 or not is_live(cube):
-			continue
-		if not lit_by_flame.has(cube) and Drones.roll_crit():
-			amount *= Drones.get_crit_mult()
-			any_crit = true
-		var point := get_beam_end(cube)
-		if not (cube as Cube).take_damage(amount, LiveStats.DamageSource.DRONE):
-			continue
-		total += amount
-		number_point = point
-		if drone_type.splash:
-			grid.apply_splash((cube as Cube).grid_pos, amount * GameState.splash_fraction, drone_type.burn_mult)
-	flame_damage.clear()
-	lit_by_flame.clear()
-	if total > 0.0:
-		damage_numbers.spawn_drone_number(total, number_point, any_crit, drone_type.number_color, drone_type.crit_number_color)
-
-func set_flames(aims: Array[Vector3]) -> void:
-	#a flame stream from the nose to each aim point (world space), the rest off. The streams sit in the grid's
-	#Effects node, so their puffs turn with the cube when the player rotates it
-	var effects := grid.get_effects_root()
-	for i in range(flames.size() - 1, -1, -1):
-		var jet: Variant = flames[i]
-		if not is_instance_valid(jet):
-			flames.remove_at(i)
-	while flames.size() < aims.size():
-		var jet := FLAME_SCENE.instantiate() as FlameJet
-		effects.add_child(jet)
-		flames.append(jet)
-	var nose := effects.to_local(to_global(Vector3(0.0, 0.0, flame_nose_offset)))
-	for i in flames.size():
-		var on := i < aims.size()
-		flames[i].set_on(on)
-		if on:
-			flames[i].aim(nose, effects.to_local(aims[i]))
 #endregion
 
 #region - CORE RINGS
@@ -671,134 +513,6 @@ func is_clear_of(point: Vector3) -> bool:
 	return radius > point.length() + strafe_height * 0.5
 #endregion
 
-#region - MERCHANTS
-func can_transmute(cube: Variant) -> bool:
-	#Merchant Drones work on plain cubes and cubes on the ladder below Diamond, never the core or Explosive Cubes.
-	#With Lapidary they also polish Gem Cubes, Diamonds too
-	if not is_valid_cube(cube) or is_core(cube):
-		return false
-	var checked := cube as Cube
-	var step := GameState.CUBE_LADDER.find(checked.cube_type)
-	if checked.cube_type == null or (step >= 0 and step < GameState.CUBE_LADDER.size() - 1):
-		return true
-	return checked.can_polish() and GameState.has_skill(Drones.LAPIDARY_SKILL)
-
-func is_work_step(cube: Cube) -> bool:
-	#the cube is on the step this Merchant's cube was on when it picked it. With Lapidary, a polished gem it turned
-	#up keeps its polish (the next gem takes more clicks), so it stays on that one until it's polished too
-	var step := get_ladder_step(cube)
-	if step == target_step:
-		return true
-	return step == target_step + 1 and cube.polish_clicks > 0 and cube.can_polish() \
-			and GameState.has_skill(Drones.LAPIDARY_SKILL)
-
-static func get_ladder_step(cube: Cube) -> int:
-	#how far up the ladder it is: 0 plain, 1 Copper ... 9 Diamond
-	return GameState.CUBE_LADDER.find(cube.cube_type) + 1
-
-func keep_over(perch: Vector3) -> bool:
-	#true once the Merchant is right over its cube and out past the layer's corners, so its beams can go on and go
-	#in through open faces. While they're on, other drones nudging it can't push it off its spot
-	var off := dir.angle_to(perch)
-	var hold := latch_angle * 0.9
-	if tether_target == target and tether_reveal > 0.0 and off > hold:
-		dir = perch.slerp(dir, hold / off)
-		off = hold
-	return off < latch_angle and radius > get_orbit_radius() - orbit_margin
-
-func needs_new_cube() -> bool:
-	#its cube went up a step (or can't go further). On the core it stays until the core breaks
-	if is_core(target):
-		return false
-	return not can_transmute(target) or not is_work_step(target)
-
-func get_other_merchants() -> Array[Drone]:
-	var found: Array[Drone] = []
-	for child in DroneSearch.get_drones(get_parent()):
-		var other := child as Drone
-		if other and other != self and other.drone_type.attack_style == DroneTypeData.AttackStyle.TRANSMUTE:
-			found.append(other)
-	return found
-
-func is_appraising() -> bool:
-	#a Merchant with its beams on the core: each one adds to the credits the core pays (see CubeGrid)
-	return drone_type.attack_style == DroneTypeData.AttackStyle.TRANSMUTE and tether_reveal >= 1.0 \
-			and is_valid_cube(target) and is_core(target)
-
-func get_work_pulse(cube: Variant) -> float:
-	#where a Merchant beam's pulse is: how far its cube is through the step (or polish click), none on the core
-	if tether_reveal < 1.0 or not can_transmute(cube):
-		return -1.0
-	return grid.work.get_fraction(cube)
-
-func transmute(delta: float) -> void:
-	#every beam adds its time to its cube's step; once the beams on a cube have built up enough, it turns into
-	#the next type (see GridWork.add_time)
-	if delta <= 0.0:
-		return
-	for i in beam_targets.size():
-		var cube: Variant = beam_targets[i]
-		if can_transmute(cube):
-			grid.work.add_time(cube, delta)
-#endregion
-
-#region - ZEALOTS
-func process_zealot(delta: float) -> bool:
-	#true while the Zealot is diving or gone, so it does nothing else. It dives as soon as the run's core is all
-	#that's left, and comes back once a new grid is up (the next run, or Restart)
-	if dove:
-		if grid.active_layer > 0:
-			come_back()
-			return false
-		return true
-	if not diving:
-		var core := grid.get_exposed_core()
-		if core == null:
-			return false
-		start_dive(core)
-	dive(delta)
-	return true
-
-func start_dive(core: Cube) -> void:
-	diving = true
-	dive_core = weakref(core)
-	target = null
-	tether_target = null
-	tether_reveal = 0.0
-	beam_targets.clear()
-	hide_beams()
-
-func dive(delta: float) -> void:
-	#straight down into the center, shrinking as it goes: it strikes the core on the way in, then it's gone
-	radius = move_toward(radius, 0.0, dive_speed * delta)
-	model.scale = base_model_scale * clampf(radius / core_ring_radius, 0.05, 1.0)
-	position = dir * radius
-	face(grid.global_position)
-	if dive_core and radius <= dive_strike_radius:
-		strike_core()
-		dive_core = null
-	if radius <= 0.05:
-		visible = false
-		diving = false
-		dove = true
-
-func strike_core() -> void:
-	#a share of the core's max HP, whatever the drone upgrades (another Zealot may have broken it already)
-	var core: Variant = dive_core.get_ref()
-	if not is_live(core):
-		return
-	var damage := (core as Cube).max_hp * Drones.ZEALOT_CORE_DAMAGE
-	if (core as Cube).take_damage(damage, LiveStats.DamageSource.DRONE):
-		damage_numbers.spawn_drone_number(damage, global_position, false, drone_type.number_color,
-				drone_type.crit_number_color)
-
-func come_back() -> void:
-	dove = false
-	visible = true
-	model.scale = base_model_scale
-	radius = get_orbit_radius()
-#endregion
-
 #region - TETHERS & ATTACK
 func give_own_material(beam: MeshInstance3D) -> ShaderMaterial:
 	#each beam gets its own copy of the material and its own lightning shape
@@ -851,7 +565,7 @@ func update_tethers(active: bool, delta: float) -> void:
 	var pulse := 1.0 - click_timer / travel if click_timer <= travel and tether_reveal >= 1.0 else -1.0
 	for i in beams.size():
 		if i < beam_targets.size():
-			var beam_pulse := get_work_pulse(beam_targets[i]) if merchant else pulse
+			var beam_pulse := MerchantWork.get_work_pulse(self, beam_targets[i]) if merchant else pulse
 			TetherBeam.draw(self, i, beam_targets[i], beam_pulse, get_beam_slot(i))
 		else:
 			beams[i].visible = false

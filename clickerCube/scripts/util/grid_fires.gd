@@ -97,7 +97,7 @@ func burn_tick(cube: Cube, burn: Burn) -> void:
 	if randf() < burn.spread_chance:
 		spread(cube, burn)
 	#Flames of Midas: before the fire hits, a burning Metal Cube may go up a metal
-	if GameState.has_skill(FLAMES_OF_MIDAS_SKILL) and randf() < GameState.get_midas_chance() * MIDAS_SHARE:
+	if GameState.has_skill(FLAMES_OF_MIDAS_SKILL) and randf() < RareCubes.get_midas_chance() * MIDAS_SHARE:
 		grid.try_midas(cube)
 	if cube.take_damage(amount, LiveStats.DamageSource.BURN) and grid.damage_numbers:
 		grid.damage_numbers.spawn_burn_number(amount, cube.global_position)

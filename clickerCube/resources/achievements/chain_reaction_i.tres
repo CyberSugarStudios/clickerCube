@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://dfwhj5ades77x"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"chain_reaction_i"
+display_name = "Chain Reaction I"
+requirement = "One chain of explosions breaks 10 cubes"
+stat = &"chain"
+goal = 10.0
+order = 430
+metadata/_custom_type_script = "uid://brja567j8twdg"

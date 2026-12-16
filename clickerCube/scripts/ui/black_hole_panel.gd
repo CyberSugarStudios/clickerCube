@@ -1,7 +1,10 @@
 extends Control
 class_name BlackHolePanel
 #opened from the black hole at the galaxy's center: Collapse with a reward preview,
-#Radiation, the lifetime bonus, and what Radiation buys (cap raises and Radiation perks). Big Bang and Trials come later.
+#Radiation, the lifetime bonus, what Radiation buys (cap raises and Radiation perks), and the Big Bang. Trials come later.
+
+##Big Bang was confirmed: the galaxy screen plays it (GalaxyScreen.play_big_bang)
+signal big_bang_confirmed
 
 #region - EXPORTS
 ##shop upgrades whose caps Radiation can raise, in the order they're listed
@@ -28,6 +31,8 @@ class_name BlackHolePanel
 @onready var caps_list: VBoxContainer = %CapsList
 @onready var perks_list: VBoxContainer = %PerksList
 @onready var close_button: Button = %CloseButton
+@onready var big_bang_button: Button = %BigBangButton
+@onready var confirm_big_bang: ConfirmationDialog = $ConfirmBigBang
 @onready var confirm_collapse: ConfirmationDialog = $ConfirmCollapse
 @onready var collapse_scroll: ScrollContainer = $ConfirmCollapse/Content
 @onready var collapse_layout: VBoxContainer = $ConfirmCollapse/Content/Layout
@@ -55,7 +60,11 @@ func _ready() -> void:
 	dim.gui_input.connect(_on_dim_input)
 	close_button.pressed.connect(close)
 	collapse_button.pressed.connect(_on_collapse_pressed)
+	big_bang_button.pressed.connect(_on_big_bang_pressed)
+	confirm_big_bang.confirmed.connect(_on_big_bang_confirmed)
 	confirm_collapse.confirmed.connect(_on_collapse_confirmed)
+	#Cold Feet
+	confirm_collapse.canceled.connect(Achievements.add.bind(Achievements.COLLAPSE_CANCELS, 1.0))
 	GameState.radiation_changed.connect(refresh.unbind(1))
 	GameState.upgrades_changed.connect(refresh)
 	GameState.run_completed.connect(refresh.unbind(1))
@@ -102,9 +111,9 @@ func refresh() -> void:
 
 func refresh_collapse() -> void:
 	var currency := GameState.COLLAPSE_CURRENCY_NAME
-	collapse_button.disabled = not GameState.can_collapse()
-	if GameState.can_collapse():
-		var reward := GameState.get_collapse_reward()
+	collapse_button.disabled = not Prestige.can_collapse()
+	if Prestige.can_collapse():
+		var reward := Prestige.get_collapse_reward()
 		collapse_label.text = "Collapse now for +%d %s. Lifetime bonus goes from +%d%% to +%d%%." % [
 			reward, currency, GameState.get_lifetime_bonus_percent(), GameState.get_lifetime_bonus_percent(reward)]
 	elif GameState.run_number < GameState.COLLAPSE_MIN_RUN:
@@ -229,7 +238,7 @@ func fit_collapse_dialog() -> void:
 
 func get_collapse_text() -> String:
 	var currency := GameState.COLLAPSE_CURRENCY_NAME
-	var reward := GameState.get_collapse_reward()
+	var reward := Prestige.get_collapse_reward()
 	var text := "Collapse into the black hole?\n\nYou gain %d %s, and +%d%% damage, credits and offline efficiency for good.\nCredits, upgrades, Core Shards, Militant and Economic perks and your run all reset to the first cube.\nRadiation and cap raises stay, and you can spend Radiation before you Continue." % [
 		reward, currency, reward]
 	var kept := get_kept_lines()
@@ -240,7 +249,7 @@ func get_collapse_text() -> String:
 func get_kept_lines() -> PackedStringArray:
 	var lines := PackedStringArray()
 	var kept_names := PackedStringArray()
-	for skill in GameState.get_kept_perks():
+	for skill in Prestige.get_kept_perks():
 		kept_names.append(skill.display_name)
 	if not kept_names.is_empty():
 		lines.append(", ".join(kept_names))
@@ -255,15 +264,15 @@ func get_kept_lines() -> PackedStringArray:
 			swarm = GameState.ETERNAL_SWARM_SKILL
 		lines.append("%d of %d bought drones (%s)" % [
 			kept_drones, Drones.get_bought_total(), swarm.display_name])
-	if GameState.get_kept_credits() > 0.0:
+	if Prestige.get_kept_credits() > 0.0:
 		var sources := PackedStringArray()
 		var coffers_rank := GameState.get_skill_rank(GameState.COFFERS_SKILL)
 		if coffers_rank > 0:
 			sources.append(GameState.COFFERS_SKILL.get_rank_name(coffers_rank))
 		if GameState.get_dormant_bonus(CoreShards.Kind.PURPLE) > 0.0:
 			sources.append(GameState.DORMANT_SHARDS_PERK.display_name)
-		lines.append("%s credits, %d%% of yours (%s)" % [NumFormat.short(GameState.get_kept_credits()),
-			roundi(GameState.get_kept_credit_fraction() * 100.0), ", ".join(sources)])
+		lines.append("%s credits, %d%% of yours (%s)" % [NumFormat.short(Prestige.get_kept_credits()),
+			roundi(Prestige.get_kept_credit_fraction() * 100.0), ", ".join(sources)])
 	return lines
 
 func fill_reliquary_choices() -> void:
@@ -292,7 +301,7 @@ func fill_reliquary_choices() -> void:
 
 func refresh_reliquary_options(first: int) -> void:
 	#each Reliquary's list depends on what the ones below it keep, so rebuild from the changed one upward
-	var kept := GameState.get_base_kept_ids()
+	var kept := Prestige.get_base_kept_ids()
 	for i in reliquary_choices:
 		var choice := reliquary_choices[i]
 		if i >= first:
@@ -300,7 +309,7 @@ func refresh_reliquary_options(first: int) -> void:
 			#perk no other Reliquary remembers (so a fallback doesn't bump the others off their picks)
 			var wanted: Array[StringName] = [get_remembered_pick(i), get_choice_id(choice)]
 			choice.clear()
-			for skill in GameState.get_reliquary_options(i, kept):
+			for skill in Prestige.get_reliquary_options(i, kept):
 				choice.add_item(skill.display_name)
 				choice.set_item_metadata(choice.item_count - 1, skill.id)
 			choice.disabled = choice.item_count == 0
@@ -368,5 +377,20 @@ func _on_collapse_confirmed() -> void:
 	for i in picks.size():
 		if get_remembered_pick(i) == &"":
 			remember_pick(i, picks[i])
-	GameState.collapse(picks)
+	Prestige.collapse(picks)
+#endregion
+
+#region - BIG BANG
+func _on_big_bang_pressed() -> void:
+	#filled in as it opens, so it always matches what you have right now
+	var collapses := "%d Collapse%s" % [GameState.collapse_count, "" if GameState.collapse_count == 1 else "s"]
+	confirm_big_bang.dialog_text = ("Start the universe over from the first run, with a single cube?\n\n"
+		+ "Everything resets: credits, Core Shards, every perk, Radiation and its perks, cap raises and your %s.\n\n"
+		+ "Only your achievements are kept: %d unlocked, +%s%% credits.") % [collapses,
+		Achievements.get_unlocked_count(), String.num(Achievements.credit_bonus_percent)]
+	confirm_big_bang.popup_centered(confirm_big_bang.size)
+
+func _on_big_bang_confirmed() -> void:
+	close()
+	big_bang_confirmed.emit()
 #endregion
