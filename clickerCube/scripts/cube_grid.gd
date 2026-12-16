@@ -26,6 +26,8 @@ const FLAMES_OF_MIDAS_SKILL: SkillNodeData = preload("res://resources/skills/fla
 const BURN_MIDAS_SHARE: float = 0.5
 #the group the grid is in, so the save can find it
 const GROUP: StringName = &"cube_grid"
+#seconds between passes over the fires
+const BURN_STEP: float = 0.1
 #endregion
 
 #region - STATIC
@@ -101,6 +103,10 @@ var exposed_cubes: Array = []
 #the process frame each layer opened on: blasts, splash and fire reach every open layer, but never one that the
 #same hit opened (see is_open_since)
 var opened_frames: PackedInt64Array = []
+#hides the cubes the camera can't see (see FaceCulling)
+var culling: FaceCulling = FaceCulling.new(self)
+#fires are worked through a few times a second instead of every frame (BURN_STEP), so lots of them stay cheap
+var burn_clock: float = 0.0
 #endregion
 
 func _ready() -> void:
@@ -109,7 +115,11 @@ func _ready() -> void:
 	start_run()
 
 func _process(delta: float) -> void:
-	tick_burns(delta)
+	culling.update_view()
+	burn_clock += delta
+	if burn_clock >= BURN_STEP:
+		tick_burns(burn_clock)
+		burn_clock = 0.0
 	#Tithe: pays out a few times a second, a share of a cube in the current layer for each second
 	tithe_timer += delta
 	if tithe_timer >= GameState.TITHE_TICK:
@@ -154,6 +164,7 @@ func clear_grid() -> void:
 	cells.clear()
 	shells.clear()
 	exposed_cubes.clear()
+	culling.clear()
 	burns.clear()
 	transmute_progress.clear()
 	clear_work_counts()
@@ -190,6 +201,7 @@ func build_grid(size: int, start_layer: int = -1) -> void:
 	layer_hp.resize(grid_half + 1)
 	layer_max_hp.resize(grid_half + 1)
 	opened_frames.resize(grid_half + 1)
+	culling.reset()
 	total_hp = 0.0
 	total_max_hp = 0.0
 	player_target = null
@@ -220,6 +232,7 @@ func spawn_layer(layer: int) -> void:
 	for cube: Cube in shells[layer]:
 		if layer == active_layer or has_open_face(cube):
 			expose(cube)
+		culling.refresh_faces(cube)
 	#the Stats panel's damage rates start over with each layer
 	LiveStats.clear_damage()
 
@@ -276,6 +289,7 @@ func remove_cube(cube: Cube) -> void:
 	cube.is_broken = true
 	cube.queue_free()
 	expose_under(cube)
+	culling.reveal_around(cube.grid_pos)
 	hp_dirty = true
 
 func spawn_cube(grid_pos: Vector3i, cube_layer: int, depth: int) -> void:
@@ -287,6 +301,10 @@ func spawn_cube(grid_pos: Vector3i, cube_layer: int, depth: int) -> void:
 	cube.credit_reward = get_cube_credits(depth)
 	cube.damaged.connect(_on_cube_damaged.bind(cube))
 	cube.broken.connect(_on_cube_broken.bind(cube))
+	#an inner layer (Deep Breach) opens under the outer one, where nobody sees it: it starts hidden and doesn't
+	#grow in (FaceCulling shows the ones that can be seen)
+	cube.visible = cube_layer == active_layer
+	cube.pop_in = cube.visible
 	add_child(cube)
 	cells[grid_pos] = cube
 	if cube_layer == 0:
@@ -507,6 +525,7 @@ func _on_cube_broken(_credit_reward: float, cube: Cube) -> void:
 	count_work(cube, -1)
 	exposed_cubes.erase(cube)
 	expose_under(cube)
+	culling.reveal_around(cube.grid_pos)
 	if cube_explodes(cube):
 		explode_after_delay(cube.grid_pos, cube.position, grid_generation, Engine.get_process_frames(),
 				GameState.explosion_radius, cube.max_hp)

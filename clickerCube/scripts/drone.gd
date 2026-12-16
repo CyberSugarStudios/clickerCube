@@ -232,11 +232,16 @@ func pick_target() -> void:
 	elif drone_type.targeting == DroneTypeData.Targeting.SPREAD:
 		target = find_unlit_cube(grid.get_active_cubes())
 		if target == null:
-			target = pick_best(grid.get_active_cubes(), Callable())
+			target = pick_nearest()
 	elif drone_type.targeting == DroneTypeData.Targeting.HEAVIEST:
 		target = pick_best(grid.get_active_cubes(), get_cluster_hp)
 	else:
-		target = pick_best(grid.get_active_cubes(), Callable())
+		target = pick_nearest()
+
+func pick_nearest() -> Cube:
+	#the nearest cube no other drone is on: around the spot under it first, which stays quick on big grids
+	var near := DroneSearch.find_nearest_cube(self)
+	return near if near else pick_best(grid.get_active_cubes(), Callable())
 
 func pick_best(cubes: Array, score: Callable) -> Cube:
 	#the highest-scoring cube no other drone is on (any cube, if they all are); ties go to the nearest.
@@ -279,7 +284,7 @@ func get_lit_soon() -> Dictionary[Cube, bool]:
 	#the cubes other fire-setting drones are headed for: their target, beams and strafing run. They'll be lit
 	#by those drones, so other fire drones leave them alone
 	var lit_soon: Dictionary[Cube, bool] = {}
-	for child in get_parent().get_children():
+	for child in DroneSearch.get_drones(get_parent()):
 		var other := child as Drone
 		if other == null or other == self or other.drone_type.burn_mult <= 0.0:
 			continue
@@ -370,7 +375,7 @@ func has_invalid_beam_target() -> bool:
 
 func get_claimed_targets() -> Dictionary[Cube, bool]:
 	var claimed: Dictionary[Cube, bool] = {}
-	for child in get_parent().get_children():
+	for child in DroneSearch.get_drones(get_parent()):
 		var other := child as Drone
 		if other and other != self and is_instance_valid(other.target):
 			claimed[other.target] = true
@@ -470,7 +475,7 @@ func hold_fire(delta: float) -> void:
 	#nothing to light: hover over one cube (the nearest no other drone is on) and flame it nonstop, with a
 	#stream per tether on it and the cubes touching it
 	if not is_valid_cube(target):
-		target = pick_best(grid.get_active_cubes(), Callable())
+		target = pick_nearest()
 	if target == null:
 		#the grid is empty or being rebuilt: wait at orbit height
 		set_flames([])
@@ -624,9 +629,9 @@ func move_toward_dir(goal: Vector3, delta: float, settle: float) -> void:
 	dir = dir.slerp(goal, minf(1.0, speed * delta / gap))
 
 func apply_separation(delta: float) -> void:
-	for child in get_parent().get_children():
-		var other := child as Drone
-		if other == null or other == self:
+	#only the drones near this one are looked at (see DroneSearch.get_nearby)
+	for other in DroneSearch.get_nearby(self, separation_angle):
+		if other == self:
 			continue
 		var gap := dir.angle_to(other.dir)
 		if gap < separation_angle:
@@ -699,7 +704,7 @@ func needs_new_cube() -> bool:
 
 func get_other_merchants() -> Array[Drone]:
 	var found: Array[Drone] = []
-	for child in get_parent().get_children():
+	for child in DroneSearch.get_drones(get_parent()):
 		var other := child as Drone
 		if other and other != self and other.drone_type.attack_style == DroneTypeData.AttackStyle.TRANSMUTE:
 			found.append(other)

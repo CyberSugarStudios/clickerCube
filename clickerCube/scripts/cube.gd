@@ -48,6 +48,11 @@ var is_black_hole: bool = false
 #in reach of drones and Merchants: every cube of the outermost layer, and (Deep Breach) an inner one once a cube over
 #one of its faces is gone (see CubeGrid)
 var is_exposed: bool = false
+#which of its faces have nothing against them, a bit for each way in FaceCulling.DIRS (cubes whose open faces
+#all point away from the camera are hidden)
+var open_faces: int = 0
+#false for a cube that opens under others, where it shouldn't grow in
+var pop_in: bool = true
 var cur_hp: float
 var layer: int = 0
 var grid_pos: Vector3i
@@ -61,11 +66,13 @@ var polish_source: Material
 #endregion
 
 func _ready() -> void:
-	#set up the cube by making it small and then growing it in place, then set it's HP
+	#set up the cube by making it small and then growing it in place, then set its HP
+	cur_hp = max_hp
+	if not pop_in:
+		return
 	model.scale = Vector3.ZERO
 	scale_tween = create_tween()
 	scale_tween.tween_property(model, "scale", Vector3.ONE, 0.5)
-	cur_hp = max_hp
 
 func set_locked(value: bool) -> void:
 	#locked cubes are grayed out and can't be damaged
