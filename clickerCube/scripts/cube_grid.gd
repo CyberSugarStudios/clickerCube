@@ -996,4 +996,3 @@ func spread_burn(cube: Cube, burn: Burn) -> void:
 	if not choices.is_empty():
 		ignite(choices.pick_random(), burn.dps, burn.spread_chance)
 #endregion
-
