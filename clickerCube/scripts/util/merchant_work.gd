@@ -2,9 +2,10 @@ extends RefCounted
 class_name MerchantWork
 #picks the cubes Merchant Drones turn up the cube ladder. Each Merchant takes a cube of its own, with a beam on each
 #of the cubes beside it that it can turn along with it, so they spread out over the layer. They always work the
-#lowest step of the ladder that has a cube no other drone is on (plain, then Copper and on), so the layer goes up
-#a step at a time. A Merchant looks around its last cube first, so it works its way across the layer; searching
-#the whole layer takes a while on big cubes, so only one Merchant does it a frame. Everything here is static
+#lowest step of the ladder that has a cube no other Merchant is on (plain, then Copper and on, and with Lapidary
+#unpolished Diamonds last), so the layer goes up a step at a time. Damage drones don't keep them away: turning a cube
+#up comes first. A Merchant looks around its last cube first, so it works its way across the layer; searching the
+#whole layer takes a while on big cubes, so only one Merchant does it a frame. Everything here is static
 
 #how far (in cubes) a Merchant looks around its last cube for its next one before it searches the whole layer
 const SEARCH_RADIUS: int = 3
@@ -26,7 +27,7 @@ static func pick_cube(drone: Drone) -> Cube:
 	var claimed := get_claims(drone)
 	var step := get_free_step(grid, claimed)
 	if step < 0:
-		#every cube it could turn has a drone on it: it helps out on the lowest step
+		#every cube it could turn has a Merchant on it: it helps out on the lowest step
 		step = lowest
 		claimed.clear()
 	var found := find_near(drone, step, claimed)
@@ -35,24 +36,21 @@ static func pick_cube(drone: Drone) -> Cube:
 	return found
 
 static func get_claims(drone: Drone) -> Dictionary[Cube, bool]:
-	#the cubes other drones are on: their targets, and every cube other Merchants' beams hold
+	#the cubes other Merchants are on: their targets, and every cube their beams hold. Cubes damage drones are on
+	#don't count, so Merchants still turn those up
 	var claimed: Dictionary[Cube, bool] = {}
-	for child in drone.get_parent().get_children():
-		var other := child as Drone
-		if other == null or other == drone:
-			continue
+	for other in drone.get_other_merchants():
 		if is_instance_valid(other.target):
 			claimed[other.target] = true
-		if other.drone_type.attack_style == DroneTypeData.AttackStyle.TRANSMUTE:
-			#by index, so a freed cube goes straight to is_instance_valid
-			for i in other.beam_targets.size():
-				var cube: Variant = other.beam_targets[i]
-				if is_instance_valid(cube):
-					claimed[cube] = true
+		#by index, so a freed cube goes straight to is_instance_valid
+		for i in other.beam_targets.size():
+			var cube: Variant = other.beam_targets[i]
+			if is_instance_valid(cube):
+				claimed[cube] = true
 	return claimed
 
 static func get_free_step(grid: CubeGrid, claimed: Dictionary[Cube, bool]) -> int:
-	#the lowest step with a cube on it that no other drone is on (from the grid's count of each step), or -1
+	#the lowest step with a cube on it that no other Merchant is on (from the grid's count of each step), or -1
 	var taken := PackedInt32Array()
 	taken.resize(grid.work_counts.size())
 	for cube: Cube in claimed:
@@ -60,14 +58,10 @@ static func get_free_step(grid: CubeGrid, claimed: Dictionary[Cube, bool]) -> in
 			var step := grid.get_work_step(cube)
 			if step >= 0:
 				taken[step] += 1
-	for step in grid.work_counts.size():
+	for step in grid.get_work_step_count():
 		if grid.work_counts[step] > taken[step]:
 			return step
 	return -1
-
-static func get_step_type(step: int) -> CubeTypeData:
-	#what a cube on this step of the ladder is: plain (null) for 0, then Copper and on
-	return null if step == 0 else GameState.CUBE_LADDER[step - 1]
 
 static func find_near(drone: Drone, step: int, claimed: Dictionary[Cube, bool]) -> Cube:
 	#the best cube on the step within a few cubes of its last one (of the spot under it, the first time on a
@@ -81,7 +75,6 @@ static func find_near(drone: Drone, step: int, claimed: Dictionary[Cube, bool]) 
 		var to := drone.dir
 		var widest := maxf(absf(to.x), maxf(absf(to.y), absf(to.z)))
 		center = Vector3i((to * (layer / maxf(widest, 0.001))).round())
-	var step_type := get_step_type(step)
 	var others := drone.get_other_merchants()
 	var best: Cube = null
 	var best_rank: Array = []
@@ -89,7 +82,7 @@ static func find_near(drone: Drone, step: int, claimed: Dictionary[Cube, bool]) 
 		for y in range(-SEARCH_RADIUS, SEARCH_RADIUS + 1):
 			for z in range(-SEARCH_RADIUS, SEARCH_RADIUS + 1):
 				var cube: Cube = grid.cells.get(center + Vector3i(x, y, z))
-				if cube == null or cube.layer != layer or cube.cube_type != step_type or claimed.has(cube) \
+				if cube == null or cube.layer != layer or grid.get_work_step(cube) != step or claimed.has(cube) \
 						or not drone.is_valid_cube(cube):
 					continue
 				var hover := drone.get_hover_dir(cube)
@@ -110,13 +103,13 @@ static func search_layer(drone: Drone, step: int, claimed: Dictionary[Cube, bool
 		drone.search_waiting = true
 		return null
 	layer_search_frame = frame
-	var step_type := get_step_type(step)
+	var grid := drone.grid
 	var others := drone.get_other_merchants()
 	var best: Cube = null
 	var best_own := false
 	var best_nearness := -INF
-	for cube: Cube in drone.grid.get_active_cubes():
-		if cube.cube_type != step_type or claimed.has(cube) or not drone.is_valid_cube(cube) or drone.is_core(cube):
+	for cube: Cube in grid.get_active_cubes():
+		if grid.get_work_step(cube) != step or claimed.has(cube) or not drone.is_valid_cube(cube):
 			continue
 		var hover := drone.get_hover_dir(cube)
 		var nearness := drone.dir.dot(hover)
@@ -146,7 +139,7 @@ static func is_ahead(rank: Array, other: Array) -> bool:
 static func get_mates(drone: Drone, count: int) -> Array[Cube]:
 	#up to count cubes for a Merchant's other beams, one beam each: touching its cube in the layer, on the same
 	#step, open on the same sides (so the beams go in through open faces from where it hovers) and with no other
-	#drone on them. The ones beside its cube come before the ones across a corner from it
+	#Merchant on them. The ones beside its cube come before the ones across a corner from it
 	var target := drone.target
 	var claimed := get_claims(drone)
 	var beside: Array[Cube] = []

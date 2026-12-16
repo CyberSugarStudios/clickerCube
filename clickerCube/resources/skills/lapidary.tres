@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://u1lkolkadsko"]
+
+[ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_skill"]
+[ext_resource type="Resource" uid="uid://tt268mcua77k" path="res://resources/skills/merchant_drone.tres" id="2_merch"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"lapidary"
+display_name = "Lapidary"
+description = "Merchant Drones polish Gem Cubes, one polish click a second for each beam (faster with Drone Click Rate). They polish a gem before turning it up, and a polished gem they turn up keeps its polish, so they finish polishing it before moving on. With nothing left to turn up, they polish Diamonds."
+faction = 3
+tier = 8
+cost = 3
+prereqs = Array[ExtResource("1_skill")]([ExtResource("2_merch")])
+metadata/_custom_type_script = "uid://cl8wswtdujur6"

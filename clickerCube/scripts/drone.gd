@@ -363,7 +363,7 @@ func has_invalid_beam_target() -> bool:
 		var cube: Variant = beam_targets[i]
 		if not is_valid_cube(cube):
 			return true
-		if merchant and (not can_transmute(cube) or get_ladder_step(cube) != target_step):
+		if merchant and (not can_transmute(cube) or not is_work_step(cube)):
 			return true
 	return false
 
@@ -657,12 +657,24 @@ func is_clear_of(point: Vector3) -> bool:
 
 #region - MERCHANTS
 func can_transmute(cube: Variant) -> bool:
-	#Merchant Drones work on plain cubes and cubes on the ladder below Diamond, never the core or Explosive Cubes
+	#Merchant Drones work on plain cubes and cubes on the ladder below Diamond, never the core or Explosive Cubes.
+	#With Lapidary they also polish Gem Cubes, Diamonds too
 	if not is_valid_cube(cube) or is_core(cube):
 		return false
-	var cube_type: CubeTypeData = (cube as Cube).cube_type
-	var step := GameState.CUBE_LADDER.find(cube_type)
-	return cube_type == null or (step >= 0 and step < GameState.CUBE_LADDER.size() - 1)
+	var checked := cube as Cube
+	var step := GameState.CUBE_LADDER.find(checked.cube_type)
+	if checked.cube_type == null or (step >= 0 and step < GameState.CUBE_LADDER.size() - 1):
+		return true
+	return checked.can_polish() and GameState.has_skill(Drones.LAPIDARY_SKILL)
+
+func is_work_step(cube: Cube) -> bool:
+	#the cube is on the step this Merchant's cube was on when it picked it. With Lapidary, a polished gem it turned
+	#up keeps its polish (the next gem takes more clicks), so it stays on that one until it's polished too
+	var step := get_ladder_step(cube)
+	if step == target_step:
+		return true
+	return step == target_step + 1 and cube.polish_clicks > 0 and cube.can_polish() \
+			and GameState.has_skill(Drones.LAPIDARY_SKILL)
 
 static func get_ladder_step(cube: Cube) -> int:
 	#how far up the ladder it is: 0 plain, 1 Copper ... 9 Diamond
@@ -682,7 +694,7 @@ func needs_new_cube() -> bool:
 	#its cube went up a step (or can't go further). On the core it stays until the core breaks
 	if is_core(target):
 		return false
-	return not can_transmute(target) or get_ladder_step(target) != target_step
+	return not can_transmute(target) or not is_work_step(target)
 
 func get_other_merchants() -> Array[Drone]:
 	var found: Array[Drone] = []

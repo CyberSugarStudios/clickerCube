@@ -32,6 +32,13 @@ var tap_pos: Vector2
 var press_time: float = 0.0
 #endregion
 
+func _ready() -> void:
+	#words over cubes the grid changes: Midas Touch raising a metal (from a click, its splash or a burn), and a
+	#Merchant Drone finishing a polish (Lapidary)
+	if grid:
+		grid.midas_raised.connect(show_midas)
+		grid.gem_polished.connect(show_polished)
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.device == InputEvent.DEVICE_ID_EMULATION:
 		return
@@ -97,14 +104,13 @@ func hit_once(cube: Cube, at: Vector3) -> bool:
 	#one click hit; false once the cube can't take more (broken or locked)
 	if GameState.has_skill(GameState.POLISHING_SKILL) and cube.can_polish():
 		#Polishing: a click on a Gem Cube that isn't polished yet polishes it instead of hitting it
-		cube.polish()
-		if cube.is_polished():
+		if grid.polish_cube(cube):
 			damage_numbers.spawn_text("Polished!", at, POLISHED_COLOR, true)
 		else:
 			damage_numbers.spawn_text("%d/%d" % [cube.polish_clicks, cube.cube_type.polish_clicks], at, POLISH_COLOR)
 		return true
 	if GameState.has_skill(GameState.MIDAS_TOUCH_SKILL) and randf() < GameState.get_midas_chance():
-		try_midas(cube, at)
+		grid.try_midas(cube)
 	var is_crit := GameState.roll_click_crit()
 	var damage := GameState.get_click_damage(is_crit)
 	var total := damage
@@ -119,7 +125,7 @@ func hit_once(cube: Cube, at: Vector3) -> bool:
 	damage_numbers.spawn(total, at, is_crit)
 	var burn_mult := GameState.get_click_burn_mult()
 	if GameState.has_skill(GameState.SPLASH_SKILL):
-		grid.apply_splash(cube.grid_pos, damage * GameState.splash_fraction, burn_mult)
+		grid.apply_splash(cube.grid_pos, damage * GameState.splash_fraction, burn_mult, grid.get_splash_midas_chance())
 	grid.burn_from_hit(cube, damage, burn_mult)
 	return not cube.is_broken
 
@@ -131,12 +137,16 @@ func rotate_grid(relative: Vector2) -> void:
 	grid.rotate(Vector3.UP, relative.x * rotate_speed)
 	grid.rotate(Vector3.RIGHT, relative.y * rotate_speed)
 
-func try_midas(cube: Cube, at: Vector3) -> void:
-	#Midas Touch: a Metal Cube turns into the next metal up (keeping its share of HP), before the click hits it.
-	#Iridium is the top, and the core is left to Golden Core
-	var step := GameState.METAL_TIERS.find(cube.cube_type) + 1
-	if step <= 0 or step >= GameState.METAL_TIERS.size() or cube.is_black_hole or cube.is_locked or cube.is_broken:
-		return
-	var metal := GameState.METAL_TIERS[step]
-	grid.change_cube_type(cube, metal)
-	damage_numbers.spawn_text("%s!" % metal.display_name, at, MIDAS_COLOR, true)
+func show_midas(cube: Cube) -> void:
+	if damage_numbers and faces_camera(cube):
+		damage_numbers.spawn_text("%s!" % cube.cube_type.display_name, cube.global_position, MIDAS_COLOR, true)
+
+func show_polished(cube: Cube) -> void:
+	if damage_numbers and faces_camera(cube):
+		damage_numbers.spawn_text("Polished!", cube.global_position, POLISHED_COLOR, true)
+
+func faces_camera(cube: Cube) -> bool:
+	#the half of the layer turned toward the camera, so words don't float over cubes hidden behind it
+	if camera == null:
+		return true
+	return (cube.global_position - grid.global_position).dot(camera.global_position - grid.global_position) > 0.0

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SkillNodeData" format=3 uid="uid://wy7c0rp5jef1"]
+
+[ext_resource type="Script" uid="uid://cl8wswtdujur6" path="res://scripts/data/skill_node_data.gd" id="1_skill"]
+[ext_resource type="Resource" uid="uid://x25s4yqdwwp7" path="res://resources/skills/midas_touch.tres" id="2_midas"]
+[ext_resource type="Resource" uid="uid://do8u4u2c6frx0" path="res://resources/skills/splash_damage.tres" id="3_splas"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"midas_reach"
+display_name = "Midas' Reach"
+description = "Your click splash spreads Midas Touch: every Metal Cube the splash from Explosive Clicks hits has your Midas Touch chance to turn into the next metal up."
+faction = 3
+tier = 6
+cost = 3
+prereqs = Array[ExtResource("1_skill")]([ExtResource("2_midas"), ExtResource("3_splas")])
+metadata/_custom_type_script = "uid://cl8wswtdujur6"

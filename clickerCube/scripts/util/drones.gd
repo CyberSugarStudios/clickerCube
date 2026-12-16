@@ -22,6 +22,10 @@ const MERCHANT_FIRST_STEP: float = 4.0
 const MERCHANT_STEP_GROWTH: float = 1.5
 #Merchant Drones on the core: each of their beams adds this share to the credits it pays
 const MERCHANT_APPRAISAL: float = 0.1
+#Lapidary: Merchant Drones polish Gem Cubes, one polish click per this many seconds of beam time, before Drone
+#Click Rate speeds them up
+const LAPIDARY_SKILL: SkillNodeData = preload("res://resources/skills/lapidary.tres")
+const MERCHANT_POLISH_TIME: float = 1.0
 #Zealot Drones: each one diving into the exposed core deals this share of its max HP (and adds 1 Core Shard to the run)
 const ZEALOT_CORE_DAMAGE: float = 0.01
 #cubes an Incendiary strafing run reaches before Drone Click Rate speeds drones up
@@ -189,6 +193,10 @@ static func get_crit_factor() -> float:
 static func get_merchant_step_time(step: int) -> float:
 	#seconds a Merchant Drone takes to turn a cube from ladder step `step` to the next (0: plain to Copper)
 	return MERCHANT_FIRST_STEP * pow(MERCHANT_STEP_GROWTH, step) / get_speed_up()
+
+static func get_merchant_polish_time() -> float:
+	#Lapidary: seconds of one beam's time for each polish click on a Gem Cube
+	return MERCHANT_POLISH_TIME / get_speed_up()
 
 static func roll_crit() -> bool:
 	#drones only crit with Mercenary Contracts, at half your crit chance

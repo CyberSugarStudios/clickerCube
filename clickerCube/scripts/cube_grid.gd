@@ -4,6 +4,10 @@ class_name CubeGrid
 
 #region - SIGNALS
 signal hp_changed
+#Midas Touch turned a Metal Cube into the next metal up (from a click, its splash or a burn)
+signal midas_raised(cube: Cube)
+#a Merchant Drone finished polishing a Gem Cube (Lapidary)
+signal gem_polished(cube: Cube)
 #endregion
 
 #region - CONSTS
@@ -16,6 +20,10 @@ const CUBE_SPACING: float = 1.0
 const BLAST_BAND_SHARES: Array[Array] = [[], [2.0], [2.0, 0.5], [2.0, 1.0, 0.5], [2.0, 1.0, 0.5, 0.25]]
 #Explosive Cubes: blast damage pays this many times the credits other damage does
 const BLAST_CREDITS_MULT: float = 1.5
+const MIDAS_REACH_SKILL: SkillNodeData = preload("res://resources/skills/midas_reach.tres")
+const FLAMES_OF_MIDAS_SKILL: SkillNodeData = preload("res://resources/skills/flames_of_midas.tres")
+#Flames of Midas: each burn tick on a Metal Cube has this share of the Midas Touch chance
+const BURN_MIDAS_SHARE: float = 0.5
 #endregion
 
 #region - STATIC
@@ -71,11 +79,12 @@ var burns: Dictionary[Cube, Burn] = {}
 var active_blasts: int = 0
 #what damage pays next to its usual credits: raised while a blast lands (BLAST_CREDITS_MULT)
 var payout_mult: float = 1.0
-#Merchant Drones: the beam time each cube has had on its current ladder step. Every beam on it adds its own, so
-#tethers and Merchants stack
+#Merchant Drones: the beam time each cube has had on its current ladder step (or toward its next polish click,
+#with Lapidary). Every beam on it adds its own, so tethers and Merchants stack
 var transmute_progress: Dictionary[Cube, float] = {}
-#how many cubes in the current layer are on each step Merchant Drones can take up (0 plain ... 8 Ruby), so they
-#know the lowest one left without looking at every cube
+#how many cubes in the current layer are on each step Merchant Drones can take up (0 plain ... 8 Ruby, and 9 for
+#Diamonds that aren't polished yet, which they polish with Lapidary), so they know the lowest one left without
+#looking at every cube
 var work_counts: PackedInt32Array = []
 #each layer's mix of cube types as it was made (Motherlode and Merchant Drones update it), for Tithe's average:
 #how many of each type, and how many plain cubes
@@ -588,14 +597,33 @@ func get_cubes_in_radius(center: Vector3i, radius: int) -> Array[Cube]:
 					found.append(cube)
 	return found
 
-func apply_splash(center: Vector3i, amount: float, burn_mult: float = 0.0) -> void:
+func apply_splash(center: Vector3i, amount: float, burn_mult: float = 0.0, midas_chance: float = 0.0) -> void:
 	#hits every cube touching the center in its layer; with a burn_mult (Incendiary Clicks or Drones) they catch
-	#fire too. A hit that breaks the last cube of a layer has already put the next one up under it, so the layer
-	#comes from the center's place, never from the cubes around it
+	#fire too, and with a midas_chance (Midas' Reach, clicks only) each Metal Cube may go up a metal first. A hit
+	#that breaks the last cube of a layer has already put the next one up under it, so the layer comes from the
+	#center's place, never from the cubes around it
 	var layer := get_pos_layer(center)
 	for cube in get_cubes_in_radius(center, 1):
-		if cube.layer == layer and cube.take_damage(amount, LiveStats.DamageSource.SPLASH):
+		if cube.layer != layer:
+			continue
+		if midas_chance > 0.0 and randf() < midas_chance:
+			try_midas(cube)
+		if cube.take_damage(amount, LiveStats.DamageSource.SPLASH):
 			burn_from_hit(cube, amount, burn_mult)
+
+func get_splash_midas_chance() -> float:
+	#Midas' Reach: the chance each Metal Cube a click's splash hits goes up a metal
+	return GameState.get_midas_chance() if GameState.has_skill(MIDAS_REACH_SKILL) else 0.0
+
+func try_midas(cube: Cube) -> bool:
+	#Midas Touch: a Metal Cube turns into the next metal up, keeping its share of HP. Iridium is the top, and the
+	#core is left to Golden Core. True if it went up
+	var step := GameState.METAL_TIERS.find(cube.cube_type) + 1
+	if step <= 0 or step >= GameState.METAL_TIERS.size() or cube.is_black_hole or cube.is_locked or cube.is_broken:
+		return false
+	change_cube_type(cube, GameState.METAL_TIERS[step])
+	midas_raised.emit(cube)
+	return true
 
 static func get_pos_layer(grid_pos: Vector3i) -> int:
 	return maxi(absi(grid_pos.x), maxi(absi(grid_pos.y), absi(grid_pos.z)))
@@ -604,7 +632,16 @@ static func get_pos_layer(grid_pos: Vector3i) -> int:
 #region - MERCHANTS
 func add_transmute_time(cube: Cube, seconds: float) -> void:
 	#one Merchant beam's time on a cube: once the beams on it have built up its step's time, it turns into the
-	#next type up the ladder (keeping its share of HP) and starts on the step after
+	#next type up the ladder (keeping its share of HP) and starts on the step after. With Lapidary, a Gem Cube
+	#that isn't polished yet gets polished first, a click at a time
+	if cube.can_polish() and GameState.has_skill(Drones.LAPIDARY_SKILL):
+		var polishing: float = transmute_progress.get(cube, 0.0) + seconds
+		if polishing >= Drones.get_merchant_polish_time():
+			polishing = 0.0
+			if polish_cube(cube):
+				gem_polished.emit(cube)
+		transmute_progress[cube] = polishing
+		return
 	var step := GameState.CUBE_LADDER.find(cube.cube_type) + 1
 	if step >= GameState.CUBE_LADDER.size():
 		return
@@ -618,14 +655,28 @@ func get_transmute_progress(cube: Cube) -> float:
 	return transmute_progress.get(cube, 0.0)
 
 func get_work_step(cube: Cube) -> int:
-	#the ladder step a Merchant can take this cube up from (0 plain ... 8 Ruby), or -1: the core, Diamond and
-	#cubes off the ladder (Explosive)
+	#the ladder step a Merchant can take this cube up from (0 plain ... 8 Ruby), 9 for a Diamond that isn't
+	#polished yet (Lapidary), or -1: the core, polished Diamonds and cubes off the ladder (Explosive)
 	if cube.layer == 0:
 		return -1
 	if cube.cube_type == null:
 		return 0
 	var step := GameState.CUBE_LADDER.find(cube.cube_type) + 1
-	return step if step > 0 and step < GameState.CUBE_LADDER.size() else -1
+	if step == GameState.CUBE_LADDER.size():
+		return step if cube.polish_clicks < cube.cube_type.polish_clicks else -1
+	return step if step > 0 else -1
+
+func get_work_step_count() -> int:
+	#how many steps Merchants work: the Diamond polishing step only with Lapidary
+	return work_counts.size() if GameState.has_skill(Drones.LAPIDARY_SKILL) else work_counts.size() - 1
+
+func polish_cube(cube: Cube) -> bool:
+	#one polish click (from a click with Polishing, or a Merchant with Lapidary), keeping the Merchants' counts
+	#right: a Diamond leaves their work once it's polished. True if this finished polishing it
+	count_work(cube, -1)
+	cube.polish()
+	count_work(cube, 1)
+	return cube.is_polished()
 
 func count_work(cube: Cube, change: int) -> void:
 	var step := get_work_step(cube)
@@ -633,12 +684,13 @@ func count_work(cube: Cube, change: int) -> void:
 		work_counts[step] += change
 
 func clear_work_counts() -> void:
-	work_counts.resize(GameState.CUBE_LADDER.size())
+	#a step for each cube type below Diamond and one for plain cubes, then the Diamond polishing step
+	work_counts.resize(GameState.CUBE_LADDER.size() + 1)
 	work_counts.fill(0)
 
 func get_lowest_work_step() -> int:
 	#the lowest step any cube in the layer is on that Merchants can take up, or -1 if there's none
-	for step in work_counts.size():
+	for step in get_work_step_count():
 		if work_counts[step] > 0:
 			return step
 	return -1
@@ -710,6 +762,9 @@ func burn_tick(cube: Cube, burn: Burn) -> void:
 		amount *= GameState.BURN_EXPLOSIVE_MULT
 	if randf() < burn.spread_chance:
 		spread_burn(cube, burn)
+	#Flames of Midas: before the fire hits, a burning Metal Cube may go up a metal
+	if GameState.has_skill(FLAMES_OF_MIDAS_SKILL) and randf() < GameState.get_midas_chance() * BURN_MIDAS_SHARE:
+		try_midas(cube)
 	if cube.take_damage(amount, LiveStats.DamageSource.BURN) and damage_numbers:
 		damage_numbers.spawn_burn_number(amount, cube.global_position)
 

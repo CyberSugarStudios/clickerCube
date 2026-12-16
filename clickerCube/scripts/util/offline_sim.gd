@@ -263,21 +263,31 @@ static func get_layer(grid: CubeGrid, mix: Mix, half: int, layer_index: int) -> 
 
 static func add_merchants(grid: CubeGrid, layer: Layer, plain_hp: float, plain_value: float) -> void:
 	#Merchant Drones raise the layer a step at a time while it lasts: each one's beams stack on a cube of its own,
-	#every plain one first, then every Copper one and on. Those cubes get tougher and worth more
+	#every plain one first, then every Copper one and on. Those cubes get tougher and worth more. With Lapidary
+	#they polish each gem they reach too (a gem keeps its polish going up, so only the clicks the next one adds),
+	#which takes a little longer and pays double
 	var beams := Drones.get_owned(Drones.MERCHANT) * Drones.get_tether_count()
 	if beams <= 0:
 		return
+	var lapidary := GameState.has_skill(Drones.LAPIDARY_SKILL)
 	var beam_time := (get_layer_time(layer) - LAYER_OVERHEAD) * beams
 	var hp_gain := 0.0
 	var value_gain := 0.0
 	var below: CubeTypeData = null
+	var below_value := 1.0
 	for reached in GameState.CUBE_LADDER:
 		var cost := Drones.get_merchant_step_time(GameState.CUBE_LADDER.find(reached))
+		var value := get_value_mult(grid, reached)
+		if lapidary and reached.polish_clicks > 0:
+			var kept := below.polish_clicks if below else 0
+			cost += (reached.polish_clicks - kept) * Drones.get_merchant_polish_time()
+			value *= GameState.POLISHED_CREDITS_MULT
 		var cubes := minf(beam_time / cost, layer.count)
 		if cubes <= 0.0:
 			break
 		hp_gain += cubes * (get_hp_mult(reached) - get_hp_mult(below))
-		value_gain += cubes * (get_value_mult(grid, reached) - get_value_mult(grid, below))
+		value_gain += cubes * (value - below_value)
+		below_value = value
 		beam_time -= cubes * cost
 		below = reached
 		if cubes < layer.count:

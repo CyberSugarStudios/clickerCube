@@ -244,6 +244,9 @@ func add_drone_stats() -> void:
 	if Drones.get_owned(Drones.MERCHANT) > 0:
 		add("Merchant steps", "%ss to %ss" % [trim(Drones.get_merchant_step_time(0)), trim(Drones.get_merchant_step_time(GameState.CUBE_LADDER.size() - 1))],
 			"How long one Merchant beam takes to turn a cube one step up: plain to Copper first, Ruby to Diamond last. Each tether holds a cube of its own (beams that have to share a cube add up their time), and Drone Click Rate speeds it up.")
+		if GameState.has_skill(Drones.LAPIDARY_SKILL):
+			add("Merchant polishing", "%ss a click" % trim(Drones.get_merchant_polish_time()),
+				"Lapidary: how long one Merchant beam takes for each polish click on a Gem Cube. They polish a gem before turning it up, finish polishing one they turned up, and polish Diamonds once there's nothing left to turn up.")
 		var beams := Drones.get_owned(Drones.MERCHANT) * tethers
 		add("Merchant appraisal", "+%s core credits" % pct(beams * Drones.MERCHANT_APPRAISAL),
 			"Once only the core is left, Merchant Drones join the ring around it and appraise it: each of their beams on it adds %s to the credits it pays (with all %d on)." % [pct(Drones.MERCHANT_APPRAISAL), beams])
@@ -299,8 +302,13 @@ func add_special_cube_stats() -> void:
 			"Fiery Explosions' fires burn for a share of this every second (Burn Damage raises it), and Explosive Drones use it.")
 	add_rare_family("Metal", GameState.get_unlocked_metals(), GameState.metal_payout_bonus)
 	if GameState.has_skill(GameState.MIDAS_TOUCH_SKILL):
+		var reach := " Midas' Reach: each Metal Cube your click splash hits rolls it too." \
+				if GameState.has_skill(CubeGrid.MIDAS_REACH_SKILL) else ""
 		add("Midas Touch chance", pct(GameState.get_midas_chance()),
-			"Each click on a Metal Cube may turn it into the next metal up: Copper, Silver, Gold, then Iridium.")
+			"Each click on a Metal Cube may turn it into the next metal up: Copper, Silver, Gold, then Iridium." + reach)
+		if GameState.has_skill(CubeGrid.FLAMES_OF_MIDAS_SKILL):
+			add("Flames of Midas chance", pct(GameState.get_midas_chance() * CubeGrid.BURN_MIDAS_SHARE),
+				"Each burn tick (every %ss) on a burning Metal Cube may turn it into the next metal up." % trim(GameState.BURN_TICK))
 	add_rare_family("Gem", GameState.get_unlocked_gems(), GameState.gem_payout_bonus)
 	if GameState.has_skill(GameState.POLISHING_SKILL):
 		add("Polished gem payout", mult(GameState.POLISHED_CREDITS_MULT),
