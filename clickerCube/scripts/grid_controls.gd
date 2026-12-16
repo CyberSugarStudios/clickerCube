@@ -4,6 +4,8 @@ extends Node
 #Polishing's words over a gem: its progress, and the moment it's done
 const POLISH_COLOR := Color(0.75, 0.92, 1.0)
 const POLISHED_COLOR := Color(0.55, 1.0, 0.95)
+#Midas Touch's word over a metal it raises
+const MIDAS_COLOR := Color(1.0, 0.82, 0.25)
 #endregion
 
 #region - VARS
@@ -101,6 +103,8 @@ func hit_once(cube: Cube, at: Vector3) -> bool:
 		else:
 			damage_numbers.spawn_text("%d/%d" % [cube.polish_clicks, cube.cube_type.polish_clicks], at, POLISH_COLOR)
 		return true
+	if GameState.has_skill(GameState.MIDAS_TOUCH_SKILL) and randf() < GameState.get_midas_chance():
+		try_midas(cube, at)
 	var is_crit := GameState.roll_click_crit()
 	var damage := GameState.get_click_damage(is_crit)
 	var total := damage
@@ -126,3 +130,13 @@ func queue_tap(screen_pos: Vector2) -> void:
 func rotate_grid(relative: Vector2) -> void:
 	grid.rotate(Vector3.UP, relative.x * rotate_speed)
 	grid.rotate(Vector3.RIGHT, relative.y * rotate_speed)
+
+func try_midas(cube: Cube, at: Vector3) -> void:
+	#Midas Touch: a Metal Cube turns into the next metal up (keeping its share of HP), before the click hits it.
+	#Iridium is the top, and the core is left to Golden Core
+	var step := GameState.METAL_TIERS.find(cube.cube_type) + 1
+	if step <= 0 or step >= GameState.METAL_TIERS.size() or cube.is_black_hole or cube.is_locked or cube.is_broken:
+		return
+	var metal := GameState.METAL_TIERS[step]
+	grid.change_cube_type(cube, metal)
+	damage_numbers.spawn_text("%s!" % metal.display_name, at, MIDAS_COLOR, true)

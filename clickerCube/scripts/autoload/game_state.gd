@@ -69,6 +69,7 @@ const SCORCHED_EARTH_MULT: float = 1.25
 const METAL_SKILL: SkillNodeData = preload("res://resources/skills/metal_cubes.tres")
 const GEM_SKILL: SkillNodeData = preload("res://resources/skills/gem_cubes.tres")
 const POLISHING_SKILL: SkillNodeData = preload("res://resources/skills/polishing.tres")
+const MIDAS_TOUCH_SKILL: SkillNodeData = preload("res://resources/skills/midas_touch.tres")
 const PROSPECTING_SKILL: SkillNodeData = preload("res://resources/skills/prospecting.tres")
 const BOUNTY_SKILL: SkillNodeData = preload("res://resources/skills/bounty.tres")
 const MOTHERLODE_SKILL: SkillNodeData = preload("res://resources/skills/motherlode.tres")
@@ -84,6 +85,8 @@ const TRANSMUTATION_CHANCE: float = 0.25
 const SPOILS_PER_DRONE: float = 0.02
 #Polishing: a polished Gem Cube pays this much more
 const POLISHED_CREDITS_MULT: float = 2.0
+#Midas Touch: each rank's chance that a click on a Metal Cube turns it into the next metal up
+const MIDAS_CHANCES: Array[float] = [0.05, 0.15, 0.25]
 const COPPER_TYPE: CubeTypeData = preload("res://resources/cube_types/copper.tres")
 const SILVER_TYPE: CubeTypeData = preload("res://resources/cube_types/silver.tres")
 const GOLDEN_TYPE: CubeTypeData = preload("res://resources/cube_types/golden.tres")
@@ -116,12 +119,13 @@ const BOUNTY_PAYOUT_UPGRADE: UpgradeData = preload("res://resources/upgrades/bou
 #and an old perk file still in the project is skipped (with a warning) instead of showing up twice
 const RENAMED_SKILLS: Dictionary[StringName, StringName] = {
 	&"copper_cubes": &"metal_cubes", &"silver_cubes": &"gem_cubes", &"gold_cubes": &"motherlode",
-	&"gold_plating": &"transmutation", &"copper_bursts": &"metal_bursts", &"silver_bursts": &"polishing",
+	&"gold_plating": &"transmutation", &"copper_bursts": &"midas_touch", &"silver_bursts": &"polishing",
 	&"gold_explode": &"prismatic_blast", &"tithe_ii": &"coffers", &"tithe_iii": &"coffers", &"gem_bursts": &"polishing",
+	&"metal_bursts": &"midas_touch",
 }
-#perks taken out of the game, with the Core Shards they cost: a save that owns one gets them back (both were
-#Militant/Economic bridges, so half in Red and half in Yellow), and an old perk file still in the project is skipped
-const REMOVED_SKILLS: Dictionary[StringName, int] = {&"metal_bursts": 1, &"prismatic_blast": 3}
+#perks taken out of the game, with their Core Shard cost: a save that owns one gets it back (half Red, half Yellow:
+#Prismatic Blast was a Militant/Economic bridge), and an old perk file still in the project is skipped
+const REMOVED_SKILLS: Dictionary[StringName, int] = {&"prismatic_blast": 3}
 const RENAMED_UPGRADES: Dictionary[StringName, StringName] = {
 	&"gold_cube_chance": &"metal_chance", &"gold_cube_payout": &"metal_payout",
 }
@@ -633,6 +637,10 @@ func get_unlocked_metals() -> Array[CubeTypeData]:
 
 func get_unlocked_gems() -> Array[CubeTypeData]:
 	return get_unlocked_tiers(GEM_SKILL, GEM_TIERS, GEM_TIER_UPGRADE)
+
+func get_midas_chance() -> float:
+	var rank := get_skill_rank(MIDAS_TOUCH_SKILL)
+	return MIDAS_CHANCES[mini(rank, MIDAS_CHANCES.size()) - 1] if rank > 0 else 0.0
 
 func get_rollable_rare_types() -> Array[CubeTypeData]:
 	#the rare cubes a new cube can turn out as, rarest first: unlocked gems, then unlocked metals

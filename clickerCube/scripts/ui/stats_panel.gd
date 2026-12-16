@@ -293,6 +293,9 @@ func add_special_cube_stats() -> void:
 		add("Explosion damage", num(GameState.click_damage * GameState.explosion_damage_mult),
 			"The blast's shockwave hits the ring of cubes just outside its radius for this.")
 	add_rare_family("Metal", GameState.get_unlocked_metals(), GameState.metal_payout_bonus)
+	if GameState.has_skill(GameState.MIDAS_TOUCH_SKILL):
+		add("Midas Touch chance", pct(GameState.get_midas_chance()),
+			"Each click on a Metal Cube may turn it into the next metal up: Copper, Silver, Gold, then Iridium.")
 	add_rare_family("Gem", GameState.get_unlocked_gems(), GameState.gem_payout_bonus)
 	if GameState.has_skill(GameState.POLISHING_SKILL):
 		add("Polished gem payout", mult(GameState.POLISHED_CREDITS_MULT),
