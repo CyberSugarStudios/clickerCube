@@ -103,6 +103,8 @@ var core_slot_key: Vector2i = Vector2i(-1, -1)
 #beam 0 is the main tether to the target; the rest come from Dual, Tri and Quad-Tethers
 var beams: Array[MeshInstance3D] = []
 var beam_materials: Array[ShaderMaterial] = []
+#what each beam's shader was last given (reveal, end fade, pulse), so it's only told when one changes
+var beam_params: PackedVector3Array = []
 var beam_targets: Array[Cube] = []
 var tether_target: Cube
 var tether_reveal: float = 0.0
@@ -141,6 +143,7 @@ func _ready() -> void:
 	tether.top_level = true
 	beams.append(tether)
 	beam_materials.append(give_own_material(tether))
+	beam_params.append(TetherBeam.UNSET)
 	#copies of the beam for Dual, Tri and Quad-Tethers
 	for i in MAX_TETHERS - 1:
 		var beam := tether.duplicate() as MeshInstance3D
@@ -149,6 +152,7 @@ func _ready() -> void:
 		beam.top_level = true
 		beams.append(beam)
 		beam_materials.append(give_own_material(beam))
+		beam_params.append(TetherBeam.UNSET)
 	hide_beams()
 
 func _exit_tree() -> void:
@@ -239,8 +243,11 @@ func pick_target() -> void:
 		target = pick_nearest()
 
 func pick_nearest() -> Cube:
-	#the nearest cube no other drone is on: around the spot under it first, which stays quick on big grids
+	#the nearest cube no other drone is on: around the spot under it first, which stays quick on big grids.
+	#Failing that, an even spread of the cubes in reach, then all of them
 	var near := DroneSearch.find_nearest_cube(self)
+	if near == null:
+		near = DroneSearch.sample_nearest(self, grid.get_active_cubes())
 	return near if near else pick_best(grid.get_active_cubes(), Callable())
 
 func pick_best(cubes: Array, score: Callable) -> Cube:
@@ -630,11 +637,14 @@ func move_toward_dir(goal: Vector3, delta: float, settle: float) -> void:
 
 func apply_separation(delta: float) -> void:
 	#only the drones near this one are looked at (see DroneSearch.get_nearby)
+	var near_dot := cos(separation_angle)
 	for other in DroneSearch.get_nearby(self, separation_angle):
 		if other == self:
 			continue
-		var gap := dir.angle_to(other.dir)
-		if gap < separation_angle:
+		#the dot product rules out the far ones before the angle (which costs more) is worked out
+		var along := dir.dot(other.dir)
+		if along > near_dot:
+			var gap := acos(minf(along, 1.0))
 			var push := (dir - other.dir).normalized()
 			var strength := separation_strength * (1.0 - gap / separation_angle)
 			dir = (dir + push * strength * delta).normalized()
@@ -842,7 +852,7 @@ func update_tethers(active: bool, delta: float) -> void:
 	for i in beams.size():
 		if i < beam_targets.size():
 			var beam_pulse := get_work_pulse(beam_targets[i]) if merchant else pulse
-			draw_beam(beams[i], beam_materials[i], beam_targets[i], beam_pulse, get_beam_slot(i))
+			TetherBeam.draw(self, i, beam_targets[i], beam_pulse, get_beam_slot(i))
 		else:
 			beams[i].visible = false
 
@@ -855,38 +865,6 @@ func get_beam_slot(index: int) -> Vector2i:
 				slot.x += 1
 			slot.y += 1
 	return slot
-
-func draw_beam(beam: MeshInstance3D, material: ShaderMaterial, cube: Cube, pulse: float, slot: Vector2i) -> void:
-	var from := global_position
-	var span := get_beam_end(cube) - from
-	if slot.y > 1:
-		#beams sharing a cube land spread out around its middle, so each one shows
-		var across := get_beam_sides(span.normalized())
-		var angle := TAU * slot.x / slot.y + PI / 4.0
-		span += (across[0] * cos(angle) + across[1] * sin(angle)) * tether_spread
-	var length := span.length()
-	if length < 0.01:
-		beam.visible = false
-		return
-	beam.visible = true
-
-	# Stretch the beam's local Y axis from the drone to the cube; X and Z stay 1 unit wide.
-	var along := span / length
-	var sides := get_beam_sides(along)
-	var side := sides[0]
-	var forward := sides[1]
-	beam.global_transform = Transform3D(Basis(side, along * length, forward), from + span * 0.5)
-	material.set_shader_parameter("reveal", tether_reveal)
-	material.set_shader_parameter("end_fade", core_tether_fade if is_core(cube) else 0.0)
-	material.set_shader_parameter("pulse", pulse)
-
-static func get_beam_sides(along: Vector3) -> Array[Vector3]:
-	#two directions square to the beam and each other
-	var side := along.cross(Vector3.UP)
-	if side.length() < 0.01:
-		side = along.cross(Vector3.RIGHT)
-	side = side.normalized()
-	return [side, side.cross(along)]
 
 func get_beam_end(cube: Cube) -> Vector3:
 	#beams to the core stop inside the black hole's shadow instead of crossing it to the center. Merchants' beams

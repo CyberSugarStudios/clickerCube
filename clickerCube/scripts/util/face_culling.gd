@@ -49,11 +49,22 @@ func refresh_faces(cube: Cube) -> void:
 	update_cube(cube)
 
 func reveal_around(pos: Vector3i) -> void:
-	#a cube is gone: the cubes beside it have a face open there now
-	for dir in DIRS:
-		var beside: Cube = grid.cells.get(pos + dir)
+	#a cube is gone: each cube beside it has the face toward it open now (the one pointing the other way, which is
+	#the other of its pair in DIRS), and nothing else about it changed
+	for d in DIRS.size():
+		var beside: Cube = grid.cells.get(pos + DIRS[d])
 		if beside:
-			refresh_faces(beside)
+			open_face(beside, d ^ 1)
+
+func open_face(cube: Cube, d: int) -> void:
+	var bit := 1 << d
+	if cube.open_faces & bit:
+		return
+	cube.open_faces |= bit
+	var along := cube.grid_pos[d >> 1]
+	(slabs[d].get_or_add(along, []) as Array).append(cube)
+	if not cube.visible and is_face_shown(d, along):
+		cube.set_shown(true)
 
 func is_face_shown(d: int, along: int) -> bool:
 	#a face pointing DIRS[d], this far along its axis, can be seen from the camera
@@ -66,7 +77,7 @@ func update_cube(cube: Cube) -> void:
 			shown = true
 			break
 	if cube.visible != shown:
-		cube.visible = shown
+		cube.set_shown(shown)
 
 func get_view_limits() -> PackedInt32Array:
 	#where faces of each direction stop showing for the camera as it is now. A face counts as showing once the

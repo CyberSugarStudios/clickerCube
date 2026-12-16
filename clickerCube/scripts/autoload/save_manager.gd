@@ -7,7 +7,7 @@ const SAVE_VERSION: int = 1
 const AUTOSAVE_SECONDS: float = 30.0
 const DEBUG_DELETE_SAVE_ON_START: bool = false
 
-#the cubes in play as the save had them (CubeGrid.get_save_state), until the grid takes them to resume the run
+#the cubes in play as the save had them (GridSave.get_state), until the grid takes them to resume the run
 var saved_cubes: Dictionary = {}
 
 func _ready() -> void:
@@ -71,7 +71,7 @@ func get_cube_state() -> Dictionary:
 	if not saved_cubes.is_empty():
 		return saved_cubes
 	var grid := get_tree().get_first_node_in_group(CubeGrid.GROUP) as CubeGrid
-	return grid.get_save_state() if grid else {}
+	return GridSave.get_state(grid) if grid else {}
 
 func take_saved_cubes() -> Dictionary:
 	var state := saved_cubes

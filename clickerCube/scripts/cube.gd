@@ -51,6 +51,9 @@ var is_exposed: bool = false
 #which of its faces have nothing against them, a bit for each way in FaceCulling.DIRS (cubes whose open faces
 #all point away from the camera are hidden)
 var open_faces: int = 0
+#its place in its layer's list and in the list of cubes in reach, so it can be taken out of either at once
+var shell_slot: int = -1
+var exposed_slot: int = -1
 #false for a cube that opens under others, where it shouldn't grow in
 var pop_in: bool = true
 var cur_hp: float
@@ -183,13 +186,27 @@ func take_damage(amount: float, source: LiveStats.DamageSource) -> bool:
 	cur_hp -= amount
 	LiveStats.record_damage(source, applied)
 	damaged.emit(applied)
-	play_hit_squash()
+	#clicks always squash it; other hits (blasts, fire, drones) let a squash it's already in play out
+	if source == LiveStats.DamageSource.CLICK or not (scale_tween and scale_tween.is_running()):
+		play_hit_squash()
 	if cur_hp <= 0:
 		kill_cube()
 	return true
 
+func set_shown(value: bool) -> void:
+	#FaceCulling: a cube the camera can't see isn't drawn and has no physics body (disabled, it's taken out of the
+	#physics world, so a big grid doesn't run out of bodies). An animation it's in skips to the end
+	visible = value
+	process_mode = PROCESS_MODE_INHERIT if value else PROCESS_MODE_DISABLED
+	if not value and scale_tween:
+		scale_tween.kill()
+		scale_tween = null
+		model.scale = Vector3.ONE
+
 func play_hit_squash() -> void:
-	#animation for clicking and damaging a cube
+	#animation for clicking and damaging a cube; none on one that's hidden
+	if not visible:
+		return
 	if scale_tween:
 		scale_tween.kill()
 	model.scale = Vector3.ONE
@@ -203,6 +220,10 @@ func kill_cube() -> void:
 	collision_shape.set_deferred("disabled", true)
 	broken.emit(credit_reward)
 	#play broken cube sound
+	if not visible:
+		#hidden (and disabled, so it wouldn't animate): it just goes
+		queue_free()
+		return
 	if scale_tween:
 		scale_tween.kill()
 	scale_tween = create_tween()

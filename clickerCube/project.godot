@@ -33,6 +33,7 @@ theme/custom="res://assets/themes/sci_fi_theme.tres"
 [physics]
 
 3d/physics_engine="Jolt Physics"
+jolt_physics_3d/limits/max_bodies=65536
 
 [rendering]
 

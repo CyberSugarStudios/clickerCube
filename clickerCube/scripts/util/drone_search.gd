@@ -4,8 +4,10 @@ extends RefCounted
 #one (for keeping apart) and the nearest cube to one, found without looking at every cube in reach
 
 #how far (in cubes) around the spot under a drone it looks for its nearest cube, a small patch and then a wider
-#one, before Drone.pick_best looks at every cube in reach
+#one, before sample_nearest and then Drone.pick_best take over
 const NEAR_RADII: Array[int] = [2, 5]
+#how many cubes sample_nearest looks at
+const SAMPLE_SIZE: int = 256
 
 static var drones: Array[Drone] = []
 static var drones_frame: int = -1
@@ -34,17 +36,23 @@ static func get_nearby(drone: Drone, angle: float) -> Array[Drone]:
 	if frame != buckets_frame:
 		buckets_frame = frame
 		buckets.clear()
-		#two directions this close are this far apart (the chord), so they're in the same or touching cells
-		bucket_size = maxf(2.0 * sin(angle * 0.5), 0.05)
+		#two directions this close are this far apart (the chord). The cells are twice that, so the ones it's near
+		#are in its own cell or the one beside it on the side of the cell it's on: 8 cells, not 27
+		bucket_size = maxf(4.0 * sin(angle * 0.5), 0.1)
 		for other in get_drones(drone.get_parent()):
 			(buckets.get_or_add(get_bucket(other.dir), []) as Array).append(other)
 	var found: Array[Drone] = []
-	var home := get_bucket(drone.dir)
-	for x in range(-1, 2):
-		for y in range(-1, 2):
-			for z in range(-1, 2):
-				var bucket: Array = buckets.get(home + Vector3i(x, y, z), [])
-				if not bucket.is_empty():
+	var spot := drone.dir / bucket_size
+	var home := Vector3i(spot.floor())
+	var side := Vector3i(
+			1 if spot.x - home.x >= 0.5 else -1,
+			1 if spot.y - home.y >= 0.5 else -1,
+			1 if spot.z - home.z >= 0.5 else -1)
+	for x in 2:
+		for y in 2:
+			for z in 2:
+				var bucket: Variant = buckets.get(home + Vector3i(side.x * x, side.y * y, side.z * z))
+				if bucket != null:
 					found.append_array(bucket)
 	return found
 
@@ -61,13 +69,21 @@ static func find_nearest_cube(drone: Drone) -> Cube:
 	var to := drone.dir
 	var widest := maxf(absf(to.x), maxf(absf(to.y), absf(to.z)))
 	var center := Vector3i((to * (layer / maxf(widest, 0.001))).round())
+	#the face the spot is on, and how deep the open layers go under it: there are no cubes past those, so the
+	#patch looked at is only that deep (on the faces beside it at an edge too: past that, sample_nearest finds them)
+	var axis := 0 if widest == absf(to.x) else (1 if widest == absf(to.y) else 2)
+	var depth := grid.get_open_layers() - 1
 	var claimed := drone.get_claimed_targets()
 	for radius in NEAR_RADII:
 		var best: Cube = null
 		var best_angle := INF
-		for x in range(-radius, radius + 1):
-			for y in range(-radius, radius + 1):
-				for z in range(-radius, radius + 1):
+		var low := Vector3i(-radius, -radius, -radius)
+		var high := Vector3i(radius, radius, radius)
+		low[axis] = -depth if center[axis] > 0 else 0
+		high[axis] = 0 if center[axis] > 0 else depth
+		for x in range(low.x, high.x + 1):
+			for y in range(low.y, high.y + 1):
+				for z in range(low.z, high.z + 1):
 					var cube: Cube = grid.cells.get(center + Vector3i(x, y, z))
 					if cube == null or claimed.has(cube) or not drone.is_valid_cube(cube):
 						continue
@@ -78,3 +94,24 @@ static func find_nearest_cube(drone: Drone) -> Cube:
 		if best:
 			return best
 	return null
+
+static func sample_nearest(drone: Drone, cubes: Array) -> Cube:
+	#on a big layer, the nearest free cube out of an even spread of SAMPLE_SIZE of them (looking at all of them
+	#every time a drone moves on is what made big grids slow); null when there are few cubes or none is free
+	if cubes.size() <= SAMPLE_SIZE * 2:
+		return null
+	var claimed := drone.get_claimed_targets()
+	var step := cubes.size() / float(SAMPLE_SIZE)
+	var at := randf() * step
+	var best: Cube = null
+	var best_angle := INF
+	while at < cubes.size():
+		var cube: Cube = cubes[int(at)]
+		at += step
+		if claimed.has(cube) or not drone.is_valid_cube(cube):
+			continue
+		var angle := drone.dir.angle_to(drone.get_hover_dir(cube))
+		if angle < best_angle:
+			best = cube
+			best_angle = angle
+	return best
