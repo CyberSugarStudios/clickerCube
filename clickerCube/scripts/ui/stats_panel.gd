@@ -268,7 +268,7 @@ func add_drone_stats() -> void:
 		add("  Incendiary flame", "%s/s" % num(Drones.get_flame_dps(Drones.INCENDIARY)),
 			"Each flame stream, to the cube under it while strafing: a Basic Drone's hit times your Burn Damage, every second, sped up by Drone Click Rate. It never crits.")
 		add("  Hovering flame speed", mult(Drones.get_flame_hold_mult()),
-			"Once everything burns (or on the core), an Incendiary Drone hovers over cubes and each stream burns this much faster: half your crit multiplier, or all of it with Mercenary Contracts.")
+			"Once everything burns (or on the core), an Incendiary Drone hovers over cubes and each stream hits this many times as often, each hit as big as a strafing one: half your crit multiplier, or all of it with Mercenary Contracts.")
 	if GameState.has_skill(GameState.MERC_CONTRACTS_SKILL):
 		add("Crit chance", pct(GameState.crit_chance * GameState.MERC_CRIT_SHARE), "Mercenary Contracts. Incendiary flames never crit.")
 		add("Crit damage", mult(Drones.get_crit_mult()))

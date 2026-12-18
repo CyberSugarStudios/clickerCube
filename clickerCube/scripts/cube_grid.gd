@@ -539,6 +539,15 @@ func get_exposed_core() -> Cube:
 	var core: Cube = shells[0][0]
 	return core if not core.is_broken else null
 
+func get_open_layer_list() -> Array[int]:
+	#the layers open right now, outermost first: just the outermost, or with Deep Breach the ones under it too
+	var open: Array[int] = []
+	if active_layer < 0 or shells.is_empty():
+		return open
+	for layer in range(active_layer, inner_layer - 1, -1):
+		open.append(layer)
+	return open
+
 func get_active_layer_hp() -> float:
 	return layer_hp[active_layer] if active_layer >= 0 else 0.0
 

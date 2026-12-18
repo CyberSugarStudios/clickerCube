@@ -3,17 +3,23 @@ extends RefCounted
 #Flame drones: strafing runs over cubes that aren't burning yet (see StrafeRuns), or holding a stream on one cube
 #once everything burns, and the flame streams and damage that go with them. Everything here is static
 
+#the quickest a hovering flame lands its hits (seconds apart); a bigger speed-up than that makes each hit bigger
+const MIN_HOLD_TICK: float = 0.05
+
 static func process_flame(drone: Drone, delta: float) -> void:
 	#Flame drones: while there are cubes to light, strafing runs over them one after another; once everything
 	#burns (or the core is all that's left), they hover over one cube and flame it nonstop. Either way the
-	#flame does damage the whole time it's on a cube
+	#flame does damage the whole time it's on a cube, landing it as a hit every burn tick. Hovering, the hits come
+	#faster (half your crit multiplier, all of it with Mercenary Contracts), each as big as a strafing one
 	if not drone.sweeping and (drone.run == null or not drone.run.has_live_cube()):
 		set_run(drone, StrafeRuns.plan(drone, Drones.get_strafe_length(), Drones.get_tether_count()))
+	var speed := 1.0
 	if drone.run:
 		strafe(drone, delta)
 	else:
-		hold_fire(drone, delta)
-	tick_flame(drone, delta)
+		speed = Drones.get_flame_hold_mult()
+		hold_fire(drone, delta, speed)
+	tick_flame(drone, delta, speed)
 
 static func set_run(drone: Drone, new_run: StrafeRuns.Run) -> void:
 	drone.run = new_run
@@ -63,9 +69,9 @@ static func strafe(drone: Drone, delta: float) -> void:
 		drone.sweeping = false
 		set_run(drone, null)
 
-static func hold_fire(drone: Drone, delta: float) -> void:
+static func hold_fire(drone: Drone, delta: float, speed: float) -> void:
 	#nothing to light: hover over one cube (the nearest no other drone is on) and flame it nonstop, with a
-	#stream per tether on it and the cubes touching it
+	#stream per tether on it and the cubes touching it, each hitting `speed` times as often as a strafing one
 	if not drone.is_valid_cube(drone.target):
 		drone.target = drone.pick_nearest()
 	if drone.target == null:
@@ -87,8 +93,6 @@ static func hold_fire(drone: Drone, delta: float) -> void:
 		in_range = drone.dir.angle_to(hover) < drone.attack_range and drone.is_clear_of(drone.target.position)
 		drone.apply_separation(delta)
 	var count := Drones.get_tether_count()
-	#hovering in place, every stream burns faster (half your crit multiplier, all of it with Mercenary Contracts)
-	var speed := Drones.get_flame_hold_mult()
 	if not in_range:
 		drone.beam_targets.clear()
 	elif drone.beam_targets.size() != count or drone.has_invalid_beam_target() or drone.beam_targets[0] != drone.target:
@@ -102,8 +106,8 @@ static func hold_fire(drone: Drone, delta: float) -> void:
 
 static func flame_on(drone: Drone, cube: Variant, delta: float, speed: float = 1.0) -> void:
 	#a cube under a stream: it catches fire as the flame reaches it (at the type's share of a click's burn),
-	#and builds up the stream's damage for as long as it stays in the flame. speed is how much faster than a
-	#strafing stream it burns
+	#and builds up the stream's damage for as long as it stays in the flame. speed is how many times faster than a
+	#strafing stream it builds up (a hovering one also lands it that much more often, see tick_flame)
 	if not Drone.is_live(cube):
 		return
 	if not drone.flame_damage.has(cube):
@@ -111,13 +115,14 @@ static func flame_on(drone: Drone, cube: Variant, delta: float, speed: float = 1
 		drone.grid.fires.burn_from_hit(cube, Drones.get_damage(drone.drone_type), drone.drone_type.burn_mult)
 	drone.flame_damage[cube] += Drones.get_flame_dps(drone.drone_type) * speed * delta
 
-static func tick_flame(drone: Drone, delta: float) -> void:
-	#every burn tick, each cube that was in a flame takes what it built up (flames never crit). One number shows
-	#the total, at the cube flamed last. Cubes still in the flame catch fire again, keeping their fire going
+static func tick_flame(drone: Drone, delta: float, speed: float = 1.0) -> void:
+	#every burn tick (speed times as often while hovering), each cube that was in a flame takes what it built up
+	#as one hit (flames never crit). One number shows the total, at the cube flamed last. Cubes still in the flame
+	#catch fire again on the next hit, keeping their fire going
 	drone.flame_tick -= delta
 	if drone.flame_tick > 0.0:
 		return
-	drone.flame_tick = maxf(drone.flame_tick + GameState.BURN_TICK, 0.0)
+	drone.flame_tick = maxf(drone.flame_tick + maxf(GameState.BURN_TICK / speed, MIN_HOLD_TICK), 0.0)
 	var total := 0.0
 	var number_point := Vector3.ZERO
 	for cube: Variant in drone.flame_damage:

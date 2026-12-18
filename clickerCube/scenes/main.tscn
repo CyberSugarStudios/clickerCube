@@ -315,13 +315,18 @@ theme_override_font_sizes/font_size = 12
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="LayerBar" type="ProgressBar" parent="UI/HPBars" unique_id=1329326543]
+[node name="LayerRow" type="HBoxContainer" parent="UI/HPBars" unique_id=1751030147]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="LayerBar" type="ProgressBar" parent="UI/HPBars/LayerRow" unique_id=1329326543]
 custom_minimum_size = Vector2(0, 14)
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_styles/fill = SubResource("StyleBoxFlat_jkv2x")
 show_percentage = false
 
-[node name="Text" type="Label" parent="UI/HPBars/LayerBar" unique_id=1653583911]
+[node name="Text" type="Label" parent="UI/HPBars/LayerRow/LayerBar" unique_id=1653583911]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
