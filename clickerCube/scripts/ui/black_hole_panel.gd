@@ -250,7 +250,7 @@ func get_kept_lines() -> PackedStringArray:
 	var lines := PackedStringArray()
 	var kept_names := PackedStringArray()
 	for skill in Prestige.get_kept_perks():
-		kept_names.append(skill.display_name)
+		kept_names.append(skill.get_rank_name(GameState.get_skill_rank(skill)))
 	if not kept_names.is_empty():
 		lines.append(", ".join(kept_names))
 	if GameState.has_skill(GameState.FAITHFUL_DRONES_SKILL):
@@ -310,7 +310,7 @@ func refresh_reliquary_options(first: int) -> void:
 			var wanted: Array[StringName] = [get_remembered_pick(i), get_choice_id(choice)]
 			choice.clear()
 			for skill in Prestige.get_reliquary_options(i, kept):
-				choice.add_item(skill.display_name)
+				choice.add_item(skill.get_rank_name(GameState.get_skill_rank(skill)))
 				choice.set_item_metadata(choice.item_count - 1, skill.id)
 			choice.disabled = choice.item_count == 0
 			if choice.item_count == 0:

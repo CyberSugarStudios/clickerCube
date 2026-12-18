@@ -14,6 +14,9 @@ const ROMAN: Array[String] = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", 
 ##for perks bought more than once: the Core Shard cost of each rank, lowest first.
 ##Leave empty for a one-time perk, which costs Cost
 @export var rank_costs: Array[int] = []
+##for perks bought more than once: a name for each rank, lowest first, used once you own that rank (Golden Core
+##becomes Copper Core, Silver Core...). Leave empty to number the ranks instead (Coffers II)
+@export var rank_names: Array[String] = []
 @export var prereqs: Array[SkillNodeData] = []
 
 func is_bridge() -> bool:
@@ -33,10 +36,20 @@ func get_rank_cost(owned_ranks: int) -> int:
 	return rank_costs[clampi(owned_ranks, 0, rank_costs.size() - 1)]
 
 func get_rank_name(rank: int) -> String:
-	#"Coffers II"; one-time perks, and perks you don't own yet, just use their name
+	#"Coffers II", or the rank's own name ("Silver Core"); one-time perks, and perks you don't own yet, just use
+	#their name
 	if get_max_rank() <= 1 or rank <= 0:
 		return display_name
+	if rank <= rank_names.size():
+		return rank_names[rank - 1]
 	return "%s %s" % [display_name, ROMAN[rank - 1] if rank <= ROMAN.size() else str(rank)]
+
+func get_title(rank: int) -> String:
+	#the name on its button: the rank's own name when it has one, else just the perk's name (the button shows the
+	#rank count beside it)
+	if rank > 0 and rank <= rank_names.size():
+		return rank_names[rank - 1]
+	return display_name
 
 func needs(required: SkillNodeData) -> bool:
 	#true if `required` is anywhere below this perk in the tree

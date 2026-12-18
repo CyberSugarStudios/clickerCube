@@ -6,7 +6,7 @@
 script = ExtResource("1_achvd")
 id = &"diplomat"
 display_name = "Diplomat"
-requirement = "Own every bridge perk at once"
+requirement = "Own every bridge perk at max rank"
 stat = &"all_bridges"
 goal = 1.0
 order = 780

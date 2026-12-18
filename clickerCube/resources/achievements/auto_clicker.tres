@@ -9,5 +9,6 @@ display_name = "Auto-Clicker"
 requirement = "Click cubes 100,000,000 times"
 stat = &"clicks"
 goal = 100000000.0
+reward_percent = 8.0
 order = 80
 metadata/_custom_type_script = "uid://brja567j8twdg"

@@ -6,7 +6,7 @@
 script = ExtResource("1_achvd")
 id = &"true_believer"
 display_name = "True Believer"
-requirement = "Own every Religious perk at once"
+requirement = "Own every Religious perk at max rank"
 stat = &"all_religious"
 goal = 1.0
 order = 770

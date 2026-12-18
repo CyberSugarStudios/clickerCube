@@ -9,5 +9,6 @@ display_name = "Unstoppable"
 requirement = "Click cubes 1,000,000 times"
 stat = &"clicks"
 goal = 1000000.0
+reward_percent = 6.0
 order = 60
 metadata/_custom_type_script = "uid://brja567j8twdg"

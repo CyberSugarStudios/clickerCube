@@ -30,6 +30,9 @@ const MERCHANT_POLISH_TIME: float = 1.0
 const ZEALOT_CORE_DAMAGE: float = 0.01
 #cubes an Incendiary strafing run reaches before Drone Click Rate speeds drones up
 const STRAFE_CUBES: int = 3
+#an Incendiary Drone hovering over cubes burns them faster by this share of your crit multiplier (all of it with
+#Mercenary Contracts). Its flames never crit
+const FLAME_HOLD_SHARE: float = 0.5
 #endregion
 
 #region - COUNTS
@@ -181,9 +184,16 @@ static func get_speed_up() -> float:
 	return GameState.BASE_DRONE_CLICK_INTERVAL / GameState.drone_click_interval
 
 static func get_flame_dps(type: DroneTypeData) -> float:
-	#what one flame stream deals each second to the cube under it: the type's hit times Burn Damage, sped up by
-	#Drone Click Rate. Crits (on burning cubes only) come on top, see get_crit_factor
+	#what one flame stream deals each second to the cube under it while strafing: the type's hit times Burn Damage,
+	#sped up by Drone Click Rate. Hovering over cubes, it's faster still (get_flame_hold_mult). It never crits
 	return get_damage(type) * GameState.burn_dps_fraction * get_speed_up()
+
+static func get_flame_hold_mult() -> float:
+	#an Incendiary Drone hovering over cubes (once everything burns, or on the core): each stream burns this many
+	#times faster, half your crit multiplier, or all of it with Mercenary Contracts
+	if GameState.has_skill(GameState.MERC_CONTRACTS_SKILL):
+		return GameState.crit_mult
+	return GameState.crit_mult * FLAME_HOLD_SHARE
 
 static func get_crit_factor() -> float:
 	#how much crits add to drone damage on average: 1 without Mercenary Contracts
@@ -217,10 +227,10 @@ static func get_average_damage(type: DroneTypeData) -> float:
 
 static func get_type_dps(type: DroneTypeData) -> float:
 	#what one drone of this type deals per second on average, every tether included (not splash or fire).
-	#Flame drones count their streams as always on and on burning cubes (so able to crit), as they are once
-	#everything burns. Merchant Drones deal nothing
+	#Flame drones count their streams as always on and hovering, as they are once everything burns. Merchant
+	#Drones deal nothing
 	if type.attack_style == DroneTypeData.AttackStyle.FLAME:
-		return get_flame_dps(type) * get_crit_factor() * get_tether_count()
+		return get_flame_dps(type) * get_flame_hold_mult() * get_tether_count()
 	if type.attack_style == DroneTypeData.AttackStyle.TRANSMUTE:
 		return 0.0
 	return get_average_damage(type) / get_interval(type)

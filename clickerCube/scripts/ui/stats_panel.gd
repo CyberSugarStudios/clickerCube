@@ -12,7 +12,8 @@ const CLOSED_ARROW: String = "▶"
 
 #region - EXPORTS
 @export var grid: CubeGrid
-##the panel sits just below this (the last HP bar), lined up with its left edge, and follows it if it moves
+##the panel sits just below this (the row of run buttons under the HP bars), lined up with its left edge, and
+##follows it if it moves
 @export var below: Control
 @export var gap: float = 6.0
 ##room kept free at the bottom of the screen; past that, the stats scroll
@@ -265,9 +266,11 @@ func add_drone_stats() -> void:
 			"Each capsule also hits every touching block for your splash strength's share of its hit.")
 	if Drones.get_owned(Drones.INCENDIARY) > 0:
 		add("  Incendiary flame", "%s/s" % num(Drones.get_flame_dps(Drones.INCENDIARY)),
-			"Each flame stream, to the cube under it: a Basic Drone's hit times your Burn Damage, every second, sped up by Drone Click Rate. With Mercenary Contracts it can crit on blocks already on fire.")
+			"Each flame stream, to the cube under it while strafing: a Basic Drone's hit times your Burn Damage, every second, sped up by Drone Click Rate. It never crits.")
+		add("  Hovering flame speed", mult(Drones.get_flame_hold_mult()),
+			"Once everything burns (or on the core), an Incendiary Drone hovers over cubes and each stream burns this much faster: half your crit multiplier, or all of it with Mercenary Contracts.")
 	if GameState.has_skill(GameState.MERC_CONTRACTS_SKILL):
-		add("Crit chance", pct(GameState.crit_chance * GameState.MERC_CRIT_SHARE), "Mercenary Contracts. Incendiary flames only crit on blocks already on fire.")
+		add("Crit chance", pct(GameState.crit_chance * GameState.MERC_CRIT_SHARE), "Mercenary Contracts. Incendiary flames never crit.")
 		add("Crit damage", mult(Drones.get_crit_mult()))
 	add("Drone damage per second", num(Drones.get_dps()),
 		"What all your drones deal on average, crits and every hit and flame included (not splash or fire). Merchant Drones deal none.")

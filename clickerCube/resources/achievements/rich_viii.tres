@@ -9,5 +9,6 @@ display_name = "Rich VIII"
 requirement = "Earn 1Sp credits in total"
 stat = &"credits_earned"
 goal = 1e+24
+reward_percent = 8.0
 order = 230
 metadata/_custom_type_script = "uid://brja567j8twdg"

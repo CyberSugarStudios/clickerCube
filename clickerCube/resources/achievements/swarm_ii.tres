@@ -9,5 +9,6 @@ display_name = "Swarm II"
 requirement = "Own 50 drones at once"
 stat = &"drones_owned"
 goal = 50.0
+reward_percent = 2.0
 order = 410
 metadata/_custom_type_script = "uid://brja567j8twdg"

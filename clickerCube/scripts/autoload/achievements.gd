@@ -7,7 +7,8 @@ signal unlocked(achievement: AchievementData)
 #region - CONSTS
 const SAVE_PATH := "user://achievements.json"
 const TEMP_PATH := "user://achievements.tmp"
-const SAVE_VERSION: int = 1
+#2: the perk sets (Full Arsenal and the rest) need every perk at max rank, so a file from before is checked again
+const SAVE_VERSION: int = 2
 const ACHIEVEMENTS_DIR: String = "res://resources/achievements/"
 
 #the stats achievements follow. Most are counts; the ones marked "most" keep the highest value seen, and the
@@ -84,6 +85,8 @@ const MORNING_HOURS: Vector2i = Vector2i(6, 8)
 const CLOCK_CHECK_SECONDS: float = 60.0
 #stats saved under an old name move to the new one as the file loads
 const RENAMED_STATS: Dictionary[StringName, StringName] = {&"gold_broken": &"broken_golden"}
+#the perk set stats: a file older than SAVE_VERSION 2 forgets them (and their unlocks), and they're checked again
+const PERK_SETS: Array[StringName] = [ALL_MILITANT, ALL_ECONOMIC, ALL_RELIGIOUS, ALL_BRIDGES]
 #endregion
 
 #region - VARS
@@ -239,12 +242,13 @@ func check_drones() -> void:
 		note_once(THE_ANSWER)
 
 func check_perks() -> void:
-	#Full Arsenal, Market Cornered, True Believer and Diplomat: every perk of the set owned at once
+	#Full Arsenal, Market Cornered, True Believer and Diplomat: every perk of the set owned at once, each at its
+	#max rank
 	var missing: Dictionary[StringName, bool] = {}
 	for skill in GameState.all_skills:
-		if not GameState.has_skill(skill):
+		if not GameState.is_skill_maxed(skill):
 			missing[get_perk_set(skill)] = true
-	for perk_set: StringName in [ALL_MILITANT, ALL_ECONOMIC, ALL_RELIGIOUS, ALL_BRIDGES]:
+	for perk_set in PERK_SETS:
 		if not missing.has(perk_set):
 			note_once(perk_set)
 
@@ -334,7 +338,17 @@ func load_file() -> bool:
 	var saved_unlocks: Dictionary = data.get("unlocked", {})
 	for id in saved_unlocks:
 		unlocked_at[StringName(id)] = float(saved_unlocks[id])
+	if int(data.get("version", 1)) < 2:
+		forget_perk_sets()
 	return true
+
+func forget_perk_sets() -> void:
+	#files from before the perk sets needed max ranks: they unlock again (in _ready) only if they still qualify
+	for achievement in all_achievements:
+		if achievement.stat in PERK_SETS:
+			unlocked_at.erase(achievement.id)
+	for perk_set in PERK_SETS:
+		stats.erase(perk_set)
 
 func save_file() -> void:
 	#SaveManager saves this whenever it saves the game, and an unlock saves it right away

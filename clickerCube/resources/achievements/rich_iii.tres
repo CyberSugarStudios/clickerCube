@@ -9,5 +9,6 @@ display_name = "Rich III"
 requirement = "Earn 1B credits in total"
 stat = &"credits_earned"
 goal = 1000000000.0
+reward_percent = 3.0
 order = 180
 metadata/_custom_type_script = "uid://brja567j8twdg"

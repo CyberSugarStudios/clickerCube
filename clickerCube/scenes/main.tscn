@@ -403,7 +403,7 @@ offset_right = 278.0
 offset_bottom = 104.0
 script = ExtResource("34_stats")
 grid = NodePath("../../CubeGrid")
-below = NodePath("../HPBars/BlockBar")
+below = NodePath("../HPBars/RunControls")
 
 [node name="Layout" type="VBoxContainer" parent="UI/StatsPanel" unique_id=1415982136]
 layout_mode = 2

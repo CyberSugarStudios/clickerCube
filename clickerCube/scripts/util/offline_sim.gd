@@ -372,7 +372,8 @@ static func get_flame_dps(type: DroneTypeData, layer: Layer) -> float:
 	#those spread to), each burning for Burn Duration or until its cube breaks. It can't break cubes faster than
 	#its streams and fires reach them, nor burn more cubes than are left
 	var streams := Drones.get_tether_count()
-	var stream := Drones.get_flame_dps(type) * Drones.get_crit_factor() * streams
+	#offline, they're counted as strafing (hovering, once everything burns, is faster: see Drones.get_flame_hold_mult)
+	var stream := Drones.get_flame_dps(type) * streams
 	var burn := get_burn_per_second(type)
 	var lit := get_lit_per_second(type, layer, Drones.get_owned(type)) / Drones.get_owned(type)
 	var fires := minf(lit * minf(layer.cube_hp, burn * GameState.burn_duration), burn * get_live_cubes(layer))

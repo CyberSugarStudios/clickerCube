@@ -9,6 +9,7 @@ display_name = "Megastructure I"
 requirement = "Clear a 9x9x9 cube"
 stat = &"grid_cleared"
 goal = 9.0
+reward_percent = 2.0
 order = 320
 progress = 2
 metadata/_custom_type_script = "uid://brja567j8twdg"

@@ -9,5 +9,6 @@ display_name = "Heavy Hitter V"
 requirement = "Deal 1,000 damage with a single click"
 stat = &"click_damage"
 goal = 1000.0
+reward_percent = 5.0
 order = 280
 metadata/_custom_type_script = "uid://brja567j8twdg"

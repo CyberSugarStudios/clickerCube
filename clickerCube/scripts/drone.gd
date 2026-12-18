@@ -120,8 +120,6 @@ var flame_tick: float = 0.0
 var sweeping: bool = false
 var sweep_progress: float = 0.0
 var sweep_time: float = 0.0
-#cubes a flame stream set on fire since the last burn tick: they weren't burning yet, so they can't crit
-var lit_by_flame: Dictionary = {}
 #Merchant Drones: the ladder step their cube was on when they picked it; once it goes up, they pick again
 var target_step: int = 0
 #Merchant Drones: where their last cube was, so they look around there for the next one

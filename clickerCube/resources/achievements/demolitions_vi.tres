@@ -9,5 +9,6 @@ display_name = "Demolitions VI"
 requirement = "Break 1,000,000 cubes"
 stat = &"cubes_broken"
 goal = 1000000.0
+reward_percent = 6.0
 order = 150
 metadata/_custom_type_script = "uid://brja567j8twdg"

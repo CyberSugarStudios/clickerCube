@@ -7,7 +7,7 @@
 script = ExtResource("1_e2g0e")
 id = &"mercenary_contracts"
 display_name = "Mercenary Contracts"
-description = "Drones can crit at half your crit chance, for half your crit multiplier (at least x2). Incendiary flames only crit on cubes already on fire."
+description = "Drones can crit at half your crit chance, for half your crit multiplier (at least x2). Incendiary flames never crit: instead, an Incendiary Drone hovering over cubes burns them at your full crit multiplier's speed, up from half."
 faction = 3
 tier = 8
 cost = 5

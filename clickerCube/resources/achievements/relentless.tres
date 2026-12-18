@@ -9,5 +9,6 @@ display_name = "Relentless"
 requirement = "Click cubes 100,000 times"
 stat = &"clicks"
 goal = 100000.0
+reward_percent = 5.0
 order = 50
 metadata/_custom_type_script = "uid://brja567j8twdg"

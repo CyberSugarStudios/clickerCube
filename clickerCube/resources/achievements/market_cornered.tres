@@ -6,7 +6,7 @@
 script = ExtResource("1_achvd")
 id = &"market_cornered"
 display_name = "Market Cornered"
-requirement = "Own every Economic perk at once"
+requirement = "Own every Economic perk at max rank"
 stat = &"all_economic"
 goal = 1.0
 order = 760

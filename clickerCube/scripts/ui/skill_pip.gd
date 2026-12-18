@@ -49,11 +49,13 @@ func _ready() -> void:
 
 #region - STATE
 func refresh() -> void:
-	#perks with ranks show how many you own, e.g. "Coffers (1/3)"
+	#perks with ranks show how many you own, e.g. "Coffers (1/3)", under the rank's own name if it has one
+	#("Silver Core (2/9)")
 	var max_rank := skill.get_max_rank()
-	text = skill.display_name
+	var rank := GameState.get_skill_rank(skill)
+	text = skill.get_title(rank)
 	if max_rank > 1:
-		text = "%s (%d/%d)" % [skill.display_name, GameState.get_skill_rank(skill), max_rank]
+		text = "%s (%d/%d)" % [text, rank, max_rank]
 	tooltip_text = build_tooltip()
 	self_modulate = Color.WHITE
 	if GameState.has_skill(skill):
@@ -120,6 +122,8 @@ func build_tooltip() -> String:
 		info += "\nRank %d of %d (max)" % [rank, skill.get_max_rank()]
 	else:
 		info += "\nRank %d of %d, next rank: %d %s" % [rank, skill.get_max_rank(), GameState.get_skill_cost(skill), shards]
+		if not skill.rank_names.is_empty():
+			info += "\nNext: %s" % skill.get_rank_name(rank + 1)
 	if skill.is_kept_through_collapse():
 		info += "\nKept through Collapse"
 	return info

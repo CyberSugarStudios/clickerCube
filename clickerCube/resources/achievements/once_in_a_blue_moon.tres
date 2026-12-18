@@ -9,5 +9,6 @@ display_name = "Once in a Blue Moon"
 requirement = "Break 200 Sapphire Cubes"
 stat = &"broken_sapphire"
 goal = 200.0
+reward_percent = 2.0
 order = 650
 metadata/_custom_type_script = "uid://brja567j8twdg"
