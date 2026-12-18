@@ -57,8 +57,10 @@ class Run:
 		cubes.assign(found.keys())
 		return cubes
 
-	func has_live_cube() -> bool:
-		for band in bands:
+	func has_live_cube(from: int = 0) -> bool:
+		#a cube still standing in the bands from this path index on (all of them by default)
+		for b in range(maxi(from, 0), bands.size()):
+			var band: Array = bands[b]
 			for i in band.size():
 				if Drone.is_live(band[i]):
 					return true

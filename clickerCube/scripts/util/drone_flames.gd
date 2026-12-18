@@ -11,7 +11,12 @@ static func process_flame(drone: Drone, delta: float) -> void:
 	#burns (or the core is all that's left), they hover over one cube and flame it nonstop. Either way the
 	#flame does damage the whole time it's on a cube, landing it as a hit every burn tick. Hovering, the hits come
 	#faster (half your crit multiplier, all of it with Mercenary Contracts), each as big as a strafing one
-	if not drone.sweeping and (drone.run == null or not drone.run.has_live_cube()):
+	#a run with no cube left standing ahead of the flame (its layer was cleared and a new one opened, or the rest
+	#of it broke) is dropped right away, even partway through the sweep, and the next one is planned this frame
+	if drone.run and not drone.run.has_live_cube(get_band_under(drone)):
+		drone.sweeping = false
+		set_run(drone, null)
+	if drone.run == null:
 		set_run(drone, StrafeRuns.plan(drone, Drones.get_strafe_length(), Drones.get_tether_count()))
 	var speed := 1.0
 	if drone.run:
@@ -20,6 +25,12 @@ static func process_flame(drone: Drone, delta: float) -> void:
 		speed = Drones.get_flame_hold_mult()
 		hold_fire(drone, delta, speed)
 	tick_flame(drone, delta, speed)
+
+static func get_band_under(drone: Drone) -> int:
+	#the path index under the flame partway through a sweep; 0 before the sweep starts (the whole run is ahead)
+	if not drone.sweeping or drone.run == null:
+		return 0
+	return clampi(floori(drone.sweep_progress * drone.run.path.size()), 0, drone.run.path.size() - 1)
 
 static func set_run(drone: Drone, new_run: StrafeRuns.Run) -> void:
 	drone.run = new_run
