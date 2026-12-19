@@ -52,7 +52,7 @@ static func get_click_crit_odds() -> float:
 
 static func get_average_click_hit() -> float:
 	#one click hit on average, crits included (no Fracture, splash or fire)
-	return GameState.click_damage * (1.0 + get_click_crit_odds() * (GameState.crit_mult - 1.0))
+	return GameState.get_click_damage(false) * (1.0 + get_click_crit_odds() * (GameState.crit_mult - 1.0))
 
 static func get_average_click_damage() -> float:
 	#one click on average: every Echo hit, crits included

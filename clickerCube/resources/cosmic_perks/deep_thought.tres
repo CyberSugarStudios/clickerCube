@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CosmicPerkData" format=3 uid="uid://dqpvvb8if8urx"]
+
+[ext_resource type="Script" uid="uid://bjutt4aolw0on" path="res://scripts/data/cosmic_perk_data.gd" id="1_cospk"]
+
+[resource]
+script = ExtResource("1_cospk")
+id = &"deep_thought"
+display_name = "Deep Thought"
+group = "Secrets"
+achievements = Array[StringName]([&"the_answer"])
+costs = Array[int]([2])
+rank_texts = Array[String](["Every 42nd click deals 42x damage."])
+values = Array[float]([42.0])
+order = 690
+metadata/_custom_type_script = "uid://bjutt4aolw0on"

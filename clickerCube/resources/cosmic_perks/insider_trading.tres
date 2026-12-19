@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CosmicPerkData" format=3 uid="uid://dnqjfx6ar7c64"]
+
+[ext_resource type="Script" uid="uid://bjutt4aolw0on" path="res://scripts/data/cosmic_perk_data.gd" id="1_cospk"]
+
+[resource]
+script = ExtResource("1_cospk")
+id = &"insider_trading"
+display_name = "Insider Trading"
+group = "Credits earned"
+achievements = Array[StringName]([&"rich_vi"])
+costs = Array[int]([6])
+rank_texts = Array[String](["The shop marks the upgrade with the best damage per credit, and it costs 20% less."])
+values = Array[float]([0.2])
+order = 210
+metadata/_custom_type_script = "uid://bjutt4aolw0on"

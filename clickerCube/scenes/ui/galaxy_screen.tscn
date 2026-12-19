@@ -6,6 +6,7 @@
 [ext_resource type="Script" uid="uid://lbnvwr423o1y" path="res://scripts/ui/black_hole_choice.gd" id="4_bhchc"]
 [ext_resource type="Script" uid="uid://lltir4asm10v" path="res://scripts/ui/bridge_pay_dialog.gd" id="5_brpay"]
 [ext_resource type="Script" uid="uid://5g806146yhtj" path="res://scripts/ui/exchange_dialog.gd" id="6_exchg"]
+[ext_resource type="PackedScene" uid="uid://cs3h4pfiaf34r" path="res://scenes/ui/cosmic_perks_panel.tscn" id="7_cospn"]
 
 [node name="GalaxyScreen" type="Control" unique_id=1617890461]
 layout_mode = 3
@@ -96,6 +97,9 @@ theme_override_font_sizes/font_size = 20
 horizontal_alignment = 1
 
 [node name="BlackHolePanel" parent="." unique_id=1633004817 instance=ExtResource("3_bhpnl")]
+layout_mode = 1
+
+[node name="CosmicPerksPanel" parent="." unique_id=1371952214 instance=ExtResource("7_cospn")]
 layout_mode = 1
 
 [node name="BlackHoleChoice" type="ConfirmationDialog" parent="." unique_id=1100225195]

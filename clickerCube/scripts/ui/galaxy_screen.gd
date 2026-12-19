@@ -1,7 +1,7 @@
 extends Control
 class_name GalaxyScreen
 #the galaxy between runs: the faction perk tree, Continue, and the black hole at its center,
-#which opens the Black Hole panel (Collapse, Radiation, cap raises and the Big Bang). After a Collapse you stay here
+#which opens the Black Hole panel (Collapse, Radiation, cap raises, the Big Bang and its Cosmic Perks). After a Collapse you stay here
 #to spend what you have. Except before the very first run, Continue offers black holes to choose from. Each faction's Core Shards show in its column header, and Exchange
 #(bottom left) trades one color for another
 
@@ -9,6 +9,7 @@ class_name GalaxyScreen
 @onready var continue_button: Button = $ContinueButton
 @onready var info_label: Label = $InfoLabel
 @onready var black_hole_panel: BlackHolePanel = $BlackHolePanel
+@onready var cosmic_perks_panel: CosmicPerksPanel = $CosmicPerksPanel
 @onready var black_hole_choice: BlackHoleChoice = $BlackHoleChoice
 @onready var exchange_button: Button = $ExchangeButton
 @onready var exchange_dialog: ExchangeDialog = $ExchangeDialog
@@ -20,6 +21,7 @@ func _ready() -> void:
 	exchange_button.pressed.connect(exchange_dialog.open)
 	black_hole_choice.picked.connect(start_run)
 	black_hole_panel.big_bang_confirmed.connect(play_big_bang)
+	black_hole_panel.cosmic_perks_requested.connect(cosmic_perks_panel.open)
 	GameState.core_shards_changed.connect(refresh.unbind(1))
 	GameState.radiation_changed.connect(refresh.unbind(1))
 	GameState.run_completed.connect(refresh.unbind(1))
@@ -28,6 +30,7 @@ func _ready() -> void:
 
 func open() -> void:
 	black_hole_panel.hide()
+	cosmic_perks_panel.hide()
 	refresh()
 	show()
 

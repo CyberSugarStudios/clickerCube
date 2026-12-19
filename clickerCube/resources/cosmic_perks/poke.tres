@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CosmicPerkData" format=3 uid="uid://csqqhipfjslix"]
+
+[ext_resource type="Script" uid="uid://bjutt4aolw0on" path="res://scripts/data/cosmic_perk_data.gd" id="1_cospk"]
+
+[resource]
+script = ExtResource("1_cospk")
+id = &"poke"
+display_name = "Poke"
+group = "Secrets"
+achievements = Array[StringName]([&"leave_it_alone"])
+costs = Array[int]([2])
+rank_texts = Array[String](["Clicking a drone sends it into a 5 second frenzy at triple speed (once every 30 seconds each)."])
+values = Array[float]([3.0])
+order = 620
+metadata/_custom_type_script = "uid://bjutt4aolw0on"

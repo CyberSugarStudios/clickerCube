@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CosmicPerkData" format=3 uid="uid://d51ax07widsnu"]
+
+[ext_resource type="Script" uid="uid://bjutt4aolw0on" path="res://scripts/data/cosmic_perk_data.gd" id="1_cospk"]
+
+[resource]
+script = ExtResource("1_cospk")
+id = &"meteor_shower"
+display_name = "Meteor Shower"
+group = "Metal Cubes"
+achievements = Array[StringName]([&"iridescent", &"meteoric", &"extinction_event"])
+costs = Array[int]([1, 2, 3])
+rank_texts = Array[String](["Breaking an Iridium Cube drops a meteor on random cubes, each dealing 10% of its max HP.", "Breaking an Iridium Cube drops 2 meteors on random cubes, each dealing 10% of its max HP.", "Breaking an Iridium Cube drops 3 meteors on random cubes, each dealing 10% of its max HP."])
+values = Array[float]([1.0, 2.0, 3.0])
+order = 400
+metadata/_custom_type_script = "uid://bjutt4aolw0on"

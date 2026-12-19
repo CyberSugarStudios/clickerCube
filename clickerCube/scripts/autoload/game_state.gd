@@ -330,15 +330,18 @@ func roll_crit() -> bool:
 	return randf() < crit_chance
 
 func get_click_damage(is_crit: bool) -> float:
-	return click_damage * crit_mult if is_crit else click_damage
+	#Hive Mind (a Cosmic Perk) adds to clicks only, not to the drone hits built on click damage
+	var damage := click_damage * CosmicPerks.get_hive_mind_mult()
+	return damage * crit_mult if is_crit else damage
 
 func roll_click_crit() -> bool:
-	#Static Charge: every Nth click hit is a sure crit (Echo's extra hits count); otherwise a normal roll
+	#Static Charge: every Nth click hit is a sure crit (Echo's extra hits count); otherwise a normal roll, with Hot
+	#Streak's (a Cosmic Perk) crit chance on top
 	click_hits_landed += 1
 	var every := int(get_radiation_perk_value(STATIC_CHARGE_PERK))
 	if every > 0 and click_hits_landed % every == 0:
 		return true
-	return roll_crit()
+	return randf() < crit_chance + CosmicPerks.get_click_crit_bonus()
 
 func get_click_hits() -> int:
 	#Echo: how many times each click hits

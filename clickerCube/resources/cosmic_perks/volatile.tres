@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CosmicPerkData" format=3 uid="uid://clkwy0p4xtilo"]
+
+[ext_resource type="Script" uid="uid://bjutt4aolw0on" path="res://scripts/data/cosmic_perk_data.gd" id="1_cospk"]
+
+[resource]
+script = ExtResource("1_cospk")
+id = &"volatile"
+display_name = "Volatile"
+group = "Explosions"
+achievements = Array[StringName]([&"chain_reaction_i", &"chain_reaction_ii", &"chain_reaction_iii"])
+costs = Array[int]([1, 2, 3])
+rank_texts = Array[String](["Cubes an explosion breaks have a 10% chance to explode too.", "Cubes an explosion breaks have a 20% chance to explode too.", "Cubes an explosion breaks have a 30% chance to explode too."])
+values = Array[float]([0.1, 0.2, 0.3])
+order = 360
+metadata/_custom_type_script = "uid://bjutt4aolw0on"

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CosmicPerkData" format=3 uid="uid://bux38kyvfg2it"]
+
+[ext_resource type="Script" uid="uid://bjutt4aolw0on" path="res://scripts/data/cosmic_perk_data.gd" id="1_cospk"]
+
+[resource]
+script = ExtResource("1_cospk")
+id = &"hive_mind"
+display_name = "Hive Mind"
+group = "Drones"
+achievements = Array[StringName]([&"swarm_i", &"swarm_ii", &"swarm_iii"])
+costs = Array[int]([1, 2, 3])
+rank_texts = Array[String](["Click damage +1% for each drone you own.", "Click damage +2% for each drone you own.", "Click damage +3% for each drone you own."])
+values = Array[float]([0.01, 0.02, 0.03])
+built = true
+order = 350
+metadata/_custom_type_script = "uid://bjutt4aolw0on"

@@ -10,7 +10,8 @@ static func process_flame(drone: Drone, delta: float) -> void:
 	#Flame drones: while there are cubes to light, strafing runs over them one after another; once everything
 	#burns (or the core is all that's left), they hover over one cube and flame it nonstop. Either way the
 	#flame does damage the whole time it's on a cube, landing it as a hit every burn tick. Hovering, the hits come
-	#faster (half your crit multiplier, all of it with Mercenary Contracts), each as big as a strafing one
+	#faster (half your crit multiplier, all of it with Mercenary Contracts), each as big as a strafing one.
+	#Pyromania (a Cosmic Perk) makes every flame hit harder and land faster for each cube on fire
 	#a run with no cube left standing ahead of the flame (its layer was cleared and a new one opened, or the rest
 	#of it broke) is dropped right away, even partway through the sweep, and the next one is planned this frame
 	if drone.run and not drone.run.has_live_cube(get_band_under(drone)):
@@ -18,12 +19,13 @@ static func process_flame(drone: Drone, delta: float) -> void:
 		set_run(drone, null)
 	if drone.run == null:
 		set_run(drone, StrafeRuns.plan(drone, Drones.get_strafe_length(), Drones.get_tether_count()))
-	var speed := 1.0
+	var power := CosmicPerks.get_pyromania_mult(drone.grid.fires.burns.size())
+	var speed := power
 	if drone.run:
-		strafe(drone, delta)
+		strafe(drone, delta, power)
 	else:
-		speed = Drones.get_flame_hold_mult()
-		hold_fire(drone, delta, speed)
+		speed = Drones.get_flame_hold_mult() * power
+		hold_fire(drone, delta, speed, power)
 	tick_flame(drone, delta, speed)
 
 static func get_band_under(drone: Drone) -> int:
@@ -40,9 +42,10 @@ static func set_run(drone: Drone, new_run: StrafeRuns.Run) -> void:
 	drone.sweep_progress = 0.0
 	drone.beam_targets.clear()
 
-static func strafe(drone: Drone, delta: float) -> void:
+static func strafe(drone: Drone, delta: float, power: float = 1.0) -> void:
 	#fly to the start of the run, then sweep along it with the flame on, burning each band of cubes (one per
-	#stream) as the drone passes over it. A new run starts as soon as the drone gets to it
+	#stream) as the drone passes over it. A new run starts as soon as the drone gets to it. power (Pyromania) makes
+	#the flame land that many times as often, each hit that many times as big
 	drone.locked_on_core = false
 	var count := drone.run.path.size()
 	if drone.sweeping:
@@ -74,15 +77,16 @@ static func strafe(drone: Drone, delta: float) -> void:
 		for offset in drone.run.band_offsets[under]:
 			aims.append(to_world.to_global(drone.run.get_side_point(along, offset)))
 		for cube: Variant in drone.run.bands[under]:
-			flame_on(drone, cube, delta)
+			flame_on(drone, cube, delta, power, power)
 	set_flames(drone, aims)
 	if finished:
 		drone.sweeping = false
 		set_run(drone, null)
 
-static func hold_fire(drone: Drone, delta: float, speed: float) -> void:
+static func hold_fire(drone: Drone, delta: float, speed: float, power: float = 1.0) -> void:
 	#nothing to light: hover over one cube (the nearest no other drone is on) and flame it nonstop, with a
-	#stream per tether on it and the cubes touching it, each hitting `speed` times as often as a strafing one
+	#stream per tether on it and the cubes touching it, each hitting `speed` times as often as a strafing one, and
+	#each hit `power` times as big (Pyromania)
 	if not drone.is_valid_cube(drone.target):
 		drone.target = drone.pick_nearest()
 	if drone.target == null:
@@ -112,19 +116,19 @@ static func hold_fire(drone: Drone, delta: float, speed: float) -> void:
 	var aims: Array[Vector3] = []
 	for cube in drone.beam_targets:
 		aims.append(drone.get_beam_end(cube))
-		flame_on(drone, cube, delta, speed)
+		flame_on(drone, cube, delta, speed, power)
 	set_flames(drone, aims)
 
-static func flame_on(drone: Drone, cube: Variant, delta: float, speed: float = 1.0) -> void:
+static func flame_on(drone: Drone, cube: Variant, delta: float, speed: float = 1.0, power: float = 1.0) -> void:
 	#a cube under a stream: it catches fire as the flame reaches it (at the type's share of a click's burn),
 	#and builds up the stream's damage for as long as it stays in the flame. speed is how many times faster than a
-	#strafing stream it builds up (a hovering one also lands it that much more often, see tick_flame)
+	#plain strafing stream it lands its hits (see tick_flame), and power how many times bigger each hit is
 	if not Drone.is_live(cube):
 		return
 	if not drone.flame_damage.has(cube):
 		drone.flame_damage[cube] = 0.0
 		drone.grid.fires.burn_from_hit(cube, Drones.get_damage(drone.drone_type), drone.drone_type.burn_mult)
-	drone.flame_damage[cube] += Drones.get_flame_dps(drone.drone_type) * speed * delta
+	drone.flame_damage[cube] += Drones.get_flame_dps(drone.drone_type) * speed * power * delta
 
 static func tick_flame(drone: Drone, delta: float, speed: float = 1.0) -> void:
 	#every burn tick (speed times as often while hovering), each cube that was in a flame takes what it built up

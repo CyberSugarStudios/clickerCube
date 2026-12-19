@@ -117,8 +117,10 @@ static func collapse(reliquary_picks: Array[StringName] = []) -> void:
 #region - BIG BANG
 static func big_bang() -> void:
 	#the universe starts over on the first run, a single cube: credits, Core Shards, every perk, Radiation and its
-	#perks, cap raises and Collapses all reset. Achievements keep their own file, so they're all that's left (and the
-	#Stats panel's open sections, which are only how you like it laid out)
+	#perks, cap raises and Collapses all reset. Achievements and Cosmic Perks keep their own files, so they're all
+	#that's left (and the Stats panel's open sections, which are only how you like it laid out)
+	#Dark Matter first, while this universe's Radiation is still there to pay it; every Cosmic Perk is refunded
+	CosmicPerks.big_bang()
 	GameState.get_tree().call_group(CubeGrid.GROUP, "clear_grid")
 	SaveManager.take_saved_cubes()
 	var closed_sections := GameState.stats_closed_sections.duplicate()

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CosmicPerkData" format=3 uid="uid://cxtnj4ad2ifkl"]
+
+[ext_resource type="Script" uid="uid://bjutt4aolw0on" path="res://scripts/data/cosmic_perk_data.gd" id="1_cospk"]
+
+[resource]
+script = ExtResource("1_cospk")
+id = &"piercing"
+display_name = "Piercing"
+group = "Click damage"
+achievements = Array[StringName]([&"heavy_hitter_iv"])
+costs = Array[int]([4])
+rank_texts = Array[String](["Clicks also hit every open cube behind the target in a straight line for 25%."])
+values = Array[float]([0.25])
+order = 270
+metadata/_custom_type_script = "uid://bjutt4aolw0on"

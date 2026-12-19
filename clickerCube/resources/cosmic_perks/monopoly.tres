@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CosmicPerkData" format=3 uid="uid://cj7yar8c0illc"]
+
+[ext_resource type="Script" uid="uid://bjutt4aolw0on" path="res://scripts/data/cosmic_perk_data.gd" id="1_cospk"]
+
+[resource]
+script = ExtResource("1_cospk")
+id = &"monopoly"
+display_name = "Monopoly"
+group = "Perk sets"
+achievements = Array[StringName]([&"market_cornered"])
+costs = Array[int]([1])
+rank_texts = Array[String](["Every 10th Metal or Gem Cube you break pays 10x."])
+values = Array[float]([10.0])
+order = 490
+metadata/_custom_type_script = "uid://bjutt4aolw0on"

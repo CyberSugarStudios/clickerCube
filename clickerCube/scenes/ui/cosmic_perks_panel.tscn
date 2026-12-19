@@ -1,0 +1,108 @@
+[gd_scene format=3 uid="uid://cs3h4pfiaf34r"]
+
+[ext_resource type="Script" uid="uid://d28pgp8w3ig8s" path="res://scripts/ui/cosmic_perks_panel.gd" id="1_cospn"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_cospn"]
+bg_color = Color(0.04, 0.03, 0.08, 0.96)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.7, 0.45, 1, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+shadow_color = Color(0.6, 0.35, 1, 0.25)
+shadow_size = 20
+
+[node name="CosmicPerksPanel" type="Control" unique_id=556714413]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_cospn")
+
+[node name="Dim" type="ColorRect" parent="." unique_id=1069026831]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.75)
+
+[node name="Panel" type="PanelContainer" parent="." unique_id=762183591]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -440.0
+offset_top = -300.0
+offset_right = 440.0
+offset_bottom = 300.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_cospn")
+
+[node name="Margin" type="MarginContainer" parent="Panel" unique_id=842642132]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 20
+
+[node name="Layout" type="VBoxContainer" parent="Panel/Margin" unique_id=560147357]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Header" type="HBoxContainer" parent="Panel/Margin/Layout" unique_id=1030122925]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Panel/Margin/Layout/Header" unique_id=490351850]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 26
+text = "Cosmic Perks"
+
+[node name="SummaryLabel" type="Label" parent="Panel/Margin/Layout/Header" unique_id=1097707729]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 1
+text = "Dark Matter: 0"
+
+[node name="InfoLabel" type="Label" parent="Panel/Margin/Layout" unique_id=877495386]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.72, 0.7, 0.82, 1)
+text = "Each perk needs its achievement. Perks last until the next Big Bang, which hands back all the Dark Matter spent on them."
+autowrap_mode = 3
+
+[node name="Scroll" type="ScrollContainer" parent="Panel/Margin/Layout" unique_id=1885858350]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="List" type="VBoxContainer" parent="Panel/Margin/Layout/Scroll" unique_id=556438838]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="BottomRow" type="HBoxContainer" parent="Panel/Margin/Layout" unique_id=1325409568]
+layout_mode = 2
+alignment = 2
+
+[node name="RestoreButton" type="Button" parent="Panel/Margin/Layout/BottomRow" unique_id=1006015760]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Buy last loadout"
+
+[node name="CloseButton" type="Button" parent="Panel/Margin/Layout/BottomRow" unique_id=1033378938]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+text = "Close"

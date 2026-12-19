@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CosmicPerkData" format=3 uid="uid://dbomuxy01m3fx"]
+
+[ext_resource type="Script" uid="uid://bjutt4aolw0on" path="res://scripts/data/cosmic_perk_data.gd" id="1_cospk"]
+
+[resource]
+script = ExtResource("1_cospk")
+id = &"resurrection"
+display_name = "Resurrection"
+group = "Perk sets"
+achievements = Array[StringName]([&"true_believer"])
+costs = Array[int]([1])
+rank_texts = Array[String](["Zealot Drones that dive come back 30 seconds later and can dive again."])
+values = Array[float]([30.0])
+order = 500
+metadata/_custom_type_script = "uid://bjutt4aolw0on"

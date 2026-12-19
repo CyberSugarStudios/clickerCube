@@ -16,6 +16,8 @@ const CUBE_SPACING: float = 1.0
 const MIDAS_REACH_SKILL: SkillNodeData = preload("res://resources/skills/midas_reach.tres")
 #the group the grid is in, so the save can find it
 const GROUP: StringName = &"cube_grid"
+#Overflow (a Cosmic Perk): the most cubes one hit's leftover damage moves on through
+const OVERFLOW_HOPS: int = 10
 #endregion
 
 #region - EXPORTS
@@ -77,6 +79,8 @@ var work: GridWork = GridWork.new(self)
 #credits earned by hits this frame, paid in one go (working out every credit bonus for each hit of a big chain of
 #blasts adds up). Paid at the start of the next frame, and before a run ends or the grid is cleared
 var pending_credits: float = 0.0
+#Crumble (a Cosmic Perk): layers whose last cubes are already set to break this frame
+var crumbling: Dictionary[int, bool] = {}
 #endregion
 
 func _ready() -> void:
@@ -503,6 +507,7 @@ func _on_cube_broken(_credit_reward: float, cube: Cube) -> void:
 	if GridBlasts.explodes(cube):
 		blasts.add(cube)
 	apply_motherlode(cube.layer)
+	check_crumble(cube.layer)
 
 	if not shells[active_layer].is_empty():
 		return
@@ -596,6 +601,14 @@ func get_effects_root() -> Node3D:
 #endregion
 
 #region - SPLASH
+func get_weakest_neighbor(center: Vector3i) -> Cube:
+	#the touching cube (sides, edges and corners) with the least HP that can take a hit, or null
+	var weakest: Cube = null
+	for cube in get_cubes_in_radius(center, 1):
+		if not cube.is_broken and not cube.is_locked and (weakest == null or cube.cur_hp < weakest.cur_hp):
+			weakest = cube
+	return weakest
+
 func get_cubes_in_radius(center: Vector3i, radius: int) -> Array[Cube]:
 	var found: Array[Cube] = []
 	for x in range(-radius, radius + 1):
@@ -639,4 +652,47 @@ func try_midas(cube: Cube) -> bool:
 	change_cube_type(cube, RareCubes.METAL_TIERS[step])
 	midas_raised.emit(cube)
 	return true
+#endregion
+
+#region - COSMIC PERKS
+func spill_overflow(from: Vector3i, excess: float, source: LiveStats.DamageSource, generation: int) -> void:
+	#Overflow: the damage a hit had left after breaking its cube goes on to the touching cube with the least HP, and
+	#on from there while it keeps breaking them. generation is the grid's before the hit, so nothing spills into a
+	#grid that the hit's break rebuilt (a run's next, bigger cube)
+	if not CosmicPerks.has(CosmicPerks.OVERFLOW) or generation != grid_generation:
+		return
+	excess *= CosmicPerks.get_value(CosmicPerks.OVERFLOW)
+	var at := from
+	for _hop in OVERFLOW_HOPS:
+		if excess <= 0.0 or generation != grid_generation:
+			return
+		var next := get_weakest_neighbor(at)
+		if next == null:
+			return
+		var hp := next.cur_hp
+		if not next.take_damage(excess, source) or not next.is_broken:
+			return
+		excess -= hp
+		at = next.grid_pos
+
+func check_crumble(layer: int) -> void:
+	#Crumble: once few enough of a layer's cubes are left, the rest break on their own and pay in full. Next frame,
+	#so the break that set it off finishes first. Never the core
+	if layer <= 0 or crumbling.has(layer) or layer >= shells.size() or not CosmicPerks.has(CosmicPerks.CRUMBLE):
+		return
+	var left := shells[layer].size()
+	if left == 0 or left > floori(get_layer_count(layer) * CosmicPerks.get_value(CosmicPerks.CRUMBLE)):
+		return
+	crumbling[layer] = true
+	crumble_layer.call_deferred(layer, grid_generation)
+
+func crumble_layer(layer: int, generation: int) -> void:
+	#the flag comes off after, so these breaks don't set it off again
+	if generation == grid_generation and layer < shells.size():
+		for cube: Cube in shells[layer].duplicate():
+			if generation != grid_generation:
+				break
+			if is_instance_valid(cube) and not cube.is_broken and not cube.is_black_hole:
+				cube.take_damage(cube.cur_hp, LiveStats.DamageSource.SPLASH)
+	crumbling.erase(layer)
 #endregion

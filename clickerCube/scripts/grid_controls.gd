@@ -36,6 +36,8 @@ var tap_pos: Vector2
 var press_time: float = 0.0
 #The Abyss Stares Back: how long the run's core has gone unclicked
 var core_wait: float = 0.0
+#the Cosmic Perks that change clicks (Momentum, Patience, Bullseye, Shadowboxing)
+var click_perks: ClickPerks
 #endregion
 
 func _ready() -> void:
@@ -44,6 +46,9 @@ func _ready() -> void:
 	if grid:
 		grid.midas_raised.connect(show_midas)
 		grid.gem_polished.connect(show_polished)
+		click_perks = ClickPerks.new()
+		add_child(click_perks)
+		click_perks.setup(grid, camera, damage_numbers)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.device == InputEvent.DEVICE_ID_EMULATION:
@@ -106,6 +111,7 @@ func hit_cube_at(screen_pos: Vector2) -> void:
 		Achievements.add(Achievements.DRONE_CLICKS)
 	if result.is_empty():
 		Achievements.add(Achievements.EMPTY_CLICKS)
+		shadowbox()
 		return
 	var cube := result.collider as Cube
 	#Deep Breach: a cube under the outermost layer can be seen through a gap before it's in reach. A miss on the
@@ -119,14 +125,27 @@ func hit_cube_at(screen_pos: Vector2) -> void:
 		grid.player_target = cube
 	if cube.is_black_hole:
 		core_wait = 0.0
+	land_click(cube, result.position, click_perks.get_click_mult(cube))
+
+func shadowbox() -> void:
+	#Shadowboxing (a Cosmic Perk): a click on empty space hits a random cube you can reach instead, for part of a click
+	if GameState.run_waiting or not CosmicPerks.has(CosmicPerks.SHADOWBOXING):
+		return
+	var cube := click_perks.pick_cube()
+	if cube:
+		land_click(cube, cube.global_position,
+			click_perks.get_click_mult(null) * CosmicPerks.get_value(CosmicPerks.SHADOWBOXING))
+
+func land_click(cube: Cube, at: Vector3, mult: float) -> void:
+	#one click on a cube. mult is what the Cosmic Perks that change clicks multiply every hit of it by
 	LiveStats.record_click()
 	Achievements.add(Achievements.CLICKS)
 	#Echo: one click can hit several times; each hit rolls its own crit, splashes and burns
 	for _hit in GameState.get_click_hits():
-		if not hit_once(cube, result.position):
+		if not hit_once(cube, at, mult):
 			return
 
-func hit_once(cube: Cube, at: Vector3) -> bool:
+func hit_once(cube: Cube, at: Vector3, mult: float = 1.0) -> bool:
 	#one click hit; false once the cube can't take more (broken or locked)
 	if GameState.has_skill(RareCubes.POLISHING_SKILL) and cube.can_polish():
 		#Polishing: a click on a Gem Cube that isn't polished yet polishes it instead of hitting it
@@ -139,7 +158,8 @@ func hit_once(cube: Cube, at: Vector3) -> bool:
 		grid.try_midas(cube)
 	var is_crit := GameState.roll_click_crit()
 	Achievements.note_click_crit(is_crit)
-	var damage := GameState.get_click_damage(is_crit)
+	CosmicPerks.note_click_crit(is_crit)
+	var damage := GameState.get_click_damage(is_crit) * mult
 	var total := damage
 	if cube.is_black_hole:
 		#Event Horizon
@@ -148,8 +168,13 @@ func hit_once(cube: Cube, at: Vector3) -> bool:
 		#Fracture: a share of the cube's max HP on top, never on the core
 		total += GameState.get_fracture_damage(cube.max_hp)
 	var max_hp := cube.max_hp
+	var hp_before := cube.cur_hp
+	var generation := grid.grid_generation
 	if not cube.take_damage(total, LiveStats.DamageSource.CLICK):
 		return false
+	if cube.is_broken:
+		#Overflow (a Cosmic Perk): what the break didn't need moves on
+		grid.spill_overflow(cube.grid_pos, total - hp_before, LiveStats.DamageSource.CLICK, generation)
 	Achievements.note_max(Achievements.CLICK_DAMAGE, total)
 	if total >= max_hp * Achievements.OVERKILL_MULT:
 		Achievements.note_once(Achievements.OVERKILL)

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CosmicPerkData" format=3 uid="uid://c3tw5vasmmkhg"]
+
+[ext_resource type="Script" uid="uid://bjutt4aolw0on" path="res://scripts/data/cosmic_perk_data.gd" id="1_cospk"]
+
+[resource]
+script = ExtResource("1_cospk")
+id = &"crumble"
+display_name = "Crumble"
+group = "Cube size"
+achievements = Array[StringName]([&"megastructure_i", &"megastructure_ii", &"megastructure_iii", &"megastructure_iv"])
+costs = Array[int]([2, 3, 4, 5])
+rank_texts = Array[String](["When 2% or fewer of a layer's cubes are left, they break on their own and pay in full. Never the core.", "When 4% or fewer of a layer's cubes are left, they break on their own and pay in full. Never the core.", "When 6% or fewer of a layer's cubes are left, they break on their own and pay in full. Never the core.", "When 8% or fewer of a layer's cubes are left, they break on their own and pay in full. Never the core."])
+values = Array[float]([0.02, 0.04, 0.06, 0.08])
+built = true
+order = 320
+metadata/_custom_type_script = "uid://bjutt4aolw0on"

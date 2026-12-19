@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CosmicPerkData" format=3 uid="uid://bp2ku6hllm0ch"]
+
+[ext_resource type="Script" uid="uid://bjutt4aolw0on" path="res://scripts/data/cosmic_perk_data.gd" id="1_cospk"]
+
+[resource]
+script = ExtResource("1_cospk")
+id = &"overflow"
+display_name = "Overflow"
+group = "Secrets"
+achievements = Array[StringName]([&"overkill"])
+costs = Array[int]([2])
+rank_texts = Array[String](["Click and drone damage beyond what a cube needs spills into the touching cube with the least HP, and on from there."])
+values = Array[float]([1.0])
+built = true
+order = 680
+metadata/_custom_type_script = "uid://bjutt4aolw0on"

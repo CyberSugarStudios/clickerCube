@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CosmicPerkData" format=3 uid="uid://dtwrdq0752ax5"]
+
+[ext_resource type="Script" uid="uid://bjutt4aolw0on" path="res://scripts/data/cosmic_perk_data.gd" id="1_cospk"]
+
+[resource]
+script = ExtResource("1_cospk")
+id = &"gem_cutter"
+display_name = "Gem Cutter"
+group = "Gem Cubes"
+achievements = Array[StringName]([&"gemologist"])
+costs = Array[int]([1])
+rank_texts = Array[String](["Fully polishing a Gem Cube also polishes every Gem Cube touching it."])
+values = Array[float]([1.0])
+order = 470
+metadata/_custom_type_script = "uid://bjutt4aolw0on"

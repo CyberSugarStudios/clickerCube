@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CosmicPerkData" format=3 uid="uid://c2h4nc48g7xe5"]
+
+[ext_resource type="Script" uid="uid://bjutt4aolw0on" path="res://scripts/data/cosmic_perk_data.gd" id="1_cospk"]
+
+[resource]
+script = ExtResource("1_cospk")
+id = &"bullseye"
+display_name = "Bullseye"
+group = "Clicks"
+achievements = Array[StringName]([&"dedicated"])
+costs = Array[int]([4])
+rank_texts = Array[String](["A bullseye sits on one cube facing you. Clicking that cube multiplies the click by your combo, from x2 up to x10, and moves the bullseye to another cube. Clicking anywhere else, or letting it move on its own after 3 seconds, resets the combo."])
+values = Array[float]([10.0])
+built = true
+order = 40
+metadata/_custom_type_script = "uid://bjutt4aolw0on"

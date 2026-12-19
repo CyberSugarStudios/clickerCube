@@ -196,7 +196,7 @@ func add_damage_stats() -> void:
 
 func add_click_stats() -> void:
 	start_section("Clicking")
-	add("Damage per hit", num(GameState.click_damage))
+	add("Damage per hit", num(GameState.get_click_damage(false)))
 	add("Crit chance", pct(GameState.crit_chance))
 	add("Crit damage", mult(GameState.crit_mult))
 	var static_every := int(GameState.get_radiation_perk_value(GameState.STATIC_CHARGE_PERK))

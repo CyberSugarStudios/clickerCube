@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CosmicPerkData" format=3 uid="uid://cnh1x4hixjl1m"]
+
+[ext_resource type="Script" uid="uid://bjutt4aolw0on" path="res://scripts/data/cosmic_perk_data.gd" id="1_cospk"]
+
+[resource]
+script = ExtResource("1_cospk")
+id = &"lightning"
+display_name = "Lightning"
+group = "Gem Cubes"
+achievements = Array[StringName]([&"out_of_the_blue", &"once_in_a_blue_moon", &"true_blue"])
+costs = Array[int]([1, 2, 3])
+rank_texts = Array[String](["Every 15 seconds, lightning strikes a random open cube for 10x click damage.", "Every 10 seconds, lightning strikes a random open cube for 10x click damage.", "Every 5 seconds, lightning strikes a random open cube for 10x click damage."])
+values = Array[float]([15.0, 10.0, 5.0])
+order = 440
+metadata/_custom_type_script = "uid://bjutt4aolw0on"

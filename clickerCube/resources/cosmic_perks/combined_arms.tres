@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CosmicPerkData" format=3 uid="uid://b5eumtx8tekmx"]
+
+[ext_resource type="Script" uid="uid://bjutt4aolw0on" path="res://scripts/data/cosmic_perk_data.gd" id="1_cospk"]
+
+[resource]
+script = ExtResource("1_cospk")
+id = &"combined_arms"
+display_name = "Combined Arms"
+group = "Perk sets"
+achievements = Array[StringName]([&"full_arsenal"])
+costs = Array[int]([1])
+rank_texts = Array[String](["Basic Drones borrow a quarter of every drone type you own: Explosive splash, Incendiary ignition and Merchant turning."])
+values = Array[float]([0.25])
+order = 480
+metadata/_custom_type_script = "uid://bjutt4aolw0on"

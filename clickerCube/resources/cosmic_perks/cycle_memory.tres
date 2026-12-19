@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CosmicPerkData" format=3 uid="uid://casl7ohul25s5"]
+
+[ext_resource type="Script" uid="uid://bjutt4aolw0on" path="res://scripts/data/cosmic_perk_data.gd" id="1_cospk"]
+
+[resource]
+script = ExtResource("1_cospk")
+id = &"cycle_memory"
+display_name = "Cycle Memory"
+group = "Collapse and Radiation"
+achievements = Array[StringName]([&"collapse_ii"])
+costs = Array[int]([2])
+rank_texts = Array[String](["One shop upgrade of your choice keeps its levels through a Collapse."])
+values = Array[float]([1.0])
+order = 530
+metadata/_custom_type_script = "uid://bjutt4aolw0on"

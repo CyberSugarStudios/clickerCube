@@ -189,6 +189,13 @@ size_flags_horizontal = 3
 tooltip_text = "Start the universe over from the first run, keeping only your achievements. Trials arrive in a later update."
 text = "Big Bang"
 
+[node name="CosmicPerksButton" type="Button" parent="Panel/Margin/Layout/BottomRow" unique_id=1960347182]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "Spend Dark Matter from the Big Bang on perks that change how the game plays. They last until the next Big Bang, which refunds them."
+text = "Cosmic Perks"
+
 [node name="CloseButton" type="Button" parent="Panel/Margin/Layout/BottomRow" unique_id=879098805]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(120, 0)

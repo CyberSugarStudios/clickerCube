@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CosmicPerkData" format=3 uid="uid://cenogjxuxxc5f"]
+
+[ext_resource type="Script" uid="uid://bjutt4aolw0on" path="res://scripts/data/cosmic_perk_data.gd" id="1_cospk"]
+
+[resource]
+script = ExtResource("1_cospk")
+id = &"hold_fire"
+display_name = "Hold Fire"
+group = "Clicks"
+achievements = Array[StringName]([&"relentless"])
+costs = Array[int]([5])
+rank_texts = Array[String](["Holding the button down clicks the cube under the cursor 8 times a second at 50% damage. Each hit rolls its own crit."])
+values = Array[float]([0.5])
+order = 50
+metadata/_custom_type_script = "uid://bjutt4aolw0on"

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CosmicPerkData" format=3 uid="uid://dn54ebj6afa18"]
+
+[ext_resource type="Script" uid="uid://bjutt4aolw0on" path="res://scripts/data/cosmic_perk_data.gd" id="1_cospk"]
+
+[resource]
+script = ExtResource("1_cospk")
+id = &"swipe"
+display_name = "Swipe"
+group = "Clicks"
+achievements = Array[StringName]([&"first_contact"])
+costs = Array[int]([1])
+rank_texts = Array[String](["Hold the button and drag across the cube to hit every cube you pass for 25% of a click (each cube up to 4 times a second)."])
+values = Array[float]([0.25])
+order = 10
+metadata/_custom_type_script = "uid://bjutt4aolw0on"

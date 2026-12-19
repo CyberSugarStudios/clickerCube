@@ -628,9 +628,13 @@ func hit(cube: Cube) -> void:
 
 static func land_hit(on_grid: CubeGrid, numbers: DamageNumbers, type: DroneTypeData, cube: Cube, damage: float,
 		is_crit: bool, number_point: Vector3) -> void:
-	#one drone hit: the damage, its number, the type's splash and fire
+	#one drone hit: the damage, its number, the type's splash and fire, and what Overflow (a Cosmic Perk) spills on
+	var hp_before := cube.cur_hp
+	var generation := on_grid.grid_generation
 	if not cube.take_damage(damage, LiveStats.DamageSource.DRONE):
 		return
+	if cube.is_broken:
+		on_grid.spill_overflow(cube.grid_pos, damage - hp_before, LiveStats.DamageSource.DRONE, generation)
 	numbers.spawn_drone_number(damage, number_point, is_crit, type.number_color, type.crit_number_color)
 	if type.splash:
 		on_grid.apply_splash(cube.grid_pos, damage * GameState.splash_fraction, type.burn_mult)

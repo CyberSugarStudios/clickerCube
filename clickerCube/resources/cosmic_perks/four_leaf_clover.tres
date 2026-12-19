@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CosmicPerkData" format=3 uid="uid://c8dcraxmd8ais"]
+
+[ext_resource type="Script" uid="uid://bjutt4aolw0on" path="res://scripts/data/cosmic_perk_data.gd" id="1_cospk"]
+
+[resource]
+script = ExtResource("1_cospk")
+id = &"four_leaf_clover"
+display_name = "Four-Leaf Clover"
+group = "Gem Cubes"
+achievements = Array[StringName]([&"green_with_envy", &"emerald_isle", &"evergreen"])
+costs = Array[int]([1, 2, 3])
+rank_texts = Array[String](["Clicks on cubes touching an Emerald Cube get +25% crit chance.", "Clicks on cubes touching an Emerald Cube get +50% crit chance.", "Clicks on cubes touching an Emerald Cube get +100% crit chance."])
+values = Array[float]([0.25, 0.5, 1.0])
+order = 430
+metadata/_custom_type_script = "uid://bjutt4aolw0on"

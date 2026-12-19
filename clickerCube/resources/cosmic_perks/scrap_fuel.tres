@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CosmicPerkData" format=3 uid="uid://dmqln4ic2rugw"]
+
+[ext_resource type="Script" uid="uid://bjutt4aolw0on" path="res://scripts/data/cosmic_perk_data.gd" id="1_cospk"]
+
+[resource]
+script = ExtResource("1_cospk")
+id = &"scrap_fuel"
+display_name = "Scrap Fuel"
+group = "Cubes broken"
+achievements = Array[StringName]([&"demolitions_ii"])
+costs = Array[int]([2])
+rank_texts = Array[String](["Every broken cube gives a random drone +50% attack speed for 3 seconds."])
+values = Array[float]([0.5])
+order = 110
+metadata/_custom_type_script = "uid://bjutt4aolw0on"

@@ -1,10 +1,13 @@
 extends Control
 class_name BlackHolePanel
 #opened from the black hole at the galaxy's center: Collapse with a reward preview,
-#Radiation, the lifetime bonus, what Radiation buys (cap raises and Radiation perks), and the Big Bang. Trials come later.
+#Radiation, the lifetime bonus, what Radiation buys (cap raises and Radiation perks), the Big Bang, and the Cosmic
+#Perks its Dark Matter buys. Trials come later.
 
 ##Big Bang was confirmed: the galaxy screen plays it (GalaxyScreen.play_big_bang)
 signal big_bang_confirmed
+##the Cosmic Perks button was pressed: the galaxy screen opens its panel over this one
+signal cosmic_perks_requested
 
 #region - EXPORTS
 ##shop upgrades whose caps Radiation can raise, in the order they're listed
@@ -32,6 +35,7 @@ signal big_bang_confirmed
 @onready var perks_list: VBoxContainer = %PerksList
 @onready var close_button: Button = %CloseButton
 @onready var big_bang_button: Button = %BigBangButton
+@onready var cosmic_perks_button: Button = %CosmicPerksButton
 @onready var confirm_big_bang: ConfirmationDialog = $ConfirmBigBang
 @onready var confirm_collapse: ConfirmationDialog = $ConfirmCollapse
 @onready var collapse_scroll: ScrollContainer = $ConfirmCollapse/Content
@@ -61,6 +65,8 @@ func _ready() -> void:
 	close_button.pressed.connect(close)
 	collapse_button.pressed.connect(_on_collapse_pressed)
 	big_bang_button.pressed.connect(_on_big_bang_pressed)
+	cosmic_perks_button.pressed.connect(cosmic_perks_requested.emit)
+	CosmicPerks.changed.connect(refresh_cosmic_button)
 	confirm_big_bang.confirmed.connect(_on_big_bang_confirmed)
 	confirm_collapse.confirmed.connect(_on_collapse_confirmed)
 	#Cold Feet
@@ -73,6 +79,7 @@ func _ready() -> void:
 	build_cap_rows()
 	build_perk_rows()
 	refresh()
+	refresh_cosmic_button()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if visible and event.is_action_pressed("ui_cancel"):
@@ -386,9 +393,23 @@ func _on_big_bang_pressed() -> void:
 	var collapses := "%d Collapse%s" % [GameState.collapse_count, "" if GameState.collapse_count == 1 else "s"]
 	confirm_big_bang.dialog_text = ("Start the universe over from the first run, with a single cube?\n\n"
 		+ "Everything resets: credits, Core Shards, every perk, Radiation and its perks, cap raises and your %s.\n\n"
-		+ "Only your achievements are kept: %d unlocked, +%s%% credits.") % [collapses,
-		Achievements.get_unlocked_count(), String.num(Achievements.credit_bonus_percent)]
+		+ "Only your achievements are kept: %d unlocked, +%s%% credits.\n\n"
+		+ "%s") % [collapses, Achievements.get_unlocked_count(), String.num(Achievements.credit_bonus_percent),
+		get_dark_matter_line()]
 	confirm_big_bang.popup_centered(confirm_big_bang.size)
+
+func get_dark_matter_line() -> String:
+	#what the Big Bang pays in Dark Matter, and what it hands back from this universe's Cosmic Perks
+	var currency := CosmicPerks.CURRENCY_NAME
+	var line := "You'll get %d %s (the square root of the %d %s earned this universe)." % [
+		CosmicPerks.get_big_bang_payout(), currency, GameState.lifetime_radiation, GameState.COLLAPSE_CURRENCY_NAME]
+	var spent := CosmicPerks.get_spent()
+	if spent > 0:
+		line += " Your Cosmic Perks end, and the %d %s spent on them comes back." % [spent, currency]
+	return line
+
+func refresh_cosmic_button() -> void:
+	cosmic_perks_button.text = "Cosmic Perks (%d %s)" % [CosmicPerks.dark_matter, CosmicPerks.CURRENCY_NAME]
 
 func _on_big_bang_confirmed() -> void:
 	close()

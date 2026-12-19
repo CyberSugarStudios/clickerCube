@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CosmicPerkData" format=3 uid="uid://cxat5ja2jpbe0"]
+
+[ext_resource type="Script" uid="uid://bjutt4aolw0on" path="res://scripts/data/cosmic_perk_data.gd" id="1_cospk"]
+
+[resource]
+script = ExtResource("1_cospk")
+id = &"armor_break"
+display_name = "Armor Break"
+group = "Click damage"
+achievements = Array[StringName]([&"heavy_hitter_iii"])
+costs = Array[int]([3])
+rank_texts = Array[String](["Cubes you click take +25% damage from drones for 5 seconds."])
+values = Array[float]([0.25])
+order = 260
+metadata/_custom_type_script = "uid://bjutt4aolw0on"

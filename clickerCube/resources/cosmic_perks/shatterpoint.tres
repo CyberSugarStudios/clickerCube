@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CosmicPerkData" format=3 uid="uid://citbhawexed6w"]
+
+[ext_resource type="Script" uid="uid://bjutt4aolw0on" path="res://scripts/data/cosmic_perk_data.gd" id="1_cospk"]
+
+[resource]
+script = ExtResource("1_cospk")
+id = &"shatterpoint"
+display_name = "Shatterpoint"
+group = "Cubes broken"
+achievements = Array[StringName]([&"demolitions_vi"])
+costs = Array[int]([6])
+rank_texts = Array[String](["Cubes under 10% HP break from any hit."])
+values = Array[float]([0.1])
+order = 150
+metadata/_custom_type_script = "uid://bjutt4aolw0on"

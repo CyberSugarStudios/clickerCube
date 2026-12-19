@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CosmicPerkData" format=3 uid="uid://b81yu5gn4jfat"]
+
+[ext_resource type="Script" uid="uid://bjutt4aolw0on" path="res://scripts/data/cosmic_perk_data.gd" id="1_cospk"]
+
+[resource]
+script = ExtResource("1_cospk")
+id = &"head_start"
+display_name = "Head Start"
+group = "Credits earned"
+achievements = Array[StringName]([&"rich_vii"])
+costs = Array[int]([7])
+rank_texts = Array[String](["Each run starts with credits equal to 10% of what the last run earned."])
+values = Array[float]([0.1])
+order = 220
+metadata/_custom_type_script = "uid://bjutt4aolw0on"

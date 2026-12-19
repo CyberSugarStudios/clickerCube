@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CosmicPerkData" format=3 uid="uid://brexxufywtvd6"]
+
+[ext_resource type="Script" uid="uid://bjutt4aolw0on" path="res://scripts/data/cosmic_perk_data.gd" id="1_cospk"]
+
+[resource]
+script = ExtResource("1_cospk")
+id = &"midas_swarm"
+display_name = "Midas Swarm"
+group = "Metal Cubes"
+achievements = Array[StringName]([&"struck_gold", &"alchemist", &"anti_midas"])
+costs = Array[int]([1, 2, 3])
+rank_texts = Array[String](["Drone hits roll 25% of your Midas Touch chance.", "Drone hits roll 50% of your Midas Touch chance.", "Drone hits roll 100% of your Midas Touch chance."])
+values = Array[float]([0.25, 0.5, 1.0])
+order = 390
+metadata/_custom_type_script = "uid://bjutt4aolw0on"
