@@ -628,13 +628,17 @@ func hit(cube: Cube) -> void:
 
 static func land_hit(on_grid: CubeGrid, numbers: DamageNumbers, type: DroneTypeData, cube: Cube, damage: float,
 		is_crit: bool, number_point: Vector3) -> void:
-	#one drone hit: the damage, its number, the type's splash and fire, and what Overflow (a Cosmic Perk) spills on
+	#one drone hit: the damage, its number, the type's splash and fire, and what Overflow (a Cosmic Perk) spills on.
+	#Midas Swarm (a Cosmic Perk) gives it a share of your Midas Touch chance first
+	if (CosmicPerks.has(CosmicPerks.MIDAS_SWARM) and GameState.has_skill(RareCubes.MIDAS_TOUCH_SKILL)
+			and randf() < RareCubes.get_midas_chance() * CosmicPerks.get_value(CosmicPerks.MIDAS_SWARM)):
+		on_grid.try_midas(cube)
 	var hp_before := cube.cur_hp
 	var generation := on_grid.grid_generation
 	if not cube.take_damage(damage, LiveStats.DamageSource.DRONE):
 		return
 	if cube.is_broken:
-		on_grid.spill_overflow(cube.grid_pos, damage - hp_before, LiveStats.DamageSource.DRONE, generation)
+		on_grid.spill_overflow(cube.grid_pos, cube.last_hit - hp_before, LiveStats.DamageSource.DRONE, generation)
 	numbers.spawn_drone_number(damage, number_point, is_crit, type.number_color, type.crit_number_color)
 	if type.splash:
 		on_grid.apply_splash(cube.grid_pos, damage * GameState.splash_fraction, type.burn_mult)

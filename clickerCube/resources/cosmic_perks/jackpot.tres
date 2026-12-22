@@ -11,5 +11,6 @@ achievements = Array[StringName]([&"rich_ii"])
 costs = Array[int]([2])
 rank_texts = Array[String](["Each cube has a 1% chance to pay 50x."])
 values = Array[float]([50.0])
+built = true
 order = 170
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

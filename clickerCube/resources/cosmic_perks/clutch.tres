@@ -11,5 +11,6 @@ achievements = Array[StringName]([&"so_close"])
 costs = Array[int]([2])
 rank_texts = Array[String](["The core takes double damage during its last 10% of HP."])
 values = Array[float]([2.0])
+built = true
 order = 650
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

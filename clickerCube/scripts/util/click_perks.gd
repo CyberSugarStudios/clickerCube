@@ -1,7 +1,9 @@
 extends Node
 class_name ClickPerks
 #the Cosmic Perks that change how clicks work: Momentum's combo, Patience's charge, Bullseye's moving target and its
-#combo, and the cube Shadowboxing sends an empty-space click to. GridControls asks it for each click's multiplier
+#combo, the counted clicks (Deep Thought, Second Wind), Tantrum's opening seconds, the per-hit ones (Bruiser,
+#Four-Leaf Clover, Overcrit, Armor Break, Golden Clicks), and the cubes Shadowboxing and Ricochet send a click to.
+#GridControls asks it for each click's multiplier
 
 #region - CONSTS
 #Momentum: a click this soon after the last one adds a step; a longer pause starts over
@@ -22,6 +24,21 @@ const PICK_TRIES: int = 40
 const MOMENTUM_COLOR := Color(1.0, 0.7, 0.3)
 const PATIENCE_COLOR := Color(0.6, 0.85, 1.0)
 const BULLSEYE_COLOR := Color(1.0, 0.3, 0.3)
+#Ricochet: the most bounces one click makes, and the share of the click each lands
+const RICOCHET_MAX_BOUNCES: int = 10
+const RICOCHET_SHARE: float = 0.5
+#Second Wind: every this many clicks in a run sets it off, for this long
+const SECOND_WIND_CLICKS: int = 1000
+const SECOND_WIND_SECONDS: float = 10.0
+#Deep Thought: every this many clicks (since the game started)
+const DEEP_THOUGHT_EVERY: int = 42
+#Tantrum: how long after a run starts it lasts
+const TANTRUM_SECONDS: float = 5.0
+#Armor Break: how long a click leaves a cube open to drones
+const ARMOR_BREAK_MSEC: int = 5000
+const OVERCRIT_COLOR := Color(1.0, 0.45, 0.85)
+const SECOND_WIND_COLOR := Color(0.55, 1.0, 0.7)
+const DEEP_THOUGHT_COLOR := Color(0.7, 0.75, 1.0)
 #endregion
 
 #region - VARS
@@ -37,6 +54,10 @@ var last_click_time: float = -1.0
 var bullseye_cube: Cube
 var bullseye_combo: int = 0
 var bullseye_timer: float = 0.0
+#Deep Thought: clicks since the game started; Second Wind: clicks this run, and when its boost ends (seconds)
+var total_clicks: int = 0
+var run_clicks: int = 0
+var second_wind_until: float = -1.0
 #endregion
 
 func setup(on_grid: CubeGrid, on_camera: Camera3D, on_numbers: DamageNumbers) -> void:
@@ -45,6 +66,11 @@ func setup(on_grid: CubeGrid, on_camera: Camera3D, on_numbers: DamageNumbers) ->
 	numbers = on_numbers
 	reticle = BullseyeReticle.new()
 	grid.add_child(reticle)
+	GameState.run_started.connect(_on_run_started)
+
+func _on_run_started() -> void:
+	run_clicks = 0
+	second_wind_until = -1.0
 
 func _process(delta: float) -> void:
 	update_bullseye(delta)
@@ -61,6 +87,29 @@ func get_click_mult(cube: Cube) -> float:
 	var mult := get_momentum_mult(idle, at, cube != null)
 	mult *= get_patience_mult(idle, at, cube != null)
 	mult *= get_bullseye_mult(cube, at)
+	mult *= get_counted_mult(now, at, cube != null)
+	if CosmicPerks.has(CosmicPerks.TANTRUM) and Achievements.run_started_msec >= 0:
+		#Tantrum: the first seconds of every run
+		if (Time.get_ticks_msec() - Achievements.run_started_msec) / 1000.0 < TANTRUM_SECONDS:
+			mult *= CosmicPerks.get_value(CosmicPerks.TANTRUM)
+	return mult
+
+func get_counted_mult(now: float, at: Vector3, show_word: bool) -> float:
+	#Deep Thought: every 42nd click; Second Wind: every 1,000th click of a run starts a few seconds of harder clicks
+	total_clicks += 1
+	run_clicks += 1
+	var mult := 1.0
+	if CosmicPerks.has(CosmicPerks.DEEP_THOUGHT) and total_clicks % DEEP_THOUGHT_EVERY == 0:
+		mult *= CosmicPerks.get_value(CosmicPerks.DEEP_THOUGHT)
+		if show_word:
+			numbers.spawn_text("42!", at, DEEP_THOUGHT_COLOR, true)
+	if CosmicPerks.has(CosmicPerks.SECOND_WIND):
+		if run_clicks % SECOND_WIND_CLICKS == 0:
+			second_wind_until = now + SECOND_WIND_SECONDS
+			if show_word:
+				numbers.spawn_text("Second Wind!", at, SECOND_WIND_COLOR, true)
+		if now < second_wind_until:
+			mult *= CosmicPerks.get_value(CosmicPerks.SECOND_WIND)
 	return mult
 
 func get_momentum_mult(idle: float, at: Vector3, show_word: bool) -> float:
@@ -97,6 +146,35 @@ func get_bullseye_mult(cube: Cube, at: Vector3) -> float:
 	numbers.spawn_text("Bullseye x%d!" % (bullseye_combo + 1), at, BULLSEYE_COLOR, true)
 	move_bullseye()
 	return bullseye_combo + 1.0
+#endregion
+
+#region - HITS
+func get_crit_extra(cube: Cube) -> float:
+	#Four-Leaf Clover: crit chance for a click hit on a cube touching an Emerald Cube
+	if not CosmicPerks.has(CosmicPerks.FOUR_LEAF_CLOVER) or not grid.touches_type(cube.grid_pos, RareCubes.EMERALD_TYPE):
+		return 0.0
+	return CosmicPerks.get_value(CosmicPerks.FOUR_LEAF_CLOVER)
+
+func rolls_overcrit(crit_extra: float) -> bool:
+	#Overcrit: a crit rolls again with the crit chance past 100%
+	if not CosmicPerks.has(CosmicPerks.OVERCRIT):
+		return false
+	return randf() < GameState.get_click_crit_chance(crit_extra) - 1.0
+
+func get_hit_mult(cube: Cube) -> float:
+	#Bruiser: the more of its HP a cube has lost, the harder a click hit lands on it
+	if not CosmicPerks.has(CosmicPerks.BRUISER) or cube.max_hp <= 0.0:
+		return 1.0
+	var lost := clampf(1.0 - cube.cur_hp / cube.max_hp, 0.0, 1.0)
+	return 1.0 + CosmicPerks.get_value(CosmicPerks.BRUISER) * lost
+
+func after_hit(cube: Cube, value: float) -> void:
+	#a click hit landed: Armor Break opens the cube to drones for a while, and Golden Clicks pays a share of what it
+	#was worth (value, from before the hit)
+	if CosmicPerks.has(CosmicPerks.ARMOR_BREAK):
+		cube.armor_break_until = Time.get_ticks_msec() + ARMOR_BREAK_MSEC
+	if CosmicPerks.has(CosmicPerks.GOLDEN_CLICKS):
+		grid.pending_credits += value * grid.payout_mult * CosmicPerks.get_value(CosmicPerks.GOLDEN_CLICKS)
 #endregion
 
 #region - BULLSEYE

@@ -8,6 +8,8 @@ signal hp_changed
 signal midas_raised(cube: Cube)
 #a Merchant Drone finished polishing a Gem Cube (Lapidary)
 signal gem_polished(cube: Cube)
+##a Cosmic Perk did something to this cube worth a word over it (Jackpot!, Meteor!)
+signal cube_word(cube: Cube, text: String, color: Color)
 #endregion
 
 #region - CONSTS
@@ -18,6 +20,16 @@ const MIDAS_REACH_SKILL: SkillNodeData = preload("res://resources/skills/midas_r
 const GROUP: StringName = &"cube_grid"
 #Overflow (a Cosmic Perk): the most cubes one hit's leftover damage moves on through
 const OVERFLOW_HOPS: int = 10
+#Clutch: the share of the core's HP left when it starts taking more
+const CLUTCH_SHARE: float = 0.1
+#Jackpot: how likely a broken cube is to pay it
+const JACKPOT_CHANCE: float = 0.01
+#Meteor Shower: each meteor hits for this share of the Iridium Cube's max HP
+const METEOR_SHARE: float = 0.1
+#random cubes tried when a meteor picks where to land
+const METEOR_TRIES: int = 20
+const JACKPOT_COLOR := Color(1.0, 0.85, 0.2)
+const METEOR_COLOR := Color(0.75, 0.8, 1.0)
 #endregion
 
 #region - EXPORTS
@@ -295,6 +307,7 @@ func spawn_cube(grid_pos: Vector3i, cube_layer: int, depth: int) -> void:
 	cube.grid_pos = grid_pos
 	cube.max_hp = get_cube_hp(depth)
 	cube.credit_reward = get_cube_credits(depth)
+	cube.grid = self
 	cube.damaged.connect(_on_cube_damaged.bind(cube))
 	cube.broken.connect(_on_cube_broken.bind(cube))
 	#an inner layer (Deep Breach) opens under the outer one, where nobody sees it: it starts hidden, without a
@@ -496,6 +509,8 @@ func pay_pending_credits() -> void:
 		pending_credits = 0.0
 
 func _on_cube_broken(_credit_reward: float, cube: Cube) -> void:
+	#Jackpot reads the cube's value, so it goes before the cube leaves its layer (Bounty looks at what's left)
+	roll_jackpot(cube)
 	take_from_shell(cube)
 	cells.erase(cube.grid_pos)
 	fires.forget(cube)
@@ -504,10 +519,11 @@ func _on_cube_broken(_credit_reward: float, cube: Cube) -> void:
 	expose_under(cube)
 	culling.reveal_around(cube.grid_pos)
 	Achievements.note_broken(cube.cube_type)
-	if GridBlasts.explodes(cube):
+	if GridBlasts.explodes(cube) or is_volatile(cube):
 		blasts.add(cube)
 	apply_motherlode(cube.layer)
 	check_crumble(cube.layer)
+	drop_meteor_shower(cube)
 
 	if not shells[active_layer].is_empty():
 		return
@@ -601,6 +617,13 @@ func get_effects_root() -> Node3D:
 #endregion
 
 #region - SPLASH
+func touches_type(center: Vector3i, cube_type: CubeTypeData) -> bool:
+	#a cube of this type touches the center (sides, edges or corners)
+	for cube in get_cubes_in_radius(center, 1):
+		if cube.cube_type == cube_type and not cube.is_broken:
+			return true
+	return false
+
 func get_weakest_neighbor(center: Vector3i) -> Cube:
 	#the touching cube (sides, edges and corners) with the least HP that can take a hit, or null
 	var weakest: Cube = null
@@ -695,4 +718,58 @@ func crumble_layer(layer: int, generation: int) -> void:
 			if is_instance_valid(cube) and not cube.is_broken and not cube.is_black_hole:
 				cube.take_damage(cube.cur_hp, LiveStats.DamageSource.SPLASH)
 	crumbling.erase(layer)
+
+func get_damage_taken_mult(cube: Cube, source: LiveStats.DamageSource) -> float:
+	#what the Cosmic Perks multiply a hit on this cube by (Cube.take_damage asks): Clutch on the core's last stretch,
+	#Under Pressure as its layer empties, and Armor Break on drone hits after a click
+	if CosmicPerks.get_owned_count() == 0:
+		return 1.0
+	var mult := 1.0
+	if cube.is_black_hole:
+		if CosmicPerks.has(CosmicPerks.CLUTCH) and cube.cur_hp <= cube.max_hp * CLUTCH_SHARE:
+			mult *= CosmicPerks.get_value(CosmicPerks.CLUTCH)
+	elif CosmicPerks.has(CosmicPerks.UNDER_PRESSURE) and cube.layer < shells.size():
+		#0 with the layer full, all of it on the last cube left
+		var count := get_layer_count(cube.layer)
+		var gone := float(count - shells[cube.layer].size()) / maxi(count - 1, 1)
+		mult *= 1.0 + CosmicPerks.get_value(CosmicPerks.UNDER_PRESSURE) * clampf(gone, 0.0, 1.0)
+	if source == LiveStats.DamageSource.DRONE and cube.armor_break_until > Time.get_ticks_msec():
+		mult *= 1.0 + CosmicPerks.get_value(CosmicPerks.ARMOR_BREAK)
+	return mult
+
+func shatters(cube: Cube, amount: float) -> bool:
+	#Shatterpoint: a hit that leaves a cube (not the core) under a share of its max HP breaks it
+	if cube.is_black_hole or not CosmicPerks.has(CosmicPerks.SHATTERPOINT):
+		return false
+	return cube.cur_hp - amount < cube.max_hp * CosmicPerks.get_value(CosmicPerks.SHATTERPOINT)
+
+func is_volatile(cube: Cube) -> bool:
+	#Volatile: a cube an explosion broke may explode too
+	return (cube.last_source == LiveStats.DamageSource.EXPLOSION and CosmicPerks.has(CosmicPerks.VOLATILE)
+		and randf() < CosmicPerks.get_value(CosmicPerks.VOLATILE))
+
+func roll_jackpot(cube: Cube) -> void:
+	#Jackpot: now and then a broken cube pays many times over (on top of what its HP already paid)
+	if not CosmicPerks.has(CosmicPerks.JACKPOT) or randf() >= JACKPOT_CHANCE:
+		return
+	pending_credits += get_cube_value(cube) * payout_mult * (CosmicPerks.get_value(CosmicPerks.JACKPOT) - 1.0)
+	cube_word.emit(cube, "Jackpot!", JACKPOT_COLOR)
+
+func drop_meteor_shower(cube: Cube) -> void:
+	#Meteor Shower: a broken Iridium Cube drops meteors on random cubes in reach, next frame
+	if cube.cube_type != RareCubes.IRIDIUM_TYPE or not CosmicPerks.has(CosmicPerks.METEOR_SHOWER):
+		return
+	land_meteors.call_deferred(int(CosmicPerks.get_value(CosmicPerks.METEOR_SHOWER)), cube.max_hp * METEOR_SHARE,
+		grid_generation)
+
+func land_meteors(count: int, damage: float, generation: int) -> void:
+	for _meteor in count:
+		if generation != grid_generation or exposed_cubes.is_empty():
+			return
+		for _try in METEOR_TRIES:
+			var target := exposed_cubes[randi() % exposed_cubes.size()] as Cube
+			if is_instance_valid(target) and not target.is_broken and not target.is_locked:
+				cube_word.emit(target, "Meteor!", METEOR_COLOR)
+				target.take_damage(damage, LiveStats.DamageSource.EXPLOSION)
+				break
 #endregion

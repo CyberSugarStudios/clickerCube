@@ -11,5 +11,6 @@ achievements = Array[StringName]([&"heavy_hitter_i"])
 costs = Array[int]([1])
 rank_texts = Array[String](["Clicks deal +1% damage for every 1% of HP the cube has lost."])
 values = Array[float]([1.0])
+built = true
 order = 240
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

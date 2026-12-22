@@ -11,5 +11,6 @@ achievements = Array[StringName]([&"chain_reaction_i", &"chain_reaction_ii", &"c
 costs = Array[int]([1, 2, 3])
 rank_texts = Array[String](["Cubes an explosion breaks have a 10% chance to explode too.", "Cubes an explosion breaks have a 20% chance to explode too.", "Cubes an explosion breaks have a 30% chance to explode too."])
 values = Array[float]([0.1, 0.2, 0.3])
+built = true
 order = 360
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

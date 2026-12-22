@@ -334,14 +334,19 @@ func get_click_damage(is_crit: bool) -> float:
 	var damage := click_damage * CosmicPerks.get_hive_mind_mult()
 	return damage * crit_mult if is_crit else damage
 
-func roll_click_crit() -> bool:
-	#Static Charge: every Nth click hit is a sure crit (Echo's extra hits count); otherwise a normal roll, with Hot
-	#Streak's (a Cosmic Perk) crit chance on top
+func roll_click_crit(extra_chance: float = 0.0) -> bool:
+	#Static Charge: every Nth click hit is a sure crit (Echo's extra hits count); otherwise a normal roll at
+	#get_click_crit_chance
 	click_hits_landed += 1
 	var every := int(get_radiation_perk_value(STATIC_CHARGE_PERK))
 	if every > 0 and click_hits_landed % every == 0:
 		return true
-	return randf() < crit_chance + CosmicPerks.get_click_crit_bonus()
+	return randf() < get_click_crit_chance(extra_chance)
+
+func get_click_crit_chance(extra_chance: float = 0.0) -> float:
+	#a click hit's crit chance: yours, Hot Streak's (a Cosmic Perk) on top, and extra_chance (Four-Leaf Clover).
+	#It can pass 100%, which Overcrit uses
+	return crit_chance + CosmicPerks.get_click_crit_bonus() + extra_chance
 
 func get_click_hits() -> int:
 	#Echo: how many times each click hits

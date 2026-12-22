@@ -66,6 +66,13 @@ var black_hole: BlackHole
 var polish_clicks: int = 0
 var polish_material: ShaderMaterial
 var polish_source: Material
+#the grid it's part of, which works out the Cosmic Perks that change what a hit deals (see take_damage)
+var grid: CubeGrid
+#Armor Break (a Cosmic Perk): until when drone hits on it land harder (Time.get_ticks_msec)
+var armor_break_until: int = 0
+#the last hit: what dealt it (Volatile breaks off explosions), and how much it was after the perks above (Overflow)
+var last_source: LiveStats.DamageSource = LiveStats.DamageSource.CLICK
+var last_hit: float = 0.0
 #endregion
 
 func _ready() -> void:
@@ -182,6 +189,13 @@ func take_damage(amount: float, source: LiveStats.DamageSource) -> bool:
 	if is_locked:
 		#play clink locked sound
 		return false
+	if grid:
+		amount *= grid.get_damage_taken_mult(self, source)
+		#Shatterpoint (a Cosmic Perk): a hit that would leave it nearly broken breaks it
+		if grid.shatters(self, amount):
+			amount = maxf(amount, cur_hp)
+	last_source = source
+	last_hit = amount
 	var applied := minf(amount, cur_hp)
 	cur_hp -= amount
 	LiveStats.record_damage(source, applied)

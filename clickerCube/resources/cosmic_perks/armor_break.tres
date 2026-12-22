@@ -11,5 +11,6 @@ achievements = Array[StringName]([&"heavy_hitter_iii"])
 costs = Array[int]([3])
 rank_texts = Array[String](["Cubes you click take +25% damage from drones for 5 seconds."])
 values = Array[float]([0.25])
+built = true
 order = 260
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

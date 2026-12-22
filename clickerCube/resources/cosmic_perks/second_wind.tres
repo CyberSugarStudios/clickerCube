@@ -11,5 +11,6 @@ achievements = Array[StringName]([&"carpal_tunnel"])
 costs = Array[int]([7])
 rank_texts = Array[String](["Every 1,000 clicks in a run, your next 10 seconds of clicks deal triple damage."])
 values = Array[float]([3.0])
+built = true
 order = 70
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

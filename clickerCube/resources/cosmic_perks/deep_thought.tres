@@ -11,5 +11,6 @@ achievements = Array[StringName]([&"the_answer"])
 costs = Array[int]([2])
 rank_texts = Array[String](["Every 42nd click deals 42x damage."])
 values = Array[float]([42.0])
+built = true
 order = 690
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

@@ -46,6 +46,7 @@ func _ready() -> void:
 	if grid:
 		grid.midas_raised.connect(show_midas)
 		grid.gem_polished.connect(show_polished)
+		grid.cube_word.connect(show_word)
 		click_perks = ClickPerks.new()
 		add_child(click_perks)
 		click_perks.setup(grid, camera, damage_numbers)
@@ -141,9 +142,30 @@ func land_click(cube: Cube, at: Vector3, mult: float) -> void:
 	LiveStats.record_click()
 	Achievements.add(Achievements.CLICKS)
 	#Echo: one click can hit several times; each hit rolls its own crit, splashes and burns
+	var landed := false
 	for _hit in GameState.get_click_hits():
-		if not hit_once(cube, at, mult):
+		var hp_before := cube.cur_hp
+		var more := hit_once(cube, at, mult)
+		landed = landed or cube.cur_hp < hp_before
+		if not more:
+			break
+	if landed:
+		ricochet(cube, mult)
+
+func ricochet(from: Cube, mult: float) -> void:
+	#Ricochet (a Cosmic Perk): a click that landed may bounce on to another cube for part of its damage, and that
+	#bounce may bounce again
+	if not CosmicPerks.has(CosmicPerks.RICOCHET):
+		return
+	var last := from
+	for _bounce in ClickPerks.RICOCHET_MAX_BOUNCES:
+		if randf() >= CosmicPerks.get_value(CosmicPerks.RICOCHET):
 			return
+		var next := click_perks.pick_cube(last)
+		if next == null or next == last:
+			return
+		hit_once(next, next.global_position, mult * ClickPerks.RICOCHET_SHARE)
+		last = next
 
 func hit_once(cube: Cube, at: Vector3, mult: float = 1.0) -> bool:
 	#one click hit; false once the cube can't take more (broken or locked)
@@ -156,10 +178,15 @@ func hit_once(cube: Cube, at: Vector3, mult: float = 1.0) -> bool:
 		return true
 	if GameState.has_skill(RareCubes.MIDAS_TOUCH_SKILL) and randf() < RareCubes.get_midas_chance():
 		grid.try_midas(cube)
-	var is_crit := GameState.roll_click_crit()
+	var crit_extra := click_perks.get_crit_extra(cube)
+	var is_crit := GameState.roll_click_crit(crit_extra)
 	Achievements.note_click_crit(is_crit)
 	CosmicPerks.note_click_crit(is_crit)
-	var damage := GameState.get_click_damage(is_crit) * mult
+	var damage := GameState.get_click_damage(is_crit) * mult * click_perks.get_hit_mult(cube)
+	if is_crit and click_perks.rolls_overcrit(crit_extra):
+		#Overcrit (a Cosmic Perk): crit chance past 100% can crit the crit
+		damage *= GameState.crit_mult
+		damage_numbers.spawn_text("Overcrit!", at, ClickPerks.OVERCRIT_COLOR)
 	var total := damage
 	if cube.is_black_hole:
 		#Event Horizon
@@ -170,11 +197,14 @@ func hit_once(cube: Cube, at: Vector3, mult: float = 1.0) -> bool:
 	var max_hp := cube.max_hp
 	var hp_before := cube.cur_hp
 	var generation := grid.grid_generation
+	#Golden Clicks pays a share of what the cube is worth before the hit (a break can change it)
+	var value := grid.get_cube_value(cube) if CosmicPerks.has(CosmicPerks.GOLDEN_CLICKS) else 0.0
 	if not cube.take_damage(total, LiveStats.DamageSource.CLICK):
 		return false
+	click_perks.after_hit(cube, value)
 	if cube.is_broken:
 		#Overflow (a Cosmic Perk): what the break didn't need moves on
-		grid.spill_overflow(cube.grid_pos, total - hp_before, LiveStats.DamageSource.CLICK, generation)
+		grid.spill_overflow(cube.grid_pos, cube.last_hit - hp_before, LiveStats.DamageSource.CLICK, generation)
 	Achievements.note_max(Achievements.CLICK_DAMAGE, total)
 	if total >= max_hp * Achievements.OVERKILL_MULT:
 		Achievements.note_once(Achievements.OVERKILL)
@@ -206,6 +236,10 @@ func rotate_grid(relative: Vector2) -> void:
 func show_midas(cube: Cube) -> void:
 	if damage_numbers and faces_camera(cube):
 		damage_numbers.spawn_text("%s!" % cube.cube_type.display_name, cube.global_position, MIDAS_COLOR, true)
+
+func show_word(cube: Cube, text: String, color: Color) -> void:
+	if damage_numbers and faces_camera(cube):
+		damage_numbers.spawn_text(text, cube.global_position, color, true)
 
 func show_polished(cube: Cube) -> void:
 	if damage_numbers and faces_camera(cube):
