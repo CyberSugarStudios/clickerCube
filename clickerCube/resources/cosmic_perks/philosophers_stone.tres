@@ -11,5 +11,6 @@ achievements = Array[StringName]([&"rich_viii"])
 costs = Array[int]([8])
 rank_texts = Array[String](["Every plain cube in a run's last layer spawns as your best unlocked Metal."])
 values = Array[float]([1.0])
+built = true
 order = 230
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

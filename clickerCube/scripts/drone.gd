@@ -137,6 +137,9 @@ var dove: bool = false
 var dove_msec: int = 0
 #Scrap Fuel (a Cosmic Perk): until when it attacks faster (Time.get_ticks_msec)
 var fuel_until: int = 0
+#Poke (a Cosmic Perk): until when its frenzy lasts, and when it can be poked again (Time.get_ticks_msec)
+var frenzy_until: int = 0
+var poke_ready_msec: int = 0
 #endregion
 
 func _ready() -> void:
@@ -215,9 +218,22 @@ func _process(delta: float) -> void:
 		click_timer = maxf(click_timer - attack_delta, 0.0)
 
 func get_speed_mult() -> float:
-	if fuel_until > Time.get_ticks_msec():
-		return 1.0 + CosmicPerks.get_value(CosmicPerks.SCRAP_FUEL)
-	return 1.0
+	#Scrap Fuel and Poke (Cosmic Perks) speed it up for a while
+	var now := Time.get_ticks_msec()
+	var mult := 1.0
+	if fuel_until > now:
+		mult += CosmicPerks.get_value(CosmicPerks.SCRAP_FUEL)
+	if frenzy_until > now:
+		mult *= CosmicPerks.get_value(CosmicPerks.POKE)
+	return mult
+
+func poke() -> void:
+	#Poke: a click on it sends it into a frenzy, once in a while
+	var now := Time.get_ticks_msec()
+	if not CosmicPerks.has(CosmicPerks.POKE) or now < poke_ready_msec:
+		return
+	frenzy_until = now + CosmicPerks.POKE_MSEC
+	poke_ready_msec = now + CosmicPerks.POKE_COOLDOWN_MSEC
 
 #region - TARGETING
 func is_core(cube: Cube) -> bool:
@@ -660,6 +676,19 @@ static func land_hit(on_grid: CubeGrid, numbers: DamageNumbers, type: DroneTypeD
 	if type.splash:
 		on_grid.apply_splash(cube.grid_pos, damage * GameState.splash_fraction, type.burn_mult)
 	on_grid.fires.burn_from_hit(cube, damage, type.burn_mult)
+	if type == Drones.BASIC and CosmicPerks.has(CosmicPerks.COMBINED_ARMS) and generation == on_grid.grid_generation:
+		borrow_arms(on_grid, cube, damage)
+
+static func borrow_arms(on_grid: CubeGrid, cube: Cube, damage: float) -> void:
+	#Combined Arms (a Cosmic Perk): a Basic Drone's hit also does a share of what each other type you own does
+	var share := CosmicPerks.get_value(CosmicPerks.COMBINED_ARMS)
+	if Drones.get_owned(Drones.EXPLOSIVE) > 0:
+		on_grid.apply_splash(cube.grid_pos, damage * GameState.splash_fraction * share, 0.0)
+	if Drones.get_owned(Drones.INCENDIARY) > 0:
+		on_grid.fires.burn_from_hit(cube, damage, Drones.INCENDIARY.burn_mult * share)
+	#a share of a Merchant's turning, for the time between Basic hits (never on the core)
+	if Drones.get_owned(Drones.MERCHANT) > 0 and not cube.is_broken and cube.layer > 0 and MerchantWork.can_work(cube):
+		on_grid.work.add_time(cube, Drones.get_interval(Drones.BASIC) * share)
 #endregion
 
 #region - CAPSULES

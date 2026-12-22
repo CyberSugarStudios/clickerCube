@@ -335,7 +335,20 @@ static func get_idle_dps(layer: Layer) -> float:
 					attack += get_landed(hit * GameState.splash_fraction, layer.cube_hp) \
 							* get_capsule_neighbors(hit * GameState.splash_fraction, layer)
 				dps += owned * tethers * attack / Drones.get_interval(type)
-	return dps * DRONE_UPTIME
+	return dps * DRONE_UPTIME + get_sleep_click_dps(layer)
+
+static func get_sleep_click_dps(layer: Layer) -> float:
+	#Sleepwalking (a Cosmic Perk): you go on clicking in your sleep a few times a second, with crits and splash
+	if not CosmicPerks.has(CosmicPerks.SLEEPWALKING):
+		return 0.0
+	var plain := GameState.get_click_damage(false)
+	var crit := clampf(GameState.get_click_crit_chance(), 0.0, 1.0)
+	var hit := lerpf(plain, GameState.get_click_damage(true), crit)
+	var attack := get_landed(hit, layer.cube_hp)
+	if GameState.has_skill(GameState.SPLASH_SKILL):
+		var splash := hit * GameState.splash_fraction
+		attack += get_landed(splash, layer.cube_hp) * get_capsule_neighbors(splash, layer)
+	return attack * CosmicPerks.get_value(CosmicPerks.SLEEPWALKING)
 
 static func get_landed(hit: float, cube_hp: float) -> float:
 	#what one hit takes off a cube's HP, on average: it can't take more than the cube has left

@@ -73,6 +73,27 @@ const ETERNAL_RETURN: StringName = &"eternal_return"
 const SECOND_THOUGHTS: StringName = &"second_thoughts"
 const GEM_CUTTER: StringName = &"gem_cutter"
 const PATINA: StringName = &"patina"
+const INSIDER_TRADING: StringName = &"insider_trading"
+const AUTOBUYER: StringName = &"autobuyer"
+const PHILOSOPHERS_STONE: StringName = &"philosophers_stone"
+const CYCLE_MEMORY: StringName = &"cycle_memory"
+const AUTO_COLLAPSE: StringName = &"auto_collapse"
+const EMBASSY: StringName = &"embassy"
+const COMBINED_ARMS: StringName = &"combined_arms"
+const SPOTLIGHT: StringName = &"spotlight"
+const GEODE: StringName = &"geode"
+const LOCKSMITH: StringName = &"locksmith"
+const POKE: StringName = &"poke"
+const POWER_NAP: StringName = &"power_nap"
+const SLEEPWALKING: StringName = &"sleepwalking"
+#Locksmith: how much the HP growth from one layer to the next drops each layer in
+const LOCKSMITH_TAPER: float = 0.5
+#Power Nap: how soon you have to come back (msec), how often it pays (seconds), and how much (seconds of income)
+const POWER_NAP_WINDOW_MSEC: int = 60000
+const POWER_NAP_COOLDOWN: float = 3600.0
+#Poke: how long a poked drone's frenzy lasts, and how long before it can be poked again (msec)
+const POKE_MSEC: int = 5000
+const POKE_COOLDOWN_MSEC: int = 30000
 #Rebound: how fast the game plays in its runs
 const REBOUND_SPEED: float = 2.0
 #Second Thoughts: the most it adds to a Collapse's reward, and how often a cancel can add to it (msec)
@@ -121,6 +142,20 @@ var rebound_runs: int = 0
 var fast_track_run: int = 0
 var second_thoughts: float = 0.0
 var last_cancel_msec: int = -1
+#saved too: the upgrades ticked for the Autobuyer, the Auto-Collapse target (0 is off), the perk Embassy keeps and
+#the upgrade Cycle Memory keeps (the last ones picked in the Collapse dialog), and when Power Nap last paid (unix)
+var auto_upgrades: Array[StringName] = []
+var auto_collapse_target: int = 0
+var embassy_pick: StringName = &""
+var memory_pick: StringName = &""
+var last_nap_unix: float = 0.0
+#live only: the Autobuyer's timer, Insider Trading's pick (worked out again after the shop changes), and Power
+#Nap's note of when you left and what you were earning then
+var autobuy_timer: float = 0.0
+var insider_pick: UpgradeData
+var insider_dirty: bool = true
+var away_msec: int = -1
+var away_rate: float = 0.0
 #endregion
 
 func _ready() -> void:
@@ -131,12 +166,45 @@ func _ready() -> void:
 	loaded = true
 	GameState.run_started.connect(_on_run_started)
 	GameState.run_completed.connect(_on_run_completed)
+	GameState.upgrades_changed.connect(mark_insider_dirty)
+	GameState.skills_changed.connect(mark_insider_dirty)
+	changed.connect(mark_insider_dirty)
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	#Rebound: its runs play faster (not while you're between runs)
 	var speed := REBOUND_SPEED if is_rebounding() else 1.0
 	if Engine.time_scale != speed:
 		Engine.time_scale = speed
+	ShopPerks.tick_autobuyer(delta)
+
+func _notification(what: int) -> void:
+	#Power Nap: leaving notes what you were earning; coming back soon enough pays a stretch of it
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		away_msec = Time.get_ticks_msec()
+		away_rate = LiveStats.credits.get_rate()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		try_power_nap()
+		away_msec = -1
+
+func mark_insider_dirty() -> void:
+	insider_dirty = true
+
+func try_power_nap() -> void:
+	if not has(POWER_NAP) or away_msec < 0 or Time.get_ticks_msec() - away_msec > POWER_NAP_WINDOW_MSEC:
+		return
+	var now := Time.get_unix_time_from_system()
+	if now - last_nap_unix < POWER_NAP_COOLDOWN:
+		return
+	var pay := away_rate * get_value(POWER_NAP) * GameState.get_offline_efficiency()
+	if pay <= 0.0:
+		return
+	#already counted with your credit bonuses, so it goes straight in
+	last_nap_unix = now
+	GameState.credits += pay
+	GameState.credits_dirty = true
+	Achievements.add(Achievements.CREDITS_EARNED, pay)
+	note_earned(pay)
+	save_file()
 
 func _on_run_started() -> void:
 	#Head Start: a share of what the last run earned, before this run's count starts
@@ -151,6 +219,55 @@ func _on_run_completed(shards: int) -> void:
 	if shards > 0 and rebound_runs > 0:
 		rebound_runs -= 1
 		save_file()
+	#Auto-Collapse waits a frame, so everything else hears about the finished run first
+	if shards > 0:
+		try_auto_collapse.call_deferred()
+
+func try_auto_collapse() -> void:
+	#Auto-Collapse: once a finished run's Collapse would pay the target, it Collapses with your remembered picks
+	if not has(AUTO_COLLAPSE) or auto_collapse_target <= 0 or not Prestige.can_collapse():
+		return
+	if Prestige.get_collapse_reward() < auto_collapse_target:
+		return
+	var picks: Array[StringName] = []
+	picks.assign(GameState.reliquary_memory)
+	Prestige.collapse(picks)
+
+func set_auto_collapse_target(target: int) -> void:
+	auto_collapse_target = maxi(target, 0)
+	save_file()
+
+func is_auto_bought(upgrade: UpgradeData) -> bool:
+	return auto_upgrades.has(upgrade.id)
+
+func set_auto_bought(upgrade: UpgradeData, value: bool) -> void:
+	#Autobuyer: tick or untick an upgrade
+	if value and not auto_upgrades.has(upgrade.id):
+		auto_upgrades.append(upgrade.id)
+	elif not value:
+		auto_upgrades.erase(upgrade.id)
+	save_file()
+
+func set_collapse_picks(embassy: StringName, memory: StringName) -> void:
+	#what the Collapse dialog had picked for Embassy and Cycle Memory
+	embassy_pick = embassy
+	memory_pick = memory
+	save_file()
+
+func get_hp_growth(depth: int, growth: float) -> float:
+	#how many times a cube this deep has the outermost layer's HP. Locksmith: each layer in grows it by less than
+	#the one before (down to its floor) instead of by the same amount
+	if not has(LOCKSMITH):
+		return pow(growth, depth)
+	var total := 1.0
+	var step := growth
+	var floor_growth := get_value(LOCKSMITH)
+	var tapered := 0
+	while tapered < depth and step > floor_growth:
+		total *= step
+		step = maxf(step - LOCKSMITH_TAPER, floor_growth)
+		tapered += 1
+	return total * pow(floor_growth, depth - tapered)
 
 #region - RANKS
 func get_perk(id: StringName) -> CosmicPerkData:
@@ -368,25 +485,10 @@ func get_kept_skills() -> Array[SkillNodeData]:
 	return kept
 
 func add_shop_upgrade(upgrade: UpgradeData) -> void:
+	#every upgrade button adds its upgrade, for the shop perks (see ShopPerks)
 	if upgrade and not shop_upgrades.has(upgrade):
 		shop_upgrades.append(upgrade)
-
-func is_bargain(upgrade: UpgradeData) -> bool:
-	#Bargain Bin: the upgrade the shop shows whose next level costs least (before any discount)
-	if not has(BARGAIN_BIN):
-		return false
-	var best: UpgradeData = null
-	var best_cost := INF
-	for shown in shop_upgrades:
-		if shown.required_skill and not GameState.has_skill(shown.required_skill):
-			continue
-		if GameState.is_upgrade_maxed(shown):
-			continue
-		var cost := shown.get_cost(GameState.get_level(shown))
-		if cost < best_cost:
-			best_cost = cost
-			best = shown
-	return best == upgrade
+		insider_dirty = true
 
 func add_hoard(mix: Array[int]) -> void:
 	#Dragon's Hoard: a finished run pays one more Core Shard of each color for every so many of it you hold
@@ -439,6 +541,15 @@ func load_file() -> void:
 	rebound_runs = maxi(0, int(data.get("rebound_runs", 0)))
 	fast_track_run = maxi(0, int(data.get("fast_track_run", 0)))
 	second_thoughts = clampf(float(data.get("second_thoughts", 0.0)), 0.0, SECOND_THOUGHTS_MAX)
+	auto_upgrades.clear()
+	var ticked: Variant = data.get("auto_upgrades", [])
+	if ticked is Array:
+		for id: Variant in ticked:
+			auto_upgrades.append(StringName(str(id)))
+	auto_collapse_target = maxi(0, int(data.get("auto_collapse_target", 0)))
+	embassy_pick = StringName(str(data.get("embassy_pick", "")))
+	memory_pick = StringName(str(data.get("memory_pick", "")))
+	last_nap_unix = float(data.get("last_nap_unix", 0.0))
 
 func read_ranks(saved: Variant) -> Dictionary[StringName, int]:
 	#perks that are gone from the catalog are dropped; a rank past a perk's top (its ranks were cut) is lowered
@@ -457,7 +568,9 @@ func save_file() -> void:
 	if not loaded:
 		return
 	var data := {"version": SAVE_VERSION, "dark_matter": dark_matter, "ranks": ranks, "last_loadout": last_loadout,
-		"rebound_runs": rebound_runs, "fast_track_run": fast_track_run, "second_thoughts": second_thoughts}
+		"rebound_runs": rebound_runs, "fast_track_run": fast_track_run, "second_thoughts": second_thoughts,
+		"auto_upgrades": auto_upgrades, "auto_collapse_target": auto_collapse_target, "embassy_pick": embassy_pick,
+		"memory_pick": memory_pick, "last_nap_unix": last_nap_unix}
 	var file := FileAccess.open(TEMP_PATH, FileAccess.WRITE)
 	if file == null:
 		push_error("Cosmic Perks save failed: %s" % error_string(FileAccess.get_open_error()))

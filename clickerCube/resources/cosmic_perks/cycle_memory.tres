@@ -11,5 +11,6 @@ achievements = Array[StringName]([&"collapse_ii"])
 costs = Array[int]([2])
 rank_texts = Array[String](["One shop upgrade of your choice keeps its levels through a Collapse."])
 values = Array[float]([1.0])
+built = true
 order = 530
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

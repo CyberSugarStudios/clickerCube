@@ -11,5 +11,6 @@ achievements = Array[StringName]([&"leave_it_alone"])
 costs = Array[int]([2])
 rank_texts = Array[String](["Clicking a drone sends it into a 5 second frenzy at triple speed (once every 30 seconds each)."])
 values = Array[float]([3.0])
+built = true
 order = 620
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

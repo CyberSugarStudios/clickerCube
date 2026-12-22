@@ -365,8 +365,9 @@ func zoom_camera_to(visible_size: int) -> void:
 
 #region - GRID MATH
 func get_cube_hp(depth: int) -> float:
-	#Fast Track (a Cosmic Perk) halves it until you're back to the run you last Collapsed on
-	return base_cube_hp * pow(hp_growth_per_depth, depth) * CosmicPerks.get_hp_mult()
+	#Locksmith (a Cosmic Perk) slows the growth with depth, and Fast Track halves it until you're back to the run
+	#you last Collapsed on
+	return base_cube_hp * CosmicPerks.get_hp_growth(depth, hp_growth_per_depth) * CosmicPerks.get_hp_mult()
 
 func get_cube_credits(depth: int) -> float:
 	return base_cube_credits * pow(credit_growth_per_depth, depth)
@@ -426,7 +427,10 @@ func get_layer_positions(layer: int) -> Array[Vector3i]:
 
 #region - CUBE TYPES
 func roll_cube_type(cube: Cube) -> void:
+	#Philosopher's Stone and Geode (Cosmic Perks) may change a cube that rolled plain
 	var chosen := CubeRolls.choose_cube_type()
+	if chosen == null:
+		chosen = perks.get_plain_type(cube)
 	if chosen:
 		apply_cube_type(cube, chosen)
 
@@ -448,6 +452,9 @@ func change_cube_type(cube: Cube, cube_type: CubeTypeData, squash: bool = true) 
 	var depth := grid_half - cube.layer
 	var old_max := cube.max_hp
 	var old_hp := cube.cur_hp
+	#a Geode (a Cosmic Perk) that turns into something else has no gem left inside
+	if cube.is_geode:
+		cube.set_geode(false)
 	count_type(cube.layer, cube.cube_type, -1)
 	count_type(cube.layer, cube_type, 1)
 	work.count_cube(cube, -1)

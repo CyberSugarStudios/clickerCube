@@ -14,6 +14,9 @@ const BURN_GLOW_COLOR := Color(1.0, 0.35, 0.05, 0.45)
 const GEM_BURN_GLOW_COLOR := Color(1.0, 0.5, 0.0, 0.8)
 #Irradiate (a Cosmic Perk): glowing cubes are tinted green instead, while the glow lasts
 const IRRADIATE_GLOW_COLOR := Color(0.35, 1.0, 0.25, 0.5)
+#Spotlight and Geode (Cosmic Perks): the gold of the cube that pays extra, and the purple of a hidden gem
+const SPOTLIGHT_GLOW_COLOR := Color(1.0, 0.8, 0.2, 0.6)
+const GEODE_GLOW_COLOR := Color(0.6, 0.25, 1.0, 0.45)
 #Polishing: the gem shader's settings, from frosted (as the gem spawns) to fully polished. Frost and cloudiness
 #clear up, and the gem gets clearer and glints more; each value goes from the gem's own to this share of it
 const POLISHED_SHARES: Dictionary[StringName, float] = {
@@ -22,10 +25,9 @@ const POLISHED_SHARES: Dictionary[StringName, float] = {
 #endregion
 
 #region - STATIC
-#one glow shared by every burning cube, drawn over its normal material, and a stronger one for gems
-static var burn_overlay: StandardMaterial3D
-static var gem_burn_overlay: StandardMaterial3D
-static var glow_overlay: StandardMaterial3D
+#the glows drawn over a cube's own material (fire, Irradiate, Spotlight, Geode), one material per color shared by
+#every cube showing it
+static var overlays: Dictionary[Color, StandardMaterial3D] = {}
 #endregion
 
 #region - EXPORTS
@@ -81,6 +83,10 @@ var is_glowing: bool = false
 var cracked_until: int = 0
 #Patina (a Cosmic Perk): when it was last hit, or spawned or changed type (Time.get_ticks_msec)
 var touched_msec: int = Time.get_ticks_msec()
+#which glows it has on (see refresh_overlay): on fire, Spotlight and Geode (Cosmic Perks)
+var on_fire: bool = false
+var is_spotlit: bool = false
+var is_geode: bool = false
 #endregion
 
 func _ready() -> void:
@@ -160,35 +166,45 @@ static func get_shader_value(material: ShaderMaterial, param: StringName) -> flo
 #endregion
 
 func set_glowing(value: bool) -> void:
-	#Irradiate: glowing green while it loses HP; once it stops, back to its fire's glow if it's burning
+	#Irradiate: glowing green while it loses HP
 	is_glowing = value
-	if value:
-		if glow_overlay == null:
-			glow_overlay = make_burn_overlay(IRRADIATE_GLOW_COLOR)
-		mesh.material_overlay = glow_overlay
-	else:
-		set_burning(grid != null and grid.fires.is_burning(self))
+	refresh_overlay()
 
 func set_burning(value: bool) -> void:
-	#burning cubes glow orange on top of their own material (an Irradiate glow shows over it while it lasts)
-	if is_glowing:
+	#burning cubes glow orange on top of their own material
+	on_fire = value
+	refresh_overlay()
+
+func set_spotlit(value: bool) -> void:
+	#Spotlight (a Cosmic Perk): the cube that pays extra glows gold
+	is_spotlit = value
+	refresh_overlay()
+
+func set_geode(value: bool) -> void:
+	#Geode (a Cosmic Perk): a plain cube with a gem inside glows purple until its first hit cracks it open
+	is_geode = value
+	refresh_overlay()
+
+func refresh_overlay() -> void:
+	#only one glow shows at a time, the one that matters most: Spotlight, Geode, Irradiate, then fire
+	if mesh == null:
 		return
-	if not value:
-		mesh.material_overlay = null
-	elif cube_type and cube_type.family == CubeTypeData.Family.GEM:
-		mesh.material_overlay = get_gem_burn_overlay()
-	else:
-		mesh.material_overlay = get_burn_overlay()
+	var color := Color.TRANSPARENT
+	if is_spotlit:
+		color = SPOTLIGHT_GLOW_COLOR
+	elif is_geode:
+		color = GEODE_GLOW_COLOR
+	elif is_glowing:
+		color = IRRADIATE_GLOW_COLOR
+	elif on_fire:
+		var gem := cube_type != null and cube_type.family == CubeTypeData.Family.GEM
+		color = GEM_BURN_GLOW_COLOR if gem else BURN_GLOW_COLOR
+	mesh.material_overlay = get_overlay(color) if color.a > 0.0 else null
 
-static func get_burn_overlay() -> StandardMaterial3D:
-	if burn_overlay == null:
-		burn_overlay = make_burn_overlay(BURN_GLOW_COLOR)
-	return burn_overlay
-
-static func get_gem_burn_overlay() -> StandardMaterial3D:
-	if gem_burn_overlay == null:
-		gem_burn_overlay = make_burn_overlay(GEM_BURN_GLOW_COLOR)
-	return gem_burn_overlay
+static func get_overlay(color: Color) -> StandardMaterial3D:
+	if not overlays.has(color):
+		overlays[color] = make_burn_overlay(color)
+	return overlays[color]
 
 static func make_burn_overlay(color: Color) -> StandardMaterial3D:
 	var overlay := StandardMaterial3D.new()
@@ -209,6 +225,9 @@ func take_damage(amount: float, source: LiveStats.DamageSource) -> bool:
 	if is_locked:
 		#play clink locked sound
 		return false
+	if is_geode and grid:
+		#Geode (a Cosmic Perk): the first hit cracks it open, and the gem inside takes the hit
+		grid.perks.crack_geode(self)
 	if grid:
 		amount *= grid.get_damage_taken_mult(self, source)
 		#Shatterpoint (a Cosmic Perk): a hit that would leave it nearly broken breaks it

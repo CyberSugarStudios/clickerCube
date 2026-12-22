@@ -171,7 +171,10 @@ static func can_transmute(drone: Drone, cube: Variant) -> bool:
 	#With Lapidary they also polish Gem Cubes, Diamonds too
 	if not drone.is_valid_cube(cube) or drone.is_core(cube):
 		return false
-	var checked := cube as Cube
+	return can_work(cube as Cube)
+
+static func can_work(checked: Cube) -> bool:
+	#the cube's type is one a Merchant can turn (or, with Lapidary, polish)
 	var step := RareCubes.CUBE_LADDER.find(checked.cube_type)
 	if checked.cube_type == null or (step >= 0 and step < RareCubes.CUBE_LADDER.size() - 1):
 		return true

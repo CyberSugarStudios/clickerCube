@@ -53,6 +53,11 @@ var perk_buttons: Dictionary[RadiationPerkData, Button] = {}
 var fade_tween: Tween
 #one choice per Reliquary you own, by Reliquary (0 is Reliquary I), filled each time the Collapse dialog opens
 var reliquary_choices: Dictionary[int, OptionButton] = {}
+#Embassy and Cycle Memory (Cosmic Perks): their rows in the Collapse dialog, when you own them
+var embassy_choice: OptionButton
+var memory_choice: OptionButton
+#Auto-Collapse (a Cosmic Perk): its target, beside the Collapse button
+var auto_collapse_box: SpinBox
 #endregion
 
 func _ready() -> void:
@@ -79,6 +84,7 @@ func _ready() -> void:
 	GameState.collapsed.connect(refresh)
 	build_cap_rows()
 	build_perk_rows()
+	add_auto_collapse_box()
 	refresh()
 	refresh_cosmic_button()
 
@@ -305,7 +311,69 @@ func fill_reliquary_choices() -> void:
 		row.add_child(choice)
 		reliquary_rows.add_child(row)
 		reliquary_choices[i] = choice
+	embassy_choice = null
+	memory_choice = null
+	if not Prestige.get_embassy_options(Prestige.get_base_kept_ids()).is_empty():
+		embassy_choice = add_choice_row("%s keeps (any tier):" % CosmicPerks.get_perk(CosmicPerks.EMBASSY).display_name)
+	if not Prestige.get_memory_options().is_empty():
+		memory_choice = add_choice_row("%s keeps:" % CosmicPerks.get_perk(CosmicPerks.CYCLE_MEMORY).display_name)
+		fill_memory_options()
 	refresh_reliquary_options(0)
+
+func add_choice_row(label_text: String) -> OptionButton:
+	var choice := OptionButton.new()
+	choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	choice.item_selected.connect(_on_cosmic_choice_selected.unbind(1))
+	var label := Label.new()
+	label.custom_minimum_size.x = reliquary_label_width
+	label.text = label_text
+	var row := HBoxContainer.new()
+	row.add_child(label)
+	row.add_child(choice)
+	reliquary_rows.add_child(row)
+	return choice
+
+func fill_memory_options() -> void:
+	#Cycle Memory: every upgrade with levels, showing what it would keep
+	memory_choice.clear()
+	for upgrade in Prestige.get_memory_options():
+		memory_choice.add_item("%s (level %d)" % [upgrade.display_name, GameState.get_level(upgrade)])
+		memory_choice.set_item_metadata(memory_choice.item_count - 1, upgrade.id)
+	select_id(memory_choice, CosmicPerks.memory_pick)
+
+func refresh_embassy_options(kept: Array[StringName]) -> void:
+	#Embassy: any perk you own that nothing above already keeps
+	if embassy_choice == null:
+		return
+	var wanted := get_choice_id(embassy_choice)
+	if wanted == &"":
+		wanted = CosmicPerks.embassy_pick
+	embassy_choice.clear()
+	for skill in Prestige.get_embassy_options(kept):
+		embassy_choice.add_item(skill.get_rank_name(GameState.get_skill_rank(skill)))
+		embassy_choice.set_item_metadata(embassy_choice.item_count - 1, skill.id)
+	embassy_choice.disabled = embassy_choice.item_count == 0
+	if embassy_choice.item_count == 0:
+		embassy_choice.add_item("Nothing it can keep")
+		embassy_choice.set_item_metadata(0, &"")
+	select_id(embassy_choice, wanted)
+
+func select_id(choice: OptionButton, id: StringName) -> void:
+	for item in choice.item_count:
+		if choice.get_item_metadata(item) == id:
+			choice.select(item)
+			return
+	if choice.item_count > 0:
+		choice.select(0)
+
+func _on_cosmic_choice_selected() -> void:
+	remember_cosmic_picks()
+
+func remember_cosmic_picks() -> void:
+	#a pick that isn't showing (its row is gone) stays remembered for when it comes back
+	var embassy := get_choice_id(embassy_choice) if embassy_choice else CosmicPerks.embassy_pick
+	var memory := get_choice_id(memory_choice) if memory_choice else CosmicPerks.memory_pick
+	CosmicPerks.set_collapse_picks(embassy, memory)
 
 func refresh_reliquary_options(first: int) -> void:
 	#each Reliquary's list depends on what the ones below it keep, so rebuild from the changed one upward
@@ -329,6 +397,7 @@ func refresh_reliquary_options(first: int) -> void:
 		var picked := get_choice_id(choice)
 		if picked != &"":
 			kept.append(picked)
+	refresh_embassy_options(kept)
 
 func find_item(choice: OptionButton, wanted: Array[StringName], reliquary: int) -> int:
 	for id in wanted:
@@ -390,7 +459,29 @@ func _on_collapse_confirmed() -> void:
 	for i in picks.size():
 		if get_remembered_pick(i) == &"":
 			remember_pick(i, picks[i])
+	remember_cosmic_picks()
 	Prestige.collapse(picks)
+#endregion
+
+#region - AUTO-COLLAPSE
+func add_auto_collapse_box() -> void:
+	#beside the Collapse button: Collapse on its own once a finished run's Collapse pays this much (0 is off)
+	auto_collapse_box = SpinBox.new()
+	auto_collapse_box.min_value = 0.0
+	auto_collapse_box.max_value = 1000000000.0
+	auto_collapse_box.step = 1.0
+	auto_collapse_box.rounded = true
+	auto_collapse_box.allow_greater = true
+	auto_collapse_box.prefix = "Auto at"
+	auto_collapse_box.tooltip_text = ("Auto-Collapse: when a run finishes and a Collapse would pay at least this much %s, "
+			+ "Collapse with your last picks. 0 is off.") % GameState.COLLAPSE_CURRENCY_NAME
+	auto_collapse_box.value = CosmicPerks.auto_collapse_target
+	auto_collapse_box.value_changed.connect(_on_auto_collapse_changed)
+	collapse_button.add_sibling(auto_collapse_box)
+	auto_collapse_box.visible = CosmicPerks.has(CosmicPerks.AUTO_COLLAPSE)
+
+func _on_auto_collapse_changed(value: float) -> void:
+	CosmicPerks.set_auto_collapse_target(roundi(value))
 #endregion
 
 #region - BIG BANG
@@ -416,6 +507,8 @@ func get_dark_matter_line() -> String:
 
 func refresh_cosmic_button() -> void:
 	cosmic_perks_button.text = "Cosmic Perks (%d %s)" % [CosmicPerks.dark_matter, CosmicPerks.CURRENCY_NAME]
+	auto_collapse_box.visible = CosmicPerks.has(CosmicPerks.AUTO_COLLAPSE)
+	auto_collapse_box.set_value_no_signal(CosmicPerks.auto_collapse_target)
 
 func _on_big_bang_confirmed() -> void:
 	close()

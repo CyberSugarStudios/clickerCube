@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CosmicPerkData" format=3 uid="uid://cvadaab65nght"]
+
+[ext_resource type="Script" uid="uid://bjutt4aolw0on" path="res://scripts/data/cosmic_perk_data.gd" id="1_cospk"]
+
+[resource]
+script = ExtResource("1_cospk")
+id = &"spotlight"
+display_name = "Spotlight"
+group = "Cube size"
+achievements = Array[StringName]([&"getting_bigger"])
+costs = Array[int]([1])
+rank_texts = Array[String](["Every 30 seconds the most valuable cube in reach glows gold, and breaking it pays 5x."])
+values = Array[float]([5.0])
+built = true
+order = 310
+metadata/_custom_type_script = "uid://bjutt4aolw0on"

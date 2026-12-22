@@ -11,5 +11,6 @@ achievements = Array[StringName]([&"rich_vi"])
 costs = Array[int]([6])
 rank_texts = Array[String](["The shop marks the upgrade with the best damage per credit, and it costs 20% less."])
 values = Array[float]([0.2])
+built = true
 order = 210
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

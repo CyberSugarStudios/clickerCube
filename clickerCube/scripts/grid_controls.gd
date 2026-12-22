@@ -183,8 +183,12 @@ func hit_cube_at(screen_pos: Vector2, share: float = 1.0, auto: bool = false) ->
 	last_real_click = Time.get_ticks_msec() / 1000.0
 	#Phantom Hand goes on from the cube you click next
 	phantom_cube = null
-	if not auto and is_near_drone(screen_pos):
-		Achievements.add(Achievements.DRONE_CLICKS)
+	if not auto:
+		var poked := get_near_drone(screen_pos)
+		if poked:
+			Achievements.add(Achievements.DRONE_CLICKS)
+			#Poke (a Cosmic Perk)
+			poked.poke()
 	if result.is_empty():
 		if not auto:
 			Achievements.add(Achievements.EMPTY_CLICKS)
@@ -425,15 +429,21 @@ func get_phantom_cube() -> Cube:
 	return phantom_cube
 #endregion
 
-func is_near_drone(screen_pos: Vector2) -> bool:
-	#Leave it Alone: drones can't be hit, so a click close to one on screen counts as clicking it
+func get_near_drone(screen_pos: Vector2) -> Drone:
+	#Leave it Alone: drones can't be hit, so a click close to one on screen counts as clicking it (the closest)
 	if drones_root == null:
-		return false
-	for drone in drones_root.get_children():
-		var spot: Vector3 = (drone as Node3D).global_position
-		if not camera.is_position_behind(spot) and camera.unproject_position(spot).distance_to(screen_pos) <= DRONE_CLICK_RADIUS:
-			return true
-	return false
+		return null
+	var best: Drone = null
+	var best_distance := DRONE_CLICK_RADIUS
+	for child in drones_root.get_children():
+		var drone := child as Drone
+		if drone == null or camera.is_position_behind(drone.global_position):
+			continue
+		var distance := camera.unproject_position(drone.global_position).distance_to(screen_pos)
+		if distance <= best_distance:
+			best_distance = distance
+			best = drone
+	return best
 
 func queue_tap(screen_pos: Vector2) -> void:
 	pending_tap = true

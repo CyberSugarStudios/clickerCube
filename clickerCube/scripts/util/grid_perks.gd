@@ -39,6 +39,10 @@ const ZAP_COLOR := Color(0.6, 0.85, 1.0)
 const WRECK_COLOR := Color(0.85, 0.7, 0.5)
 const CRACK_COLOR := Color(1.0, 0.6, 0.3)
 const MONOPOLY_COLOR := Color(0.4, 1.0, 0.5)
+const SPOTLIGHT_COLOR := Color(1.0, 0.85, 0.3)
+const GEODE_COLOR := Color(0.75, 0.45, 1.0)
+#Spotlight: how often it moves to the most valuable cube in reach
+const SPOTLIGHT_SECONDS: float = 30.0
 #the three ways a row can run
 const AXES: Array[Vector3i] = [Vector3i(1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, 0, 1)]
 #endregion
@@ -55,6 +59,9 @@ var lightning_timer: float = 0.0
 var wrecking_timer: float = 0.0
 var interest_timer: float = 0.0
 var patina_timer: float = 0.0
+var spotlight_timer: float = 0.0
+#Spotlight: the cube it's on (it may have been freed since)
+var spotlit: Variant = null
 #Stare Down: how long the core has been exposed without you clicking it
 var stare_seconds: float = 0.0
 #Fault Lines and Monopoly: cubes broken so far, and Metal and Gem Cubes broken so far
@@ -73,6 +80,7 @@ func clear() -> void:
 	glowing.clear()
 	hits.clear()
 	head = 0
+	spotlit = null
 
 #region - EVERY FRAME
 func tick(delta: float) -> void:
@@ -85,6 +93,7 @@ func tick(delta: float) -> void:
 	tick_stare_down(delta)
 	tick_interest(delta)
 	tick_patina(delta)
+	tick_spotlight(delta)
 
 func land_hits() -> void:
 	var start := Time.get_ticks_usec()
@@ -269,6 +278,7 @@ func on_broken(cube: Cube) -> void:
 		for next in grid.get_cubes_in_radius(cube.grid_pos, 1):
 			hits.append([next, damage])
 	pay_monopoly(cube)
+	pay_spotlight(cube)
 	smelt(cube)
 	if cube.cube_type == RareCubes.SILVER_TYPE and CosmicPerks.has(CosmicPerks.QUICKSILVER):
 		CosmicPerks.quicksilver_clicks = maxi(CosmicPerks.quicksilver_clicks,
@@ -320,6 +330,66 @@ func crack_fault_line(cube: Cube) -> void:
 		if not shown and next.is_exposed:
 			grid.cube_word.emit(next, "Fault line!", CRACK_COLOR)
 			shown = true
+#endregion
+
+#region - SPOTLIGHT
+func tick_spotlight(delta: float) -> void:
+	#Spotlight: every so often the most valuable cube in reach (not the core) lights up gold
+	if not CosmicPerks.has(CosmicPerks.SPOTLIGHT):
+		return
+	spotlight_timer += delta
+	if spotlight_timer < SPOTLIGHT_SECONDS:
+		return
+	spotlight_timer = 0.0
+	var best: Cube = null
+	var best_value := 0.0
+	for found: Variant in grid.exposed_cubes:
+		var cube := found as Cube
+		if cube == null or cube.is_broken or cube.layer == 0:
+			continue
+		if cube.credit_reward > best_value:
+			best_value = cube.credit_reward
+			best = cube
+	if is_instance_valid(spotlit) and spotlit != best:
+		(spotlit as Cube).set_spotlit(false)
+	spotlit = best
+	if best:
+		best.set_spotlit(true)
+
+func pay_spotlight(cube: Cube) -> void:
+	#breaking the lit cube pays many times over (on top of what its HP already paid)
+	if not is_instance_valid(spotlit) or spotlit != cube:
+		return
+	spotlit = null
+	cube.set_spotlit(false)
+	grid.pending_credits += (grid.get_cube_value(cube) * grid.payout_mult
+			* (CosmicPerks.get_value(CosmicPerks.SPOTLIGHT) - 1.0))
+	grid.cube_word.emit(cube, "Spotlight!", SPOTLIGHT_COLOR)
+#endregion
+
+#region - NEW CUBES
+func get_plain_type(cube: Cube) -> CubeTypeData:
+	#a new cube rolled plain. Philosopher's Stone: in the last layer of a run's biggest grid it's your best metal.
+	#Geode: otherwise a few hide a gem (null keeps it plain)
+	if CosmicPerks.get_owned_count() == 0:
+		return null
+	if (CosmicPerks.has(CosmicPerks.PHILOSOPHERS_STONE) and cube.layer == 1
+			and grid.grid_size >= GameState.get_max_grid_size()):
+		var metals := RareCubes.get_unlocked_metals()
+		if not metals.is_empty():
+			return metals.back()
+	if CosmicPerks.has(CosmicPerks.GEODE) and not CubeRolls.gems.is_empty() and randf() < CosmicPerks.get_value(CosmicPerks.GEODE):
+		cube.set_geode(true)
+	return null
+
+func crack_geode(cube: Cube) -> void:
+	#Geode: its first hit cracks it open into a random unlocked gem, weighted like gems roll
+	var gem := RareCubes.pick_weighted_type(RareCubes.get_unlocked_gems())
+	if gem == null or cube.cube_type != null:
+		cube.set_geode(false)
+		return
+	grid.change_cube_type(cube, gem, false)
+	grid.cube_word.emit(cube, "Geode!", GEODE_COLOR)
 #endregion
 
 #region - HELPERS

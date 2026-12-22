@@ -49,6 +49,40 @@ static func get_reliquary_options(reliquary: int, kept: Array[StringName]) -> Ar
 		options.append(skill)
 	return options
 
+static func get_embassy_options(kept: Array[StringName]) -> Array[SkillNodeData]:
+	#Embassy: owned Militant or Economic perks of any tier that nothing else keeps. It needs a Reliquary
+	var options: Array[SkillNodeData] = []
+	if not CosmicPerks.has(CosmicPerks.EMBASSY) or not GameState.has_skill(GameState.RELIQUARY_SKILLS[0]):
+		return options
+	for skill in GameState.all_skills:
+		if skill.is_bridge() or skill.is_kept_through_collapse() or not GameState.has_skill(skill):
+			continue
+		if not kept.has(skill.id):
+			options.append(skill)
+	return options
+
+static func get_embassy_pick(kept: Array[StringName]) -> StringName:
+	for skill in get_embassy_options(kept):
+		if skill.id == CosmicPerks.embassy_pick:
+			return skill.id
+	return &""
+
+static func get_memory_options() -> Array[UpgradeData]:
+	#Cycle Memory: every shop upgrade with a level to keep
+	var options: Array[UpgradeData] = []
+	if not CosmicPerks.has(CosmicPerks.CYCLE_MEMORY):
+		return options
+	for upgrade in CosmicPerks.shop_upgrades:
+		if GameState.get_level(upgrade) > 0:
+			options.append(upgrade)
+	return options
+
+static func get_memory_pick() -> UpgradeData:
+	for upgrade in get_memory_options():
+		if upgrade.id == CosmicPerks.memory_pick:
+			return upgrade
+	return null
+
 static func get_kept_credit_fraction() -> float:
 	#the share of credits a Collapse keeps: Coffers at its current rank plus Dormant Shards' Purple, at most all of them
 	var fraction := GameState.get_dormant_bonus(CoreShards.Kind.PURPLE)
@@ -74,6 +108,12 @@ static func collapse(reliquary_picks: Array[StringName] = []) -> void:
 			if skill.id == reliquary_picks[i]:
 				kept_skills.append(skill.id)
 				break
+	#Embassy (a Cosmic Perk) keeps one more perk; Cycle Memory keeps one upgrade's levels
+	var embassy := get_embassy_pick(kept_skills)
+	if embassy != &"":
+		kept_skills.append(embassy)
+	var memory := get_memory_pick()
+	var memory_level := GameState.get_level(memory) if memory else 0
 	var kept_credits := get_kept_credits()
 	var kept_drones := Drones.get_kept_counts(kept_skills)
 
@@ -90,6 +130,8 @@ static func collapse(reliquary_picks: Array[StringName] = []) -> void:
 	GameState.core_shards.assign([0, 0, 0])
 	GameState.cycle_shards_earned = 0
 	GameState.upgrade_levels.clear()
+	if memory and memory_level > 0:
+		GameState.upgrade_levels[memory.id] = memory_level
 	GameState.drone_counts = kept_drones
 	GameState.free_drone_sold = false
 	GameState.unlocked_skills = kept_skills
