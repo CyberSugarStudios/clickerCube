@@ -12,6 +12,8 @@ const BLACK_HOLE_SCENE: PackedScene = preload("res://scenes/black_hole.tscn")
 const BURN_GLOW_COLOR := Color(1.0, 0.35, 0.05, 0.45)
 #gems are bright and colored already, so theirs is stronger: enough to turn any gem orange
 const GEM_BURN_GLOW_COLOR := Color(1.0, 0.5, 0.0, 0.8)
+#Irradiate (a Cosmic Perk): glowing cubes are tinted green instead, while the glow lasts
+const IRRADIATE_GLOW_COLOR := Color(0.35, 1.0, 0.25, 0.5)
 #Polishing: the gem shader's settings, from frosted (as the gem spawns) to fully polished. Frost and cloudiness
 #clear up, and the gem gets clearer and glints more; each value goes from the gem's own to this share of it
 const POLISHED_SHARES: Dictionary[StringName, float] = {
@@ -23,6 +25,7 @@ const POLISHED_SHARES: Dictionary[StringName, float] = {
 #one glow shared by every burning cube, drawn over its normal material, and a stronger one for gems
 static var burn_overlay: StandardMaterial3D
 static var gem_burn_overlay: StandardMaterial3D
+static var glow_overlay: StandardMaterial3D
 #endregion
 
 #region - EXPORTS
@@ -73,6 +76,9 @@ var armor_break_until: int = 0
 #the last hit: what dealt it (Volatile breaks off explosions), and how much it was after the perks above (Overflow)
 var last_source: LiveStats.DamageSource = LiveStats.DamageSource.CLICK
 var last_hit: float = 0.0
+#Irradiate: glowing (losing HP); Fault Lines: until when it takes double damage (Time.get_ticks_msec)
+var is_glowing: bool = false
+var cracked_until: int = 0
 #endregion
 
 func _ready() -> void:
@@ -151,8 +157,20 @@ static func get_shader_value(material: ShaderMaterial, param: StringName) -> flo
 	return float(value) if value != null else 0.0
 #endregion
 
+func set_glowing(value: bool) -> void:
+	#Irradiate: glowing green while it loses HP; once it stops, back to its fire's glow if it's burning
+	is_glowing = value
+	if value:
+		if glow_overlay == null:
+			glow_overlay = make_burn_overlay(IRRADIATE_GLOW_COLOR)
+		mesh.material_overlay = glow_overlay
+	else:
+		set_burning(grid != null and grid.fires.is_burning(self))
+
 func set_burning(value: bool) -> void:
-	#burning cubes glow orange on top of their own material
+	#burning cubes glow orange on top of their own material (an Irradiate glow shows over it while it lasts)
+	if is_glowing:
+		return
 	if not value:
 		mesh.material_overlay = null
 	elif cube_type and cube_type.family == CubeTypeData.Family.GEM:

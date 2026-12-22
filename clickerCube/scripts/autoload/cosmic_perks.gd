@@ -42,6 +42,23 @@ const JACKPOT: StringName = &"jackpot"
 const VOLATILE: StringName = &"volatile"
 const METEOR_SHOWER: StringName = &"meteor_shower"
 const MIDAS_SWARM: StringName = &"midas_swarm"
+const SPAGHETTIFICATION: StringName = &"spaghettification"
+const SCRAP_FUEL: StringName = &"scrap_fuel"
+const STARE_DOWN: StringName = &"stare_down"
+const RESURRECTION: StringName = &"resurrection"
+const IRRADIATE: StringName = &"irradiate"
+const LIGHTNING: StringName = &"lightning"
+const AFTERSHOCK: StringName = &"aftershock"
+const SHOCKWAVE: StringName = &"shockwave"
+const FAULT_LINES: StringName = &"fault_lines"
+const WRECKING_BALL: StringName = &"wrecking_ball"
+const INTEREST: StringName = &"interest"
+const MONOPOLY: StringName = &"monopoly"
+const DRAGONS_HOARD: StringName = &"dragons_hoard"
+const QUICKSILVER: StringName = &"quicksilver"
+const SMELTER: StringName = &"smelter"
+#Interest: the most it adds in a run, as a share of the credits the run has earned
+const INTEREST_CAP: float = 0.1
 
 #Command Link: how long a click's boost to drone hits lasts
 const COMMAND_LINK_SECONDS: float = 3.0
@@ -68,6 +85,13 @@ var loaded: bool = false
 var last_click_msec: int = -1
 #Hot Streak: click crits in a row
 var hot_streak: int = 0
+#Stare Down: what drone damage is multiplied by right now (GridPerks works it out)
+var stare_down_mult: float = 1.0
+#Quicksilver: clicks left that hit twice
+var quicksilver_clicks: int = 0
+#Interest: credits earned this run (from add_credits), and the interest paid on top so far
+var run_earned: float = 0.0
+var interest_paid: float = 0.0
 #endregion
 
 func _ready() -> void:
@@ -76,6 +100,11 @@ func _ready() -> void:
 	load_catalog()
 	load_file()
 	loaded = true
+	GameState.run_started.connect(_on_run_started)
+
+func _on_run_started() -> void:
+	run_earned = 0.0
+	interest_paid = 0.0
 
 #region - RANKS
 func get_perk(id: StringName) -> CosmicPerkData:
@@ -222,6 +251,37 @@ func get_click_crit_bonus() -> float:
 func note_click_crit(is_crit: bool) -> void:
 	#Hot Streak: a crit extends the streak, anything else ends it
 	hot_streak = hot_streak + 1 if is_crit and has(HOT_STREAK) else 0
+
+func get_stare_down_mult() -> float:
+	return stare_down_mult if has(STARE_DOWN) else 1.0
+
+func take_quicksilver() -> bool:
+	#Quicksilver: true (and one fewer left) if this click hits twice
+	if quicksilver_clicks <= 0 or not has(QUICKSILVER):
+		return false
+	quicksilver_clicks -= 1
+	return true
+
+func note_earned(amount: float) -> void:
+	run_earned += amount
+
+func pay_interest(amount: float) -> void:
+	#Interest: added straight to your credits (no credit bonuses on it), up to its cap for the run. Earnings from
+	#before the game was last started don't count toward the cap
+	amount = minf(amount, run_earned * INTEREST_CAP - interest_paid)
+	if amount <= 0.0:
+		return
+	interest_paid += amount
+	GameState.credits += amount
+	GameState.credits_dirty = true
+
+func add_hoard(mix: Array[int]) -> void:
+	#Dragon's Hoard: a finished run pays one more Core Shard of each color for every so many of it you hold
+	if not has(DRAGONS_HOARD):
+		return
+	var per := maxf(get_value(DRAGONS_HOARD), 1.0)
+	for kind in mix.size():
+		mix[kind] += floori(GameState.core_shards[kind] / per)
 #endregion
 
 #region - SAVE & LOAD

@@ -11,5 +11,6 @@ achievements = Array[StringName]([&"demolitions_ii"])
 costs = Array[int]([2])
 rank_texts = Array[String](["Every broken cube gives a random drone +50% attack speed for 3 seconds."])
 values = Array[float]([0.5])
+built = true
 order = 110
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

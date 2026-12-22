@@ -5,8 +5,9 @@ class_name LiveStats
 
 #region - CONSTS
 #what dealt a hit, so damage per second can be split by source
-enum DamageSource { CLICK, SPLASH, DRONE, BURN, EXPLOSION }
-const DAMAGE_SOURCE_NAMES: Array[String] = ["Clicks", "Splash", "Drones", "Fire", "Explosions"]
+#(PERK: Cosmic Perks that strike on their own, like Lightning, Wrecking Ball and Irradiate)
+enum DamageSource { CLICK, SPLASH, DRONE, BURN, EXPLOSION, PERK }
+const DAMAGE_SOURCE_NAMES: Array[String] = ["Clicks", "Splash", "Drones", "Fire", "Explosions", "Cosmic Perks"]
 #measured rates are averaged over this many seconds
 const WINDOW: int = 10
 #endregion
@@ -16,7 +17,7 @@ static var credits := RateTracker.new(WINDOW)
 static var clicks := RateTracker.new(WINDOW)
 #one per DamageSource, in the same order
 static var damage: Array[RateTracker] = [RateTracker.new(WINDOW), RateTracker.new(WINDOW),
-	RateTracker.new(WINDOW), RateTracker.new(WINDOW), RateTracker.new(WINDOW)]
+	RateTracker.new(WINDOW), RateTracker.new(WINDOW), RateTracker.new(WINDOW), RateTracker.new(WINDOW)]
 #endregion
 
 #region - MEASURED

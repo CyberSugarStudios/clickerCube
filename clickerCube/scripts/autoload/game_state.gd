@@ -321,6 +321,7 @@ func add_credits(amount: float, track: bool = true) -> float:
 	var earned := amount * get_credit_mult() * DEBUG_CREDITS_MULT
 	credits += earned
 	Achievements.add(Achievements.CREDITS_EARNED, earned)
+	CosmicPerks.note_earned(earned)
 	if track:
 		LiveStats.credits.add(earned)
 	credits_dirty = true
@@ -581,6 +582,7 @@ func complete_run() -> void:
 	#pays this black hole's shards and rolls the three offered at the next Continue
 	run_waiting = true
 	var mix := CoreShards.get_run_mix()
+	CosmicPerks.add_hoard(mix)
 	CoreShards.add(mix)
 	var earned := CoreShards.sum(mix)
 	cycle_shards_earned += earned

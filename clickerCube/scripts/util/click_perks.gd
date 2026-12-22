@@ -169,8 +169,11 @@ func get_hit_mult(cube: Cube) -> float:
 	return 1.0 + CosmicPerks.get_value(CosmicPerks.BRUISER) * lost
 
 func after_hit(cube: Cube, value: float) -> void:
-	#a click hit landed: Armor Break opens the cube to drones for a while, and Golden Clicks pays a share of what it
-	#was worth (value, from before the hit)
+	#a click hit landed: Armor Break opens the cube to drones for a while, Golden Clicks pays a share of what it
+	#was worth (value, from before the hit), Irradiate makes it glow, and a hit on the core ends Stare Down's build-up
+	if cube.is_black_hole:
+		grid.perks.click_core()
+	grid.perks.irradiate(cube)
 	if CosmicPerks.has(CosmicPerks.ARMOR_BREAK):
 		cube.armor_break_until = Time.get_ticks_msec() + ARMOR_BREAK_MSEC
 	if CosmicPerks.has(CosmicPerks.GOLDEN_CLICKS):

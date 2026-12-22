@@ -176,7 +176,8 @@ static func get_damage(type: DroneTypeData, is_crit: bool = false) -> float:
 	#Explosive Drone's is that times half your Explosion Damage. Command Link (a Cosmic Perk) adds a share of your
 	#click damage for a few seconds after each click
 	var base := GameState.click_damage * GameState.drone_damage_mult + CosmicPerks.get_command_link_bonus()
-	var damage := base * type.damage_mult
+	#Stare Down (a Cosmic Perk) builds up while the core is exposed and you leave it alone
+	var damage := base * type.damage_mult * CosmicPerks.get_stare_down_mult()
 	if type.explosion_share > 0.0:
 		damage *= GameState.explosion_damage_mult * type.explosion_share
 	return damage * get_crit_mult() if is_crit else damage

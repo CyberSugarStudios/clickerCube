@@ -88,6 +88,8 @@ var culling: FaceCulling = FaceCulling.new(self)
 var fires: GridFires = GridFires.new(self)
 var blasts: GridBlasts = GridBlasts.new(self)
 var work: GridWork = GridWork.new(self)
+#the Cosmic Perks that work over time or when cubes break (see GridPerks)
+var perks: GridPerks = GridPerks.new(self)
 #credits earned by hits this frame, paid in one go (working out every credit bonus for each hit of a big chain of
 #blasts adds up). Paid at the start of the next frame, and before a run ends or the grid is cleared
 var pending_credits: float = 0.0
@@ -105,6 +107,7 @@ func _process(delta: float) -> void:
 	culling.update_view()
 	blasts.tick(delta)
 	fires.tick(delta)
+	perks.tick(delta)
 	#Tithe: pays out a few times a second, a share of a cube in the current layer for each second
 	tithe_timer += delta
 	if tithe_timer >= GameState.TITHE_TICK:
@@ -170,6 +173,7 @@ func build_grid(size: int, start_layer: int = -1) -> void:
 	cells.clear()
 	fires.clear()
 	work.clear()
+	perks.clear()
 	grid_generation += 1
 	@warning_ignore("integer_division")
 	grid_half = size / 2
@@ -511,6 +515,7 @@ func pay_pending_credits() -> void:
 func _on_cube_broken(_credit_reward: float, cube: Cube) -> void:
 	#Jackpot reads the cube's value, so it goes before the cube leaves its layer (Bounty looks at what's left)
 	roll_jackpot(cube)
+	perks.on_broken(cube)
 	take_from_shell(cube)
 	cells.erase(cube.grid_pos)
 	fires.forget(cube)
@@ -549,6 +554,7 @@ func _on_cube_broken(_credit_reward: float, cube: Cube) -> void:
 		for outer: Cube in shells[active_layer]:
 			expose(outer)
 		open_inner_layers()
+		perks.shock_layer(active_layer)
 		zoom_camera_to(active_layer * 2 + 1)
 		hp_dirty = true
 		GameState.set_grid_progress(grid_size, active_layer)
@@ -721,7 +727,8 @@ func crumble_layer(layer: int, generation: int) -> void:
 
 func get_damage_taken_mult(cube: Cube, source: LiveStats.DamageSource) -> float:
 	#what the Cosmic Perks multiply a hit on this cube by (Cube.take_damage asks): Clutch on the core's last stretch,
-	#Under Pressure as its layer empties, and Armor Break on drone hits after a click
+	#Under Pressure as its layer empties, Armor Break on drone hits after a click, and GridPerks' own (Fault Lines,
+	#Supercritical, Spaghettification)
 	if CosmicPerks.get_owned_count() == 0:
 		return 1.0
 	var mult := 1.0
@@ -735,7 +742,7 @@ func get_damage_taken_mult(cube: Cube, source: LiveStats.DamageSource) -> float:
 		mult *= 1.0 + CosmicPerks.get_value(CosmicPerks.UNDER_PRESSURE) * clampf(gone, 0.0, 1.0)
 	if source == LiveStats.DamageSource.DRONE and cube.armor_break_until > Time.get_ticks_msec():
 		mult *= 1.0 + CosmicPerks.get_value(CosmicPerks.ARMOR_BREAK)
-	return mult
+	return mult * perks.get_taken_mult(cube, source)
 
 func shatters(cube: Cube, amount: float) -> bool:
 	#Shatterpoint: a hit that leaves a cube (not the core) under a share of its max HP breaks it

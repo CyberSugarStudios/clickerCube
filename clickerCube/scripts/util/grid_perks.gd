@@ -1,0 +1,328 @@
+class_name GridPerks
+extends RefCounted
+#the Cosmic Perks that work on the grid over time or when a cube breaks: Irradiate's glow, the strikes of
+#Lightning and Wrecking Ball, the waves of Aftershock and Shockwave, Fault Lines' cracks, Spaghettification and
+#Stare Down on the core, Interest, and what a break sets off (Monopoly, Smelter, Quicksilver, Scrap Fuel)
+
+#region - CONSTS
+#the hits waiting to land (Aftershock, Shockwave, Wrecking Ball) get this long each frame, so a big layer's wave
+#doesn't stall the game
+const BUDGET_USEC: int = 3000
+#Irradiate: a glowing cube loses this share of its max HP a second for IRRADIATE_SECONDS, worked out every
+#IRRADIATE_TICK. Rank II passes the glow on when a glowing cube breaks (Fission); rank III makes glowing cubes take
+#more from explosions and fire (Supercritical)
+const IRRADIATE_SHARE: float = 0.02
+const IRRADIATE_SECONDS: float = 5.0
+const IRRADIATE_TICK: float = 0.25
+const FISSION_RANK: int = 2
+const SUPERCRITICAL_RANK: int = 3
+const SUPERCRITICAL_MULT: float = 2.0
+#Lightning: each strike is this many clicks' worth
+const LIGHTNING_MULT: float = 10.0
+#Wrecking Ball: how often it swings
+const WRECKING_BALL_SECONDS: float = 30.0
+#Fault Lines: how long a crack lasts, and what cracked cubes take
+const FAULT_LINE_MSEC: int = 10000
+const FAULT_LINE_MULT: float = 2.0
+#Monopoly: every this many Metal or Gem Cubes broken
+const MONOPOLY_EVERY: int = 10
+#Scrap Fuel: how long a drone's boost lasts
+const SCRAP_FUEL_MSEC: int = 3000
+#Stare Down: the most it adds to drone damage
+const STARE_DOWN_MAX: float = 2.0
+#Interest: how often it pays (seconds)
+const INTEREST_TICK: float = 1.0
+#random cubes tried when a strike picks where to land
+const PICK_TRIES: int = 20
+const ZAP_COLOR := Color(0.6, 0.85, 1.0)
+const WRECK_COLOR := Color(0.85, 0.7, 0.5)
+const CRACK_COLOR := Color(1.0, 0.6, 0.3)
+const MONOPOLY_COLOR := Color(0.4, 1.0, 0.5)
+#the three ways a row can run
+const AXES: Array[Vector3i] = [Vector3i(1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, 0, 1)]
+#endregion
+
+#region - VARS
+var grid: CubeGrid
+#Irradiate: each glowing cube's seconds left (a cube leaves as it breaks, see on_broken)
+var glowing: Dictionary[Cube, float] = {}
+var glow_timer: float = 0.0
+#[cube, damage] pairs waiting to land, worked through from head
+var hits: Array[Array] = []
+var head: int = 0
+var lightning_timer: float = 0.0
+var wrecking_timer: float = 0.0
+var interest_timer: float = 0.0
+#Stare Down: how long the core has been exposed without you clicking it
+var stare_seconds: float = 0.0
+#Fault Lines and Monopoly: cubes broken so far, and Metal and Gem Cubes broken so far
+var broken_count: int = 0
+var rare_broken: int = 0
+#Spaghettification: the drones on the core, counted once a frame
+var tethered: int = 0
+var tethered_frame: int = -1
+#endregion
+
+func _init(owner: CubeGrid) -> void:
+	grid = owner
+
+func clear() -> void:
+	#a new grid: nothing glows and no hits are waiting
+	glowing.clear()
+	hits.clear()
+	head = 0
+
+#region - EVERY FRAME
+func tick(delta: float) -> void:
+	if CosmicPerks.get_owned_count() == 0:
+		return
+	land_hits()
+	tick_glow(delta)
+	tick_lightning(delta)
+	tick_wrecking_ball(delta)
+	tick_stare_down(delta)
+	tick_interest(delta)
+
+func land_hits() -> void:
+	var start := Time.get_ticks_usec()
+	while head < hits.size() and Time.get_ticks_usec() - start < BUDGET_USEC:
+		var hit: Array = hits[head]
+		head += 1
+		var cube: Variant = hit[0]
+		if is_instance_valid(cube) and not (cube as Cube).is_broken:
+			(cube as Cube).take_damage(hit[1], LiveStats.DamageSource.PERK)
+	if head >= hits.size():
+		hits.clear()
+		head = 0
+
+func tick_glow(delta: float) -> void:
+	#Irradiate: every glowing cube loses its share of HP, and stops glowing once its time is up
+	if glowing.is_empty():
+		return
+	glow_timer += delta
+	if glow_timer < IRRADIATE_TICK:
+		return
+	var step := glow_timer
+	glow_timer = 0.0
+	for key: Variant in glowing.keys():
+		#a break this tick may have taken it out already (or passed the glow on)
+		if not glowing.has(key):
+			continue
+		if not is_instance_valid(key):
+			glowing.erase(key)
+			continue
+		var cube := key as Cube
+		var left: float = glowing[cube]
+		var seconds := minf(step, left)
+		if left <= step:
+			stop_glow(cube)
+		else:
+			glowing[cube] = left - step
+		cube.take_damage(cube.max_hp * IRRADIATE_SHARE * seconds, LiveStats.DamageSource.PERK)
+
+func tick_lightning(delta: float) -> void:
+	#Lightning: a strike on a random cube in reach every few seconds
+	if not CosmicPerks.has(CosmicPerks.LIGHTNING):
+		return
+	lightning_timer += delta
+	if lightning_timer < CosmicPerks.get_value(CosmicPerks.LIGHTNING):
+		return
+	lightning_timer = 0.0
+	var target := pick_exposed(true)
+	if target:
+		grid.cube_word.emit(target, "Zap!", ZAP_COLOR)
+		target.take_damage(GameState.click_damage * LIGHTNING_MULT, LiveStats.DamageSource.PERK)
+
+func tick_wrecking_ball(delta: float) -> void:
+	#Wrecking Ball: every so often, a row across one face of the cube takes a share of each cube's max HP
+	if not CosmicPerks.has(CosmicPerks.WRECKING_BALL):
+		return
+	wrecking_timer += delta
+	if wrecking_timer < WRECKING_BALL_SECONDS:
+		return
+	wrecking_timer = 0.0
+	var start := pick_exposed(false)
+	if start == null:
+		return
+	#along the face it's on, not into the cube
+	var normal := Drone.get_open_normal(start)
+	var across: Array[Vector3i] = []
+	for axis in AXES:
+		if absf(Vector3(axis).dot(normal)) < 0.1:
+			across.append(axis)
+	var axis: Vector3i = across.pick_random() if not across.is_empty() else AXES.pick_random()
+	grid.cube_word.emit(start, "Wrecking Ball!", WRECK_COLOR)
+	var share := CosmicPerks.get_value(CosmicPerks.WRECKING_BALL)
+	for cube in get_row(start.grid_pos, axis):
+		if cube.is_exposed and not cube.is_black_hole:
+			hits.append([cube, cube.max_hp * share])
+
+func tick_stare_down(delta: float) -> void:
+	#Stare Down: drones hit harder the longer the core is exposed without you clicking it (see click_core)
+	if not CosmicPerks.has(CosmicPerks.STARE_DOWN):
+		return
+	if grid.active_layer == 0 and not grid.shells.is_empty() and not grid.shells[0].is_empty():
+		stare_seconds += delta
+	else:
+		stare_seconds = 0.0
+	CosmicPerks.stare_down_mult = 1.0 + minf(stare_seconds * CosmicPerks.get_value(CosmicPerks.STARE_DOWN),
+			STARE_DOWN_MAX)
+
+func tick_interest(delta: float) -> void:
+	#Interest: unspent credits grow a little every second
+	if not CosmicPerks.has(CosmicPerks.INTEREST):
+		return
+	interest_timer += delta
+	if interest_timer < INTEREST_TICK:
+		return
+	CosmicPerks.pay_interest(GameState.credits * CosmicPerks.get_value(CosmicPerks.INTEREST) * interest_timer / 60.0)
+	interest_timer = 0.0
+#endregion
+
+#region - HITS
+func get_taken_mult(cube: Cube, source: LiveStats.DamageSource) -> float:
+	#what this class's perks multiply a hit on this cube by (see CubeGrid.get_damage_taken_mult)
+	var mult := 1.0
+	if cube.cracked_until > 0 and cube.cracked_until > Time.get_ticks_msec():
+		mult *= FAULT_LINE_MULT
+	if (cube.is_glowing and (source == LiveStats.DamageSource.BURN or source == LiveStats.DamageSource.EXPLOSION)
+			and CosmicPerks.get_rank(CosmicPerks.IRRADIATE) >= SUPERCRITICAL_RANK):
+		mult *= SUPERCRITICAL_MULT
+	if cube.is_black_hole and CosmicPerks.has(CosmicPerks.SPAGHETTIFICATION):
+		mult *= 1.0 + CosmicPerks.get_value(CosmicPerks.SPAGHETTIFICATION) * get_core_tethers(cube)
+	return mult
+
+func get_core_tethers(core: Cube) -> int:
+	#Spaghettification: the drones working on the core
+	var frame := Engine.get_process_frames()
+	if frame != tethered_frame:
+		tethered_frame = frame
+		tethered = 0
+		for drone in Drone.live:
+			if drone.target == core:
+				tethered += 1
+	return tethered
+
+func click_core() -> void:
+	#Stare Down starts over when you click the core
+	stare_seconds = 0.0
+
+func irradiate(cube: Cube) -> void:
+	#Irradiate: a clicked cube glows (or glows longer). Never the core
+	if cube.is_black_hole or cube.is_broken or cube.is_locked or not CosmicPerks.has(CosmicPerks.IRRADIATE):
+		return
+	if not glowing.has(cube):
+		cube.set_glowing(true)
+	glowing[cube] = IRRADIATE_SECONDS
+
+func stop_glow(cube: Cube) -> void:
+	glowing.erase(cube)
+	if not cube.is_broken:
+		cube.set_glowing(false)
+
+func shock_layer(layer: int) -> void:
+	#Shockwave: a layer was cleared, and every cube of the one now outermost takes a share of its max HP
+	if not CosmicPerks.has(CosmicPerks.SHOCKWAVE) or layer < 0 or layer >= grid.shells.size():
+		return
+	var share := CosmicPerks.get_value(CosmicPerks.SHOCKWAVE)
+	for cube: Cube in grid.shells[layer]:
+		if not cube.is_black_hole:
+			hits.append([cube, cube.max_hp * share])
+#endregion
+
+#region - BREAKS
+func on_broken(cube: Cube) -> void:
+	#a cube broke (it's still in the grid's cells and its layer): what that sets off
+	if CosmicPerks.get_owned_count() == 0:
+		return
+	var was_glowing := glowing.has(cube)
+	glowing.erase(cube)
+	if was_glowing and CosmicPerks.get_rank(CosmicPerks.IRRADIATE) >= FISSION_RANK:
+		#Fission: the glow moves on to every touching cube
+		for next in grid.get_cubes_in_radius(cube.grid_pos, 1):
+			irradiate(next)
+	if CosmicPerks.has(CosmicPerks.AFTERSHOCK):
+		#Aftershock: every touching cube takes a share of this one's max HP, next frame
+		var damage := cube.max_hp * CosmicPerks.get_value(CosmicPerks.AFTERSHOCK)
+		for next in grid.get_cubes_in_radius(cube.grid_pos, 1):
+			hits.append([next, damage])
+	pay_monopoly(cube)
+	smelt(cube)
+	if cube.cube_type == RareCubes.SILVER_TYPE and CosmicPerks.has(CosmicPerks.QUICKSILVER):
+		CosmicPerks.quicksilver_clicks = maxi(CosmicPerks.quicksilver_clicks,
+				int(CosmicPerks.get_value(CosmicPerks.QUICKSILVER)))
+	fuel_drone()
+	crack_fault_line(cube)
+
+func pay_monopoly(cube: Cube) -> void:
+	#Monopoly: every 10th Metal or Gem Cube pays many times over (on top of what its HP already paid)
+	if not RareCubes.is_rare(cube.cube_type) or not CosmicPerks.has(CosmicPerks.MONOPOLY):
+		return
+	rare_broken += 1
+	if rare_broken % MONOPOLY_EVERY != 0:
+		return
+	grid.pending_credits += (grid.get_cube_value(cube) * grid.payout_mult
+			* (CosmicPerks.get_value(CosmicPerks.MONOPOLY) - 1.0))
+	grid.cube_word.emit(cube, "Monopoly!", MONOPOLY_COLOR)
+
+func smelt(cube: Cube) -> void:
+	#Smelter: a breaking Metal Cube turns one touching plain cube into Copper
+	if not RareCubes.is_metal(cube.cube_type) or not CosmicPerks.has(CosmicPerks.SMELTER):
+		return
+	var plain: Array[Cube] = []
+	for next in grid.get_cubes_in_radius(cube.grid_pos, 1):
+		if next.cube_type == null and not next.is_broken and not next.is_black_hole and not next.is_locked:
+			plain.append(next)
+	if not plain.is_empty():
+		grid.change_cube_type(plain.pick_random(), RareCubes.COPPER_TYPE)
+
+func fuel_drone() -> void:
+	#Scrap Fuel: a random drone attacks faster for a few seconds
+	if not CosmicPerks.has(CosmicPerks.SCRAP_FUEL) or Drone.live.is_empty():
+		return
+	var drone: Drone = Drone.live.pick_random()
+	drone.fuel_until = Time.get_ticks_msec() + SCRAP_FUEL_MSEC
+
+func crack_fault_line(cube: Cube) -> void:
+	#Fault Lines: every 25th cube broken cracks a row through it, and its cubes take double damage for a while
+	if not CosmicPerks.has(CosmicPerks.FAULT_LINES):
+		return
+	broken_count += 1
+	if broken_count % maxi(int(CosmicPerks.get_value(CosmicPerks.FAULT_LINES)), 1) != 0:
+		return
+	var row := get_row(cube.grid_pos, AXES.pick_random())
+	var until := Time.get_ticks_msec() + FAULT_LINE_MSEC
+	var shown := false
+	for next in row:
+		next.cracked_until = until
+		if not shown and next.is_exposed:
+			grid.cube_word.emit(next, "Fault line!", CRACK_COLOR)
+			shown = true
+#endregion
+
+#region - HELPERS
+func get_row(through: Vector3i, axis: Vector3i) -> Array[Cube]:
+	#every cube in play on the straight line through this grid position along the axis (the position's own cube too)
+	var row: Array[Cube] = []
+	var index := 0 if axis.x != 0 else (1 if axis.y != 0 else 2)
+	for step in range(-grid.grid_half, grid.grid_half + 1):
+		var pos := through
+		pos[index] = step
+		var cube: Cube = grid.cells.get(pos)
+		if cube and not cube.is_broken:
+			row.append(cube)
+	return row
+
+func pick_exposed(allow_core: bool) -> Cube:
+	#a random cube in reach that can be hit, or null
+	if grid.exposed_cubes.is_empty():
+		return null
+	for _try in PICK_TRIES:
+		var cube: Variant = grid.exposed_cubes[randi() % grid.exposed_cubes.size()]
+		if not is_instance_valid(cube):
+			continue
+		var found := cube as Cube
+		if not found.is_broken and not found.is_locked and (allow_core or not found.is_black_hole):
+			return found
+	return null
+#endregion

@@ -85,6 +85,8 @@ static var body_materials: Dictionary[StringName, Material] = {}
 #once per frame for every such drone to share
 static var cluster_hp: Dictionary[Cube, float] = {}
 static var cluster_hp_frame: int = -1
+#every drone in play, for the Cosmic Perks that look at them all or pick one (Spaghettification, Scrap Fuel)
+static var live: Array[Drone] = []
 #endregion
 
 #region - VARS
@@ -131,6 +133,10 @@ var search_waiting: bool = false
 var diving: bool = false
 var dive_core: WeakRef
 var dove: bool = false
+#Resurrection (a Cosmic Perk): when the Zealot dove (Time.get_ticks_msec)
+var dove_msec: int = 0
+#Scrap Fuel (a Cosmic Perk): until when it attacks faster (Time.get_ticks_msec)
+var fuel_until: int = 0
 #endregion
 
 func _ready() -> void:
@@ -153,7 +159,11 @@ func _ready() -> void:
 		beam_params.append(TetherBeam.UNSET)
 	hide_beams()
 
+func _enter_tree() -> void:
+	live.append(self)
+
 func _exit_tree() -> void:
+	live.erase(self)
 	#the flame streams aren't children of the drone, so they go with it here. Read as Variants: the grid may
 	#have freed them already
 	for i in flames.size():
@@ -165,8 +175,10 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	if drone_type.martyr and ZealotDive.process_zealot(self, delta):
 		return
+	#Scrap Fuel speeds its attacks up (a flame drone does everything faster)
+	var attack_delta := delta * get_speed_mult()
 	if drone_type.attack_style == DroneTypeData.AttackStyle.FLAME:
-		DroneFlames.process_flame(self, delta)
+		DroneFlames.process_flame(self, attack_delta)
 		return
 	var merchant := drone_type.attack_style == DroneTypeData.AttackStyle.TRANSMUTE
 	if not is_valid_cube(target) or (merchant and MerchantWork.needs_new_cube(self)):
@@ -195,12 +207,17 @@ func _process(delta: float) -> void:
 	if beam_drone:
 		update_tethers(in_range, delta)
 	if merchant:
-		MerchantWork.transmute(self, delta if in_range and tether_reveal >= 1.0 else 0.0)
+		MerchantWork.transmute(self, attack_delta if in_range and tether_reveal >= 1.0 else 0.0)
 	elif in_range and (tether_reveal >= 1.0 or not beam_drone):
-		tick_click(delta)
+		tick_click(attack_delta)
 	elif drone_type.attacks_in_flight:
 		#the timer runs on while it flies, so it attacks the moment it gets there
-		click_timer = maxf(click_timer - delta, 0.0)
+		click_timer = maxf(click_timer - attack_delta, 0.0)
+
+func get_speed_mult() -> float:
+	if fuel_until > Time.get_ticks_msec():
+		return 1.0 + CosmicPerks.get_value(CosmicPerks.SCRAP_FUEL)
+	return 1.0
 
 #region - TARGETING
 func is_core(cube: Cube) -> bool:

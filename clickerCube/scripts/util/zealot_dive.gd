@@ -7,7 +7,7 @@ static func process_zealot(drone: Drone, delta: float) -> bool:
 	#true while the Zealot is diving or gone, so it does nothing else. It dives as soon as the run's core is all
 	#that's left, and comes back once a new grid is up (the next run, or Restart)
 	if drone.dove:
-		if drone.grid.active_layer > 0:
+		if drone.grid.active_layer > 0 or can_resurrect(drone):
 			come_back(drone)
 			return false
 		return true
@@ -41,6 +41,13 @@ static func dive(drone: Drone, delta: float) -> void:
 		drone.visible = false
 		drone.diving = false
 		drone.dove = true
+		drone.dove_msec = Time.get_ticks_msec()
+
+static func can_resurrect(drone: Drone) -> bool:
+	#Resurrection (a Cosmic Perk): a while after diving, the Zealot comes back and can dive into the core again
+	if not CosmicPerks.has(CosmicPerks.RESURRECTION) or drone.grid.get_exposed_core() == null:
+		return false
+	return Time.get_ticks_msec() - drone.dove_msec >= CosmicPerks.get_value(CosmicPerks.RESURRECTION) * 1000.0
 
 static func strike_core(drone: Drone) -> void:
 	#a share of the core's max HP, whatever the drone upgrades (another Zealot may have broken it already)

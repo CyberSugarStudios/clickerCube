@@ -11,5 +11,6 @@ achievements = Array[StringName]([&"event_horizon_i", &"event_horizon_ii", &"eve
 costs = Array[int]([1, 2, 3])
 rank_texts = Array[String](["The core takes +3% damage for each drone tethered to it.", "The core takes +6% damage for each drone tethered to it.", "The core takes +10% damage for each drone tethered to it."])
 values = Array[float]([0.03, 0.06, 0.1])
+built = true
 order = 330
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

@@ -11,5 +11,6 @@ achievements = Array[StringName]([&"out_of_the_blue", &"once_in_a_blue_moon", &"
 costs = Array[int]([1, 2, 3])
 rank_texts = Array[String](["Every 15 seconds, lightning strikes a random open cube for 10x click damage.", "Every 10 seconds, lightning strikes a random open cube for 10x click damage.", "Every 5 seconds, lightning strikes a random open cube for 10x click damage."])
 values = Array[float]([15.0, 10.0, 5.0])
+built = true
 order = 440
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

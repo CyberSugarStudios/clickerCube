@@ -143,7 +143,11 @@ func land_click(cube: Cube, at: Vector3, mult: float) -> void:
 	Achievements.add(Achievements.CLICKS)
 	#Echo: one click can hit several times; each hit rolls its own crit, splashes and burns
 	var landed := false
-	for _hit in GameState.get_click_hits():
+	var hits := GameState.get_click_hits()
+	#Quicksilver (a Cosmic Perk): a few clicks after a Silver Cube breaks hit twice as often
+	if CosmicPerks.take_quicksilver():
+		hits *= 2
+	for _hit in hits:
 		var hp_before := cube.cur_hp
 		var more := hit_once(cube, at, mult)
 		landed = landed or cube.cur_hp < hp_before
