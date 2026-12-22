@@ -232,7 +232,7 @@ func call_meteor(cube: Cube) -> void:
 	var targets := get_face_patch(cube, METEOR_REACH)
 	if is_open(cube):
 		targets.append(cube)
-	land_all(targets, func(target: Cube) -> float: return damage)
+	land_all(targets, func(_target: Cube) -> float: return damage)
 
 func use_cheat_code(cube: Cube) -> void:
 	#Cheat Code: the clicked cube and every cube touching it break outright; the core loses a share of its HP

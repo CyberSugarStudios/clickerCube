@@ -95,16 +95,16 @@ func refresh() -> void:
 
 func refresh_row(achievement: AchievementData) -> void:
 	var done := Achievements.is_unlocked(achievement)
-	var hidden := achievement.secret and not done
+	var still_secret := achievement.secret and not done
 	var title := name_labels[achievement]
-	title.text = secret_name if hidden else achievement.display_name
+	title.text = secret_name if still_secret else achievement.display_name
 	title.add_theme_color_override("font_color", unlocked_color if done else locked_color)
-	detail_labels[achievement].text = secret_requirement if hidden else "%s   (+%s%% credits)" % [
+	detail_labels[achievement].text = secret_requirement if still_secret else "%s   (+%s%% credits)" % [
 		achievement.requirement, String.num(achievement.reward_percent)]
 	var progress := progress_labels[achievement]
 	if done:
 		progress.text = "Unlocked"
 		return
-	var so_far := "" if hidden else achievement.get_progress_text(Achievements.get_stat(achievement.stat))
+	var so_far := "" if still_secret else achievement.get_progress_text(Achievements.get_stat(achievement.stat))
 	progress.text = so_far if so_far != "" else "Locked"
 #endregion

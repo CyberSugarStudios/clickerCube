@@ -9,8 +9,11 @@ signal run_started
 signal skills_changed
 signal radiation_changed(new_amount: int)
 signal radiation_perks_changed
+#a Collapse reset the run (Prestige.collapse emits it, which Godot doesn't count as a use here)
+@warning_ignore("unused_signal")
 signal collapsed
-#the Big Bang reset everything but achievements (Prestige.big_bang)
+#the Big Bang reset everything but achievements (Prestige.big_bang emits it)
+@warning_ignore("unused_signal")
 signal big_banged
 #endregion
 

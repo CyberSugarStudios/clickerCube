@@ -6,7 +6,8 @@ class_name CubeGrid
 signal hp_changed
 #Midas Touch turned a Metal Cube into the next metal up (from a click, its splash or a burn)
 signal midas_raised(cube: Cube)
-#a Merchant Drone finished polishing a Gem Cube (Lapidary)
+#a Merchant Drone finished polishing a Gem Cube (Lapidary). GridWork emits it, which Godot doesn't count as a use here
+@warning_ignore("unused_signal")
 signal gem_polished(cube: Cube)
 ##a Cosmic Perk did something to this cube worth a word over it (Jackpot!, Meteor!)
 signal cube_word(cube: Cube, text: String, color: Color)
