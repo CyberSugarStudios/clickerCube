@@ -30,8 +30,9 @@ const MONOPOLY_EVERY: int = 10
 const SCRAP_FUEL_MSEC: int = 3000
 #Stare Down: the most it adds to drone damage
 const STARE_DOWN_MAX: float = 2.0
-#Interest: how often it pays (seconds)
+#Interest: how often it pays (seconds); Patina: how often Copper Cubes are checked for age (seconds)
 const INTEREST_TICK: float = 1.0
+const PATINA_TICK: float = 1.0
 #random cubes tried when a strike picks where to land
 const PICK_TRIES: int = 20
 const ZAP_COLOR := Color(0.6, 0.85, 1.0)
@@ -53,6 +54,7 @@ var head: int = 0
 var lightning_timer: float = 0.0
 var wrecking_timer: float = 0.0
 var interest_timer: float = 0.0
+var patina_timer: float = 0.0
 #Stare Down: how long the core has been exposed without you clicking it
 var stare_seconds: float = 0.0
 #Fault Lines and Monopoly: cubes broken so far, and Metal and Gem Cubes broken so far
@@ -82,6 +84,7 @@ func tick(delta: float) -> void:
 	tick_wrecking_ball(delta)
 	tick_stare_down(delta)
 	tick_interest(delta)
+	tick_patina(delta)
 
 func land_hits() -> void:
 	var start := Time.get_ticks_usec()
@@ -177,6 +180,25 @@ func tick_interest(delta: float) -> void:
 		return
 	CosmicPerks.pay_interest(GameState.credits * CosmicPerks.get_value(CosmicPerks.INTEREST) * interest_timer / 60.0)
 	interest_timer = 0.0
+
+func tick_patina(delta: float) -> void:
+	#Patina: Copper Cubes in reach that nothing has hit for a while age into Silver
+	if not CosmicPerks.has(CosmicPerks.PATINA):
+		return
+	patina_timer += delta
+	if patina_timer < PATINA_TICK:
+		return
+	patina_timer = 0.0
+	var oldest := Time.get_ticks_msec() - int(CosmicPerks.get_value(CosmicPerks.PATINA) * 1000.0)
+	var aged: Array[Cube] = []
+	for found: Variant in grid.exposed_cubes:
+		if not is_instance_valid(found):
+			continue
+		var cube := found as Cube
+		if cube.cube_type == RareCubes.COPPER_TYPE and cube.touched_msec < oldest and not cube.is_broken:
+			aged.append(cube)
+	for cube in aged:
+		grid.change_cube_type(cube, RareCubes.SILVER_TYPE)
 #endregion
 
 #region - HITS

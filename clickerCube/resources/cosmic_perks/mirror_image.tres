@@ -11,5 +11,6 @@ achievements = Array[StringName]([&"unstoppable"])
 costs = Array[int]([6])
 rank_texts = Array[String](["Each click also hits the matching cube on the opposite face for 50%."])
 values = Array[float]([0.5])
+built = true
 order = 60
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

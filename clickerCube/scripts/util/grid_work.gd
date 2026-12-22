@@ -4,6 +4,8 @@ extends RefCounted
 #in reach are on each step (MerchantWork is the drones' side: which cubes they pick)
 
 var grid: CubeGrid
+#Gem Cutter: finishing the gems around a polished one, so those don't finish their own neighbors
+var cutting: bool = false
 #the beam time each cube has had on its current ladder step (or toward its next polish click, with Lapidary).
 #Every beam on it adds its own, so tethers and Merchants stack
 var progress: Dictionary[Cube, float] = {}
@@ -83,7 +85,22 @@ func polish_cube(cube: Cube) -> bool:
 	count_cube(cube, -1)
 	cube.polish()
 	count_cube(cube, 1)
-	return cube.is_polished()
+	var done := cube.is_polished()
+	if done and not cutting and CosmicPerks.has(CosmicPerks.GEM_CUTTER):
+		cut_around(cube)
+	return done
+
+func cut_around(cube: Cube) -> void:
+	#Gem Cutter (a Cosmic Perk): finishing a gem's polish finishes every gem touching it (and not on from those)
+	cutting = true
+	for next in grid.get_cubes_in_radius(cube.grid_pos, 1):
+		var cut := false
+		while next.can_polish():
+			polish_cube(next)
+			cut = true
+		if cut:
+			grid.gem_polished.emit(next)
+	cutting = false
 
 func count_cube(cube: Cube, change: int) -> void:
 	#only cubes in reach count: Merchants can't get at the rest yet

@@ -385,6 +385,9 @@ func get_level_cost(upgrade: UpgradeData, level: int) -> float:
 	var cost := upgrade.get_cost(level)
 	if has_skill(BULK_DISCOUNT_SKILL):
 		cost *= BULK_DISCOUNT_MULT
+	#Bargain Bin (a Cosmic Perk): the shop's cheapest upgrade has its next level cut
+	if level == get_level(upgrade) and CosmicPerks.is_bargain(upgrade):
+		cost *= CosmicPerks.get_value(CosmicPerks.BARGAIN_BIN)
 	return cost
 
 func get_upgrade_cost(upgrade: UpgradeData) -> float:

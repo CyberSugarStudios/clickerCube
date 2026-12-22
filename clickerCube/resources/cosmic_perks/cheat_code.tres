@@ -11,5 +11,6 @@ achievements = Array[StringName]([&"cheaty_mccheat_face"])
 costs = Array[int]([9])
 rank_texts = Array[String](["Every 1,000th click breaks its cube outright, plus every cube touching it. The core takes 10% of its max HP instead."])
 values = Array[float]([1000.0])
+built = true
 order = 90
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

@@ -11,5 +11,6 @@ achievements = Array[StringName]([&"rich_iii"])
 costs = Array[int]([3])
 rank_texts = Array[String](["The cheapest upgrade in the shop is always half price."])
 values = Array[float]([0.5])
+built = true
 order = 180
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

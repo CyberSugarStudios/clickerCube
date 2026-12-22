@@ -71,6 +71,7 @@ func _ready() -> void:
 	confirm_collapse.confirmed.connect(_on_collapse_confirmed)
 	#Cold Feet
 	confirm_collapse.canceled.connect(Achievements.add.bind(Achievements.COLLAPSE_CANCELS, 1.0))
+	confirm_collapse.canceled.connect(_on_collapse_canceled)
 	GameState.radiation_changed.connect(refresh.unbind(1))
 	GameState.upgrades_changed.connect(refresh)
 	GameState.run_completed.connect(refresh.unbind(1))
@@ -376,6 +377,11 @@ func get_reliquary_picks() -> Array[StringName]:
 	for i in reliquary_choices:
 		picks[i] = get_choice_id(reliquary_choices[i])
 	return picks
+
+func _on_collapse_canceled() -> void:
+	#Second Thoughts (a Cosmic Perk) may have raised the reward
+	CosmicPerks.note_collapse_cancel()
+	refresh_collapse()
 
 func _on_collapse_confirmed() -> void:
 	#the panel stays open, so the new Radiation can be spent before Continue

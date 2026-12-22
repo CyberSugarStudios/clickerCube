@@ -11,5 +11,6 @@ achievements = Array[StringName]([&"heavy_hitter_v"])
 costs = Array[int]([5])
 rank_texts = Array[String](["Every 60 seconds, your next click calls a meteor: 50x click damage spread over a 5x5 patch."])
 values = Array[float]([50.0])
+built = true
 order = 280
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

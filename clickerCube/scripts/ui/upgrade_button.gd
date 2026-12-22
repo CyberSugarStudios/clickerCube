@@ -5,6 +5,8 @@ extends Button
 func _ready() -> void:
 	#the sci-fi font runs wide, so long names wrap instead of stretching the shop
 	autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	#Bargain Bin (a Cosmic Perk) looks through every upgrade the shop shows
+	CosmicPerks.add_shop_upgrade(upgrade)
 	pressed.connect(_on_pressed)
 	GameState.credits_changed.connect(refresh.unbind(1))
 	GameState.upgrades_changed.connect(refresh)
@@ -30,7 +32,8 @@ func refresh() -> void:
 	var name_text := "%s (%s)" % [upgrade.display_name, level_text]
 	if upgrade.has_level_names():
 		name_text = upgrade.get_level_name(level)
-	text = "%s\nCost%s: %s" % [name_text, count_text, NumFormat.short(cost)]
+	var bargain_text := " (Bargain!)" if CosmicPerks.is_bargain(upgrade) else ""
+	text = "%s\nCost%s: %s%s" % [name_text, count_text, NumFormat.short(cost), bargain_text]
 	disabled = GameState.credits < cost
 
 func _on_pressed() -> void:

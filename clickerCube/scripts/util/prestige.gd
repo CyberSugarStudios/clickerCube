@@ -10,7 +10,8 @@ static func get_collapse_reward() -> int:
 	var reward := sqrt(float(GameState.cycle_shards_earned))
 	if GameState.has_skill(GameState.HALLOWED_RADIATION_SKILL):
 		reward *= GameState.HALLOWED_RADIATION_MULT
-	return floori(reward)
+	#Second Thoughts (a Cosmic Perk): grows each time you cancel
+	return floori(reward * CosmicPerks.get_collapse_mult())
 
 static func get_kept_perks() -> Array[SkillNodeData]:
 	#owned perks that survive a Collapse on their own (Religious and Religious + Militant bridges)
@@ -21,10 +22,14 @@ static func get_kept_perks() -> Array[SkillNodeData]:
 	return kept
 
 static func get_base_kept_ids() -> Array[StringName]:
-	#what a Collapse keeps before any Reliquary: Religious and bridge perks, and Clicker Drone with Faithful Drones
+	#what a Collapse keeps before any Reliquary: Religious and bridge perks, Clicker Drone with Faithful Drones, and
+	#the low tiers with Eternal Return (a Cosmic Perk)
 	var kept: Array[StringName] = []
 	for skill in get_kept_perks():
 		kept.append(skill.id)
+	for skill in CosmicPerks.get_kept_skills():
+		if not kept.has(skill.id):
+			kept.append(skill.id)
 	if GameState.has_skill(GameState.FAITHFUL_DRONES_SKILL) and not kept.has(GameState.CLICKER_DRONE_SKILL.id):
 		kept.append(GameState.CLICKER_DRONE_SKILL.id)
 	return kept
@@ -79,6 +84,8 @@ static func collapse(reliquary_picks: Array[StringName] = []) -> void:
 	Achievements.add(Achievements.COLLAPSES)
 	Achievements.add(Achievements.RADIATION, reward)
 
+	#Fast Track, Rebound and Second Thoughts (Cosmic Perks) note the Collapse while the run it happened on is known
+	CosmicPerks.note_collapse(GameState.run_number)
 	GameState.credits = kept_credits
 	GameState.core_shards.assign([0, 0, 0])
 	GameState.cycle_shards_earned = 0

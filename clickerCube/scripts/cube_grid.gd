@@ -365,7 +365,8 @@ func zoom_camera_to(visible_size: int) -> void:
 
 #region - GRID MATH
 func get_cube_hp(depth: int) -> float:
-	return base_cube_hp * pow(hp_growth_per_depth, depth)
+	#Fast Track (a Cosmic Perk) halves it until you're back to the run you last Collapsed on
+	return base_cube_hp * pow(hp_growth_per_depth, depth) * CosmicPerks.get_hp_mult()
 
 func get_cube_credits(depth: int) -> float:
 	return base_cube_credits * pow(credit_growth_per_depth, depth)
@@ -451,6 +452,7 @@ func change_cube_type(cube: Cube, cube_type: CubeTypeData, squash: bool = true) 
 	count_type(cube.layer, cube_type, 1)
 	work.count_cube(cube, -1)
 	cube.cube_type = cube_type
+	cube.touched_msec = Time.get_ticks_msec()
 	work.count_cube(cube, 1)
 	cube.max_hp = get_cube_hp(depth) * (RareCubes.get_type_hp_mult(cube_type) if cube_type else 1.0)
 	cube.cur_hp = cube.max_hp * old_hp / old_max

@@ -39,6 +39,14 @@ const ARMOR_BREAK_MSEC: int = 5000
 const OVERCRIT_COLOR := Color(1.0, 0.45, 0.85)
 const SECOND_WIND_COLOR := Color(0.55, 1.0, 0.7)
 const DEEP_THOUGHT_COLOR := Color(0.7, 0.75, 1.0)
+#Meteor: how often one is ready (msec) and how far its patch reaches (2 is 5x5); Cheat Code: the share of the
+#core's max HP it takes instead of breaking it
+const METEOR_MSEC: int = 60000
+const METEOR_REACH: int = 2
+const CHEAT_CODE_CORE_SHARE: float = 0.1
+const HAMMER_COLOR := Color(0.85, 0.85, 0.95)
+const METEOR_STRIKE_COLOR := Color(1.0, 0.55, 0.25)
+const CHEAT_COLOR := Color(0.4, 1.0, 0.4)
 #endregion
 
 #region - VARS
@@ -58,6 +66,9 @@ var bullseye_timer: float = 0.0
 var total_clicks: int = 0
 var run_clicks: int = 0
 var second_wind_until: float = -1.0
+#Hammer Fall and Cheat Code: clicks that landed on a cube since the game started; Meteor: when the next is ready
+var cube_clicks: int = 0
+var meteor_ready_msec: int = 0
 #endregion
 
 func setup(on_grid: CubeGrid, on_camera: Camera3D, on_numbers: DamageNumbers) -> void:
@@ -178,6 +189,116 @@ func after_hit(cube: Cube, value: float) -> void:
 		cube.armor_break_until = Time.get_ticks_msec() + ARMOR_BREAK_MSEC
 	if CosmicPerks.has(CosmicPerks.GOLDEN_CLICKS):
 		grid.pending_credits += value * grid.payout_mult * CosmicPerks.get_value(CosmicPerks.GOLDEN_CLICKS)
+#endregion
+
+#region - EXTRA HITS
+func get_extra_hits(cube: Cube) -> Array[Array]:
+	#the other cubes a click that landed on this cube hits, each as [cube, share of the click]: Mirror Image's cube
+	#on the opposite side, Piercing's line behind it, and on every 25th click, Hammer Fall's 3x3 patch around it.
+	#Called once per click, so it counts the click too
+	var extra: Array[Array] = []
+	if CosmicPerks.has(CosmicPerks.MIRROR_IMAGE):
+		var mirror: Cube = grid.cells.get(-cube.grid_pos)
+		if is_open(mirror) and mirror != cube:
+			extra.append([mirror, CosmicPerks.get_value(CosmicPerks.MIRROR_IMAGE)])
+	if CosmicPerks.has(CosmicPerks.PIERCING):
+		var share := CosmicPerks.get_value(CosmicPerks.PIERCING)
+		for behind in get_line_behind(cube):
+			extra.append([behind, share])
+	cube_clicks += 1
+	if CosmicPerks.has(CosmicPerks.HAMMER_FALL) and cube_clicks % get_every(CosmicPerks.HAMMER_FALL) == 0:
+		numbers.spawn_text("Hammer Fall!", cube.global_position, HAMMER_COLOR, true)
+		for next in get_face_patch(cube, 1):
+			extra.append([next, 1.0])
+	return extra
+
+func after_click(cube: Cube) -> void:
+	#after a click's hits: a Meteor once a minute, and Cheat Code on every 1,000th click
+	var now := Time.get_ticks_msec()
+	if CosmicPerks.has(CosmicPerks.METEOR) and now >= meteor_ready_msec:
+		meteor_ready_msec = now + METEOR_MSEC
+		call_meteor(cube)
+	if CosmicPerks.has(CosmicPerks.CHEAT_CODE) and cube_clicks % get_every(CosmicPerks.CHEAT_CODE) == 0:
+		use_cheat_code(cube)
+
+func get_every(id: StringName) -> int:
+	return maxi(int(CosmicPerks.get_value(id)), 1)
+
+func call_meteor(cube: Cube) -> void:
+	#Meteor: many clicks' worth of damage, spread over a patch of the face around the clicked cube
+	var side := METEOR_REACH * 2 + 1
+	var damage := GameState.click_damage * CosmicPerks.get_value(CosmicPerks.METEOR) / (side * side)
+	numbers.spawn_text("Meteor strike!", cube.global_position, METEOR_STRIKE_COLOR, true)
+	var targets := get_face_patch(cube, METEOR_REACH)
+	if is_open(cube):
+		targets.append(cube)
+	land_all(targets, func(target: Cube) -> float: return damage)
+
+func use_cheat_code(cube: Cube) -> void:
+	#Cheat Code: the clicked cube and every cube touching it break outright; the core loses a share of its HP
+	numbers.spawn_text("Cheat code!", cube.global_position, CHEAT_COLOR, true)
+	var targets := grid.get_cubes_in_radius(cube.grid_pos, 1)
+	targets.append(cube)
+	land_all(targets, func(target: Cube) -> float:
+		return target.max_hp * CHEAT_CODE_CORE_SHARE if target.is_black_hole else target.cur_hp)
+
+func land_all(targets: Array[Cube], get_damage: Callable) -> void:
+	#hits each cube that's still standing; stops if a break finished the grid (the rest belong to the old one)
+	var generation := grid.grid_generation
+	for target in targets:
+		if generation != grid.grid_generation:
+			return
+		if is_instance_valid(target) and not target.is_broken:
+			target.take_damage(get_damage.call(target), LiveStats.DamageSource.PERK)
+
+func is_open(found: Variant) -> bool:
+	#a cube in reach that can be hit (a Variant, so a freed cube can be checked too)
+	if not is_instance_valid(found):
+		return false
+	var cube := found as Cube
+	return cube != null and cube.is_exposed and not cube.is_broken and not cube.is_locked
+
+func get_face_axis(cube: Cube) -> int:
+	#the axis the face it's on looks along (the first one, for a cube on an edge or corner)
+	for axis in 3:
+		if absi(cube.grid_pos[axis]) == cube.layer:
+			return axis
+	return 0
+
+func get_face_patch(cube: Cube, reach: int) -> Array[Cube]:
+	#the cubes in reach in a square on its face around it (not the cube itself): reach 1 is 3x3
+	var patch: Array[Cube] = []
+	var axis := get_face_axis(cube)
+	var first := (axis + 1) % 3
+	var second := (axis + 2) % 3
+	for i in range(-reach, reach + 1):
+		for j in range(-reach, reach + 1):
+			if i == 0 and j == 0:
+				continue
+			var pos := cube.grid_pos
+			pos[first] += i
+			pos[second] += j
+			var next: Cube = grid.cells.get(pos)
+			if is_open(next):
+				patch.append(next)
+	return patch
+
+func get_line_behind(cube: Cube) -> Array[Cube]:
+	#Piercing: the cubes in reach on the straight line from its face through the grid (Deep Breach's open layers,
+	#and the cube on the far side)
+	var line: Array[Cube] = []
+	var axis := get_face_axis(cube)
+	var step := -signi(cube.grid_pos[axis])
+	if step == 0:
+		return line
+	var pos := cube.grid_pos
+	pos[axis] += step
+	while absi(pos[axis]) <= grid.grid_half:
+		var next: Cube = grid.cells.get(pos)
+		if is_open(next):
+			line.append(next)
+		pos[axis] += step
+	return line
 #endregion
 
 #region - BULLSEYE

@@ -57,6 +57,27 @@ const MONOPOLY: StringName = &"monopoly"
 const DRAGONS_HOARD: StringName = &"dragons_hoard"
 const QUICKSILVER: StringName = &"quicksilver"
 const SMELTER: StringName = &"smelter"
+const HOLD_FIRE: StringName = &"hold_fire"
+const SWIPE: StringName = &"swipe"
+const PHANTOM_HAND: StringName = &"phantom_hand"
+const MIRROR_IMAGE: StringName = &"mirror_image"
+const PIERCING: StringName = &"piercing"
+const HAMMER_FALL: StringName = &"hammer_fall"
+const METEOR: StringName = &"meteor"
+const CHEAT_CODE: StringName = &"cheat_code"
+const BARGAIN_BIN: StringName = &"bargain_bin"
+const HEAD_START: StringName = &"head_start"
+const REBOUND: StringName = &"rebound"
+const FAST_TRACK: StringName = &"fast_track"
+const ETERNAL_RETURN: StringName = &"eternal_return"
+const SECOND_THOUGHTS: StringName = &"second_thoughts"
+const GEM_CUTTER: StringName = &"gem_cutter"
+const PATINA: StringName = &"patina"
+#Rebound: how fast the game plays in its runs
+const REBOUND_SPEED: float = 2.0
+#Second Thoughts: the most it adds to a Collapse's reward, and how often a cancel can add to it (msec)
+const SECOND_THOUGHTS_MAX: float = 0.25
+const SECOND_THOUGHTS_MSEC: int = 60000
 #Interest: the most it adds in a run, as a share of the credits the run has earned
 const INTEREST_CAP: float = 0.1
 
@@ -92,6 +113,14 @@ var quicksilver_clicks: int = 0
 #Interest: credits earned this run (from add_credits), and the interest paid on top so far
 var run_earned: float = 0.0
 var interest_paid: float = 0.0
+#Bargain Bin: every upgrade the shop shows (its buttons add them)
+var shop_upgrades: Array[UpgradeData] = []
+#saved with the perks, and reset by a Big Bang: Rebound's runs left, the run Fast Track lasts until, and Second
+#Thoughts' bonus on the next Collapse
+var rebound_runs: int = 0
+var fast_track_run: int = 0
+var second_thoughts: float = 0.0
+var last_cancel_msec: int = -1
 #endregion
 
 func _ready() -> void:
@@ -101,10 +130,27 @@ func _ready() -> void:
 	load_file()
 	loaded = true
 	GameState.run_started.connect(_on_run_started)
+	GameState.run_completed.connect(_on_run_completed)
+
+func _process(_delta: float) -> void:
+	#Rebound: its runs play faster (not while you're between runs)
+	var speed := REBOUND_SPEED if is_rebounding() else 1.0
+	if Engine.time_scale != speed:
+		Engine.time_scale = speed
 
 func _on_run_started() -> void:
+	#Head Start: a share of what the last run earned, before this run's count starts
+	if has(HEAD_START) and run_earned > 0.0:
+		GameState.credits += run_earned * get_value(HEAD_START)
+		GameState.credits_dirty = true
 	run_earned = 0.0
 	interest_paid = 0.0
+
+func _on_run_completed(shards: int) -> void:
+	#Rebound counts down on finished runs (an abandoned one pays nothing, and doesn't count)
+	if shards > 0 and rebound_runs > 0:
+		rebound_runs -= 1
+		save_file()
 
 #region - RANKS
 func get_perk(id: StringName) -> CosmicPerkData:
@@ -186,6 +232,9 @@ func big_bang() -> int:
 	ranks.clear()
 	hot_streak = 0
 	last_click_msec = -1
+	rebound_runs = 0
+	fast_track_run = 0
+	second_thoughts = 0.0
 	save_file()
 	changed.emit()
 	return payout
@@ -275,6 +324,70 @@ func pay_interest(amount: float) -> void:
 	GameState.credits += amount
 	GameState.credits_dirty = true
 
+func is_rebounding() -> bool:
+	return rebound_runs > 0 and has(REBOUND) and not GameState.run_waiting
+
+func get_hp_mult() -> float:
+	#Fast Track: cubes have less HP until you're back to the run you last Collapsed on
+	if has(FAST_TRACK) and GameState.run_number < fast_track_run:
+		return get_value(FAST_TRACK)
+	return 1.0
+
+func get_collapse_mult() -> float:
+	#Second Thoughts: what the next Collapse's reward is multiplied by
+	return 1.0 + second_thoughts if has(SECOND_THOUGHTS) else 1.0
+
+func note_collapse_cancel() -> void:
+	#Second Thoughts: each cancel of the Collapse dialog adds to the reward, at most once a minute
+	if not has(SECOND_THOUGHTS) or second_thoughts >= SECOND_THOUGHTS_MAX:
+		return
+	var now := Time.get_ticks_msec()
+	if last_cancel_msec >= 0 and now - last_cancel_msec < SECOND_THOUGHTS_MSEC:
+		return
+	last_cancel_msec = now
+	second_thoughts = minf(second_thoughts + get_value(SECOND_THOUGHTS), SECOND_THOUGHTS_MAX)
+	save_file()
+
+func note_collapse(run_number: int) -> void:
+	#called by Prestige.collapse before the run resets: Fast Track lasts until this run comes around again,
+	#Rebound's runs start, and Second Thoughts' bonus is used up
+	fast_track_run = run_number
+	rebound_runs = int(get_value(REBOUND)) if has(REBOUND) else 0
+	second_thoughts = 0.0
+	save_file()
+
+func get_kept_skills() -> Array[SkillNodeData]:
+	#Eternal Return: owned skill perks up to its tier, kept through a Collapse
+	var kept: Array[SkillNodeData] = []
+	if not has(ETERNAL_RETURN):
+		return kept
+	var top := int(get_value(ETERNAL_RETURN))
+	for skill in GameState.all_skills:
+		if skill.tier <= top and GameState.has_skill(skill):
+			kept.append(skill)
+	return kept
+
+func add_shop_upgrade(upgrade: UpgradeData) -> void:
+	if upgrade and not shop_upgrades.has(upgrade):
+		shop_upgrades.append(upgrade)
+
+func is_bargain(upgrade: UpgradeData) -> bool:
+	#Bargain Bin: the upgrade the shop shows whose next level costs least (before any discount)
+	if not has(BARGAIN_BIN):
+		return false
+	var best: UpgradeData = null
+	var best_cost := INF
+	for shown in shop_upgrades:
+		if shown.required_skill and not GameState.has_skill(shown.required_skill):
+			continue
+		if GameState.is_upgrade_maxed(shown):
+			continue
+		var cost := shown.get_cost(GameState.get_level(shown))
+		if cost < best_cost:
+			best_cost = cost
+			best = shown
+	return best == upgrade
+
 func add_hoard(mix: Array[int]) -> void:
 	#Dragon's Hoard: a finished run pays one more Core Shard of each color for every so many of it you hold
 	if not has(DRAGONS_HOARD):
@@ -323,6 +436,9 @@ func load_file() -> void:
 	dark_matter = maxi(0, int(data.get("dark_matter", 0)))
 	ranks = read_ranks(data.get("ranks", {}))
 	last_loadout = read_ranks(data.get("last_loadout", {}))
+	rebound_runs = maxi(0, int(data.get("rebound_runs", 0)))
+	fast_track_run = maxi(0, int(data.get("fast_track_run", 0)))
+	second_thoughts = clampf(float(data.get("second_thoughts", 0.0)), 0.0, SECOND_THOUGHTS_MAX)
 
 func read_ranks(saved: Variant) -> Dictionary[StringName, int]:
 	#perks that are gone from the catalog are dropped; a rank past a perk's top (its ranks were cut) is lowered
@@ -340,7 +456,8 @@ func save_file() -> void:
 	#saved whenever something changes (a purchase or a Big Bang), which is rare
 	if not loaded:
 		return
-	var data := {"version": SAVE_VERSION, "dark_matter": dark_matter, "ranks": ranks, "last_loadout": last_loadout}
+	var data := {"version": SAVE_VERSION, "dark_matter": dark_matter, "ranks": ranks, "last_loadout": last_loadout,
+		"rebound_runs": rebound_runs, "fast_track_run": fast_track_run, "second_thoughts": second_thoughts}
 	var file := FileAccess.open(TEMP_PATH, FileAccess.WRITE)
 	if file == null:
 		push_error("Cosmic Perks save failed: %s" % error_string(FileAccess.get_open_error()))

@@ -11,5 +11,6 @@ achievements = Array[StringName]([&"rich_vii"])
 costs = Array[int]([7])
 rank_texts = Array[String](["Each run starts with credits equal to 10% of what the last run earned."])
 values = Array[float]([0.1])
+built = true
 order = 220
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

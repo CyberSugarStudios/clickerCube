@@ -11,5 +11,6 @@ achievements = Array[StringName]([&"cold_feet"])
 costs = Array[int]([2])
 rank_texts = Array[String](["Each time you cancel the Collapse dialog, its reward grows 1% (once a minute, up to +25%, reset by a Collapse)."])
 values = Array[float]([0.01])
+built = true
 order = 670
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

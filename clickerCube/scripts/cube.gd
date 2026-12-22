@@ -79,6 +79,8 @@ var last_hit: float = 0.0
 #Irradiate: glowing (losing HP); Fault Lines: until when it takes double damage (Time.get_ticks_msec)
 var is_glowing: bool = false
 var cracked_until: int = 0
+#Patina (a Cosmic Perk): when it was last hit, or spawned or changed type (Time.get_ticks_msec)
+var touched_msec: int = Time.get_ticks_msec()
 #endregion
 
 func _ready() -> void:
@@ -214,6 +216,7 @@ func take_damage(amount: float, source: LiveStats.DamageSource) -> bool:
 			amount = maxf(amount, cur_hp)
 	last_source = source
 	last_hit = amount
+	touched_msec = Time.get_ticks_msec()
 	var applied := minf(amount, cur_hp)
 	cur_hp -= amount
 	LiveStats.record_damage(source, applied)

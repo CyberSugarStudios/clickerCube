@@ -11,5 +11,6 @@ achievements = Array[StringName]([&"collapse_iv"])
 costs = Array[int]([4])
 rank_texts = Array[String](["Until you reach the run you last Collapsed on, cubes have half HP."])
 values = Array[float]([0.5])
+built = true
 order = 550
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

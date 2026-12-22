@@ -11,5 +11,6 @@ achievements = Array[StringName]([&"collapse_v"])
 costs = Array[int]([5])
 rank_texts = Array[String](["Tier 1-3 skill perks are kept through a Collapse."])
 values = Array[float]([3.0])
+built = true
 order = 560
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

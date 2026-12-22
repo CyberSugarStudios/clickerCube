@@ -11,5 +11,6 @@ achievements = Array[StringName]([&"auto_clicker"])
 costs = Array[int]([8])
 rank_texts = Array[String](["After 5 seconds without clicking, a phantom cursor clicks the cube you last hit (then the nearest one) 4 times a second, at full click damage with crits, until you click again."])
 values = Array[float]([4.0])
+built = true
 order = 80
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

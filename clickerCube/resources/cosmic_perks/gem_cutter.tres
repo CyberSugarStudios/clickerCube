@@ -11,5 +11,6 @@ achievements = Array[StringName]([&"gemologist"])
 costs = Array[int]([1])
 rank_texts = Array[String](["Fully polishing a Gem Cube also polishes every Gem Cube touching it."])
 values = Array[float]([1.0])
+built = true
 order = 470
 metadata/_custom_type_script = "uid://bjutt4aolw0on"
