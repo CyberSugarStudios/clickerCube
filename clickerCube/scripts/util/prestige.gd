@@ -178,6 +178,10 @@ static func big_bang() -> void:
 	GameSave.load_data({"skill_ranks": {}, "cycle_shards_earned": 0, "lifetime_radiation": 0,
 		"stats_open": GameState.stats_open, "stats_closed_sections": closed_sections})
 	GameState.click_hits_landed = 0
+	#between runs, with run 1 still to play: the Cosmic Perks panel opens to spend the Dark Matter first (see
+	#GalaxyScreen), and a game closed before then starts run 1 when it loads
+	GameState.run_waiting = true
+	GameState.run_abandoned = true
 	Achievements.add(Achievements.BIG_BANGS)
 
 	GameState.credits_changed.emit(GameState.credits)
@@ -187,6 +191,4 @@ static func big_bang() -> void:
 	GameState.upgrades_changed.emit()
 	GameState.skills_changed.emit()
 	GameState.big_banged.emit()
-	#the grid builds run 1
-	GameState.run_started.emit()
 #endregion

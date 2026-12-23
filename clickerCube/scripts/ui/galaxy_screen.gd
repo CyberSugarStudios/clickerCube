@@ -14,6 +14,9 @@ class_name GalaxyScreen
 @onready var exchange_button: Button = $ExchangeButton
 @onready var exchange_dialog: ExchangeDialog = $ExchangeDialog
 
+#right after a Big Bang: closing the Cosmic Perks panel starts the new universe's first run
+var launch_after_perks: bool = false
+
 func _ready() -> void:
 	hide()
 	black_hole_button.pressed.connect(black_hole_panel.open)
@@ -21,7 +24,8 @@ func _ready() -> void:
 	exchange_button.pressed.connect(exchange_dialog.open)
 	black_hole_choice.picked.connect(start_run)
 	black_hole_panel.big_bang_confirmed.connect(play_big_bang)
-	black_hole_panel.cosmic_perks_requested.connect(cosmic_perks_panel.open)
+	black_hole_panel.cosmic_perks_requested.connect(cosmic_perks_panel.open.bind(false))
+	cosmic_perks_panel.closed.connect(_on_cosmic_perks_closed)
 	GameState.core_shards_changed.connect(refresh.unbind(1))
 	GameState.radiation_changed.connect(refresh.unbind(1))
 	GameState.run_completed.connect(refresh.unbind(1))
@@ -52,11 +56,18 @@ func _on_continue_pressed() -> void:
 		start_run(-1)
 
 func start_run(lean: int) -> void:
+	launch_after_perks = false
 	hide()
 	GameState.start_next_run(lean)
 
+func _on_cosmic_perks_closed() -> void:
+	#after a Big Bang, you spend your Dark Matter first, then the first run starts
+	if launch_after_perks:
+		start_run(-1)
+
 func play_big_bang() -> void:
-	#the black hole implodes and the screen goes white; behind the white, everything resets and run 1 starts
+	#the black hole implodes and the screen goes white; behind the white, everything resets and the Cosmic Perks
+	#panel opens to spend the new Dark Matter (closing it starts run 1)
 	var effect := BigBangEffect.new()
 	get_tree().root.add_child(effect)
 	effect.flashed.connect(_on_big_bang_flashed)
@@ -65,5 +76,7 @@ func play_big_bang() -> void:
 func _on_big_bang_flashed() -> void:
 	black_hole_button.scale = Vector2.ONE
 	black_hole_button.rotation = 0.0
-	hide()
 	Prestige.big_bang()
+	open()
+	launch_after_perks = true
+	cosmic_perks_panel.open(true)

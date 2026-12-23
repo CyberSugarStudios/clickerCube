@@ -2,7 +2,10 @@ extends Control
 class_name CosmicPerksPanel
 #opened from the Black Hole panel: every Cosmic Perk, grouped like the achievements, with what it does, the
 #achievement its next rank needs, and a Buy button. Dark Matter comes from the Big Bang, and everything bought
-#lasts until the next one, which refunds it. A perk tied to a secret achievement stays hidden until that unlocks
+#lasts until the next one, which refunds it. A perk tied to a secret achievement stays hidden until that unlocks.
+#Right after a Big Bang it opens by itself, and closing it starts the new universe's first run
+
+signal closed
 
 #region - EXPORTS
 @export var fade_in_time: float = 0.2
@@ -17,6 +20,8 @@ class_name CosmicPerksPanel
 @export var group_font_size: int = 20
 @export var secret_name: String = "???"
 @export var secret_text: String = "Tied to a secret achievement."
+#the Close button's text when closing it starts the first run (right after a Big Bang)
+@export var launch_text: String = "Start Run 1"
 #endregion
 
 #region - ONREADY
@@ -35,11 +40,14 @@ var detail_labels: Dictionary[CosmicPerkData, Label] = {}
 var need_labels: Dictionary[CosmicPerkData, Label] = {}
 var buy_buttons: Dictionary[CosmicPerkData, Button] = {}
 var fade_tween: Tween
+#the Close button's own text (from the scene), for when it isn't starting a run
+var close_text: String = ""
 #endregion
 
 func _ready() -> void:
 	hide()
 	dim.gui_input.connect(_on_dim_input)
+	close_text = close_button.text
 	close_button.pressed.connect(close)
 	restore_button.pressed.connect(CosmicPerks.restore_loadout)
 	CosmicPerks.changed.connect(refresh)
@@ -52,7 +60,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 #region - OPEN & CLOSE
-func open() -> void:
+func open(launching: bool = false) -> void:
+	#launching: right after a Big Bang, so closing it starts the first run
+	close_button.text = launch_text if launching else close_text
 	refresh()
 	scroll.scroll_vertical = 0
 	show()
@@ -64,6 +74,7 @@ func open() -> void:
 
 func close() -> void:
 	hide()
+	closed.emit()
 
 func _on_dim_input(event: InputEvent) -> void:
 	#clicking the dark area around the panel closes it

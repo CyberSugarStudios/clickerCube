@@ -574,8 +574,15 @@ func _on_cube_broken(_credit_reward: float, cube: Cube) -> void:
 		GameState.set_grid_progress(grid_size, active_layer)
 
 func get_exposed_core() -> Cube:
-	#the run's core once it's all that's left (not the small cores run 1 grows out of): Zealot Drones dive into it
-	if active_layer != 0 or grid_size < GameState.get_max_grid_size() or shells[0].is_empty():
+	#the run's core once it's all that's left (not the small cores run 1 grows out of)
+	if grid_size < GameState.get_max_grid_size():
+		return null
+	return get_lone_core()
+
+func get_lone_core() -> Cube:
+	#the core once it's all that's left, the small cores run 1 grows out of too: Zealot Drones dive into it (and come
+	#back when the grid grows around it)
+	if active_layer != 0 or shells.is_empty() or shells[0].is_empty():
 		return null
 	var core: Cube = shells[0][0]
 	return core if not core.is_broken else null
