@@ -12,5 +12,5 @@ costs = Array[int]([1, 2, 3])
 rank_texts = Array[String](["Incendiary Drones deal +1% damage and burn +1% faster for each burning cube (counting up to 100).", "Incendiary Drones deal +2% damage and burn +2% faster for each burning cube (counting up to 100).", "Incendiary Drones deal +3% damage and burn +3% faster for each burning cube (counting up to 100)."])
 values = Array[float]([0.01, 0.02, 0.03])
 built = true
-order = 450
+order = 500
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

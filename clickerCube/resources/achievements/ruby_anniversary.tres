@@ -10,5 +10,5 @@ requirement = "Break 1,500 Ruby Cubes"
 stat = &"broken_ruby"
 goal = 1500.0
 reward_percent = 3.0
-order = 690
+order = 740
 metadata/_custom_type_script = "uid://brja567j8twdg"

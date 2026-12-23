@@ -9,5 +9,5 @@ display_name = "Chain Reaction I"
 requirement = "One chain of explosions breaks 10 cubes"
 stat = &"chain"
 goal = 10.0
-order = 430
+order = 480
 metadata/_custom_type_script = "uid://brja567j8twdg"

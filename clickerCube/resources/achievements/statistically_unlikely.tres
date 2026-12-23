@@ -11,5 +11,5 @@ stat = &"crit_misses"
 goal = 20.0
 reward_percent = 2.0
 secret = true
-order = 1030
+order = 1080
 metadata/_custom_type_script = "uid://brja567j8twdg"

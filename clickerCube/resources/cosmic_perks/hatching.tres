@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CosmicPerkData" format=3 uid="uid://db7e3rplfac3m"]
+
+[ext_resource type="Script" uid="uid://bjutt4aolw0on" path="res://scripts/data/cosmic_perk_data.gd" id="1_cospk"]
+
+[resource]
+script = ExtResource("1_cospk")
+id = &"hatching"
+display_name = "Hatching"
+group = "Perk sets"
+achievements = Array[StringName]([&"true_believer"])
+costs = Array[int]([1])
+rank_texts = Array[String](["Each Gem Cube you break has a 5% chance to hatch a free Basic Drone. It counts toward drone prices and sells for nothing."])
+values = Array[float]([0.05])
+built = true
+order = 550
+metadata/_custom_type_script = "uid://bjutt4aolw0on"

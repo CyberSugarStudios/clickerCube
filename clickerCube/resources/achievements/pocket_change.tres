@@ -9,5 +9,5 @@ display_name = "Pocket Change"
 requirement = "Break a Copper Cube"
 stat = &"broken_copper"
 goal = 1.0
-order = 460
+order = 510
 metadata/_custom_type_script = "uid://brja567j8twdg"

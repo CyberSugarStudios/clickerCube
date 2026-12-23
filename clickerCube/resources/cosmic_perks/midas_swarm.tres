@@ -12,5 +12,5 @@ costs = Array[int]([1, 2, 3])
 rank_texts = Array[String](["Drone hits roll 25% of your Midas Touch chance (needs Midas Touch).", "Drone hits roll 50% of your Midas Touch chance (needs Midas Touch).", "Drone hits roll 100% of your Midas Touch chance (needs Midas Touch)."])
 values = Array[float]([0.25, 0.5, 1.0])
 built = true
-order = 390
+order = 440
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

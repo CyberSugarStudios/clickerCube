@@ -12,5 +12,5 @@ costs = Array[int]([1, 2, 3])
 rank_texts = Array[String](["1% of plain cubes are Geodes: the first hit cracks one open into a random unlocked Gem Cube.", "2% of plain cubes are Geodes: the first hit cracks one open into a random unlocked Gem Cube.", "3% of plain cubes are Geodes: the first hit cracks one open into a random unlocked Gem Cube."])
 values = Array[float]([0.01, 0.02, 0.03])
 built = true
-order = 420
+order = 470
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

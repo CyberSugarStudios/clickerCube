@@ -12,5 +12,5 @@ costs = Array[int]([1, 2, 3])
 rank_texts = Array[String](["Copper Cubes left untouched for 60 seconds age into Silver.", "Copper Cubes left untouched for 40 seconds age into Silver.", "Copper Cubes left untouched for 20 seconds age into Silver."])
 values = Array[float]([60.0, 40.0, 20.0])
 built = true
-order = 370
+order = 420
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

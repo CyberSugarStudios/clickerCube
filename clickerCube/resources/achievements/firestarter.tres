@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://citcbhjy3y62c"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"firestarter"
+display_name = "Firestarter"
+requirement = "Own 25 Incendiary Drones at once"
+stat = &"owned_incendiary"
+goal = 25.0
+order = 440
+metadata/_custom_type_script = "uid://brja567j8twdg"

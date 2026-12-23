@@ -11,5 +11,5 @@ stat = &"drone_clicks"
 goal = 50.0
 reward_percent = 2.0
 secret = true
-order = 910
+order = 960
 metadata/_custom_type_script = "uid://brja567j8twdg"

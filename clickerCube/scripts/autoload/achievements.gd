@@ -25,6 +25,12 @@ const CORES: StringName = &"cores"
 const DRONES_BOUGHT: StringName = &"drones_bought"
 #most: drones owned at once
 const DRONES_OWNED: StringName = &"drones_owned"
+#most: drones of one type owned at once (Own 25 of each type)
+const OWNED_BASIC: StringName = &"owned_basic"
+const OWNED_INCENDIARY: StringName = &"owned_incendiary"
+const OWNED_EXPLOSIVE: StringName = &"owned_explosive"
+const OWNED_MERCHANT: StringName = &"owned_merchant"
+const OWNED_ZEALOT: StringName = &"owned_zealot"
 #most: cubes one chain of explosions broke
 const CHAIN: StringName = &"chain"
 const METAL_BROKEN: StringName = &"metal_broken"
@@ -61,8 +67,8 @@ const THE_ANSWER: StringName = &"the_answer"
 #most: unspent Core Shards held at once
 const SHARDS_HELD: StringName = &"shards_held"
 const STATS: Array[StringName] = [CLICKS, CUBES_BROKEN, CREDITS_EARNED, CLICK_DAMAGE, CRITS, GRID_CLEARED, CORES,
-	DRONES_BOUGHT, DRONES_OWNED, CHAIN, METAL_BROKEN, GEM_BROKEN, ALL_MILITANT, ALL_ECONOMIC, ALL_RELIGIOUS,
-	ALL_BRIDGES, COLLAPSES, RADIATION, BIG_BANGS, OFFLINE_SECONDS, LOCKED_CLICKS, EMPTY_CLICKS, DRONE_CLICKS, ABYSS,
+	DRONES_BOUGHT, DRONES_OWNED, OWNED_BASIC, OWNED_INCENDIARY, OWNED_EXPLOSIVE, OWNED_MERCHANT, OWNED_ZEALOT, CHAIN,
+	METAL_BROKEN, GEM_BROKEN, ALL_MILITANT, ALL_ECONOMIC, ALL_RELIGIOUS, ALL_BRIDGES, COLLAPSES, RADIATION, BIG_BANGS, OFFLINE_SECONDS, LOCKED_CLICKS, EMPTY_CLICKS, DRONE_CLICKS, ABYSS,
 	NIGHT_OWL, LEAP_DAY, BACK_SOON, EARLY_BIRD, SO_CLOSE, RAGE_QUIT, COLLAPSE_CANCELS, OVERKILL, CRIT_MISSES,
 	THE_ANSWER, SHARDS_HELD]
 
@@ -235,9 +241,14 @@ func note_shards() -> void:
 	note_max(SHARDS_HELD, CoreShards.get_total())
 
 func check_drones() -> void:
-	#Swarm and The Answer
+	#Swarm, The Answer and the Own 25 of each type ones
 	var owned := Drones.get_total()
 	note_max(DRONES_OWNED, owned)
+	note_max(OWNED_BASIC, Drones.get_owned(Drones.BASIC))
+	note_max(OWNED_INCENDIARY, Drones.get_owned(Drones.INCENDIARY))
+	note_max(OWNED_EXPLOSIVE, Drones.get_owned(Drones.EXPLOSIVE))
+	note_max(OWNED_MERCHANT, Drones.get_owned(Drones.MERCHANT))
+	note_max(OWNED_ZEALOT, Drones.get_owned(Drones.ZEALOT))
 	if owned == ANSWER_DRONES:
 		note_once(THE_ANSWER)
 

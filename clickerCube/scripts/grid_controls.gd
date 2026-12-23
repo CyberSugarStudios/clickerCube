@@ -8,17 +8,10 @@ const POLISHED_COLOR := Color(0.55, 1.0, 0.95)
 const MIDAS_COLOR := Color(1.0, 0.82, 0.25)
 #Leave it Alone: a click this close to a drone on screen (in pixels) clicks it
 const DRONE_CLICK_RADIUS: float = 28.0
-#Hold Fire (a Cosmic Perk): clicks a second while the button is held; on touch, a finger kept still this long
-#starts holding (with Hold Fire or Swipe, so a drag after it swipes instead of turning the cube)
-const HOLD_FIRE_RATE: float = 8.0
+#Rapid Fire (a Cosmic Perk): on touch, a finger kept still this long starts holding
 const TOUCH_HOLD_SECONDS: float = 0.3
-#Swipe: the path is checked every this many pixels (at most this many checks a frame), and a cube can be hit
-#again after this long
-const SWIPE_STEP: float = 16.0
-const SWIPE_MAX_CHECKS: int = 24
-const SWIPE_REPEAT_MSEC: int = 250
-#Phantom Hand: seconds without a click before it starts
-const PHANTOM_IDLE_SECONDS: float = 5.0
+#Reverb (a Cosmic Perk): how long after a click it hits again (msec)
+const REVERB_MSEC: int = 500
 #endregion
 
 #region - VARS
@@ -49,21 +42,15 @@ var press_time: float = 0.0
 var core_wait: float = 0.0
 #the Cosmic Perks that change clicks (Momentum, Patience, Bullseye, Shadowboxing)
 var click_perks: ClickPerks
-#Hold Fire and Swipe: the mouse button, or a finger kept still, is down at hold_pos
+#Rapid Fire: the mouse button, or a finger kept still, is down at hold_pos
 var is_mouse_holding: bool = false
 var is_touch_holding: bool = false
 var hold_pos: Vector2
 var hold_timer: float = 0.0
 var pending_hold: bool = false
-#Swipe: where the held pointer has moved since the last physics frame, and when each cube was last swiped (the
-#keys can be freed cubes, so it's untyped)
-var swipe_points: PackedVector2Array = []
-var last_swipe_pos: Vector2
-var swipe_hits: Dictionary = {}
-#Phantom Hand: when you last clicked (seconds), and the cube it's clicking
-var last_real_click: float = 0.0
-var phantom_timer: float = 0.0
-var phantom_cube: Cube
+#Reverb: hits waiting to land, each [cube, point, mult, grid_generation, when (msec)], oldest first (the cube may
+#have been freed since, so it's untyped)
+var reverbs: Array[Array] = []
 #endregion
 
 func _ready() -> void:
@@ -76,10 +63,9 @@ func _ready() -> void:
 		click_perks = ClickPerks.new()
 		add_child(click_perks)
 		click_perks.setup(grid, camera, damage_numbers)
-	last_real_click = Time.get_ticks_msec() / 1000.0
 
 func _input(event: InputEvent) -> void:
-	#a hold (Hold Fire, Swipe) ends when the button or finger comes up, even over the UI, which would keep the
+	#a hold (Rapid Fire) ends when the button or finger comes up, even over the UI, which would keep the
 	#release from _unhandled_input
 	if event.device == InputEvent.DEVICE_ID_EMULATION:
 		return
@@ -112,7 +98,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if is_mouse_rotating:
 			rotate_grid(event.relative)
 		elif is_mouse_holding:
-			move_hold(event.position)
+			hold_pos = event.position
 		return
 
 	if event is InputEventScreenTouch and event.index == 0:
@@ -133,7 +119,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				is_touch_holding = false
 				stop_hold()
 	elif event is InputEventScreenDrag and event.index == 0 and is_touch_holding:
-		move_hold(event.position)
+		hold_pos = event.position
 	elif event is InputEventScreenDrag and event.index == 0 and is_pressing:
 		var held_for := Time.get_ticks_msec() / 1000.0 - press_time
 		var use_quick := held_for < quick_tap_time or in_click_streak
@@ -148,8 +134,8 @@ func _process(delta: float) -> void:
 	start_touch_hold()
 	if GameState.run_waiting:
 		return
-	tick_hold_fire(delta)
-	tick_phantom(delta)
+	tick_rapid_fire(delta)
+	tick_reverb()
 
 func track_abyss(delta: float) -> void:
 	#The Abyss Stares Back: the run's core, all that's left, goes a minute without a click
@@ -166,9 +152,7 @@ func _physics_process(_delta: float) -> void:
 		hit_cube_at(tap_pos)
 	if pending_hold:
 		pending_hold = false
-		hit_cube_at(hold_pos, CosmicPerks.get_value(CosmicPerks.HOLD_FIRE), true)
-	if not swipe_points.is_empty():
-		land_swipe()
+		hit_cube_at(hold_pos)
 
 func cast_at(screen_pos: Vector2) -> Dictionary:
 	var from := camera.project_ray_origin(screen_pos)
@@ -176,39 +160,33 @@ func cast_at(screen_pos: Vector2) -> Dictionary:
 	var query := PhysicsRayQueryParameters3D.create(from, to)
 	return camera.get_world_3d().direct_space_state.intersect_ray(query)
 
-func hit_cube_at(screen_pos: Vector2, share: float = 1.0, auto: bool = false) -> void:
-	#a click at this point on screen. auto (Hold Fire) clicks hit for a share of a click, and don't count toward
-	#the click achievements
+func hit_cube_at(screen_pos: Vector2) -> void:
+	#a click at this point on screen (Rapid Fire's held clicks too, which count as yours in every way)
 	var result := cast_at(screen_pos)
-	last_real_click = Time.get_ticks_msec() / 1000.0
-	#Phantom Hand goes on from the cube you click next
-	phantom_cube = null
-	if not auto:
-		var poked := get_near_drone(screen_pos)
-		if poked:
-			Achievements.add(Achievements.DRONE_CLICKS)
-			#Poke (a Cosmic Perk)
-			poked.poke()
+	var poked := get_near_drone(screen_pos)
+	if poked:
+		Achievements.add(Achievements.DRONE_CLICKS)
+		#Poke (a Cosmic Perk)
+		poked.poke()
 	if result.is_empty():
-		if not auto:
-			Achievements.add(Achievements.EMPTY_CLICKS)
-			shadowbox()
+		Achievements.add(Achievements.EMPTY_CLICKS)
+		shadowbox()
 		return
 	var cube := result.collider as Cube
 	#Deep Breach: a cube under the outermost layer can be seen through a gap before it's in reach. A miss on the
 	#grid (the gray preview of the next layer) or on a cube out of reach is a click on a locked cube
 	if cube == null or not cube.is_exposed:
-		if not auto:
-			Achievements.add(Achievements.LOCKED_CLICKS)
+		Achievements.add(Achievements.LOCKED_CLICKS)
 		return
 	if cube.is_locked:
-		if not auto:
-			Achievements.add(Achievements.LOCKED_CLICKS)
+		Achievements.add(Achievements.LOCKED_CLICKS)
 	else:
 		grid.player_target = cube
+		#Focus Fire (a Cosmic Perk): every damage drone turns on the cube you clicked
+		grid.focus_target = cube if CosmicPerks.has(CosmicPerks.FOCUS_FIRE) else null
 	if cube.is_black_hole:
 		core_wait = 0.0
-	land_click(cube, result.position, click_perks.get_click_mult(cube) * share, auto)
+	land_click(cube, result.position, click_perks.get_click_mult(cube))
 
 func shadowbox() -> void:
 	#Shadowboxing (a Cosmic Perk): a click on empty space hits a random cube you can reach instead, for part of a click
@@ -219,34 +197,44 @@ func shadowbox() -> void:
 		land_click(cube, cube.global_position,
 			click_perks.get_click_mult(null) * CosmicPerks.get_value(CosmicPerks.SHADOWBOXING))
 
-func land_click(cube: Cube, at: Vector3, mult: float, auto: bool = false) -> void:
-	#one click on a cube. mult is what the Cosmic Perks that change clicks multiply every hit of it by. Clicks the
-	#Cosmic Perks make on their own (auto: Hold Fire, Phantom Hand) aren't counted as yours
-	if not auto:
-		LiveStats.record_click()
-		Achievements.add(Achievements.CLICKS)
+func land_click(cube: Cube, at: Vector3, mult: float) -> void:
+	#one click on a cube. mult is what the Cosmic Perks that change clicks multiply every hit of it by
+	LiveStats.record_click()
+	Achievements.add(Achievements.CLICKS)
 	var generation := grid.grid_generation
-	#Echo: one click can hit several times; each hit rolls its own crit, splashes and burns
-	var landed := false
 	var hits := GameState.get_click_hits()
 	#Quicksilver (a Cosmic Perk): a few clicks after a Silver Cube breaks hit twice as often
 	if CosmicPerks.take_quicksilver():
 		hits *= 2
+	#Twin Strike (a Cosmic Perk): the whole click lands twice, its extra hits and click perks too
+	var strikes := 2 if CosmicPerks.has(CosmicPerks.TWIN_STRIKE) else 1
+	for _strike in strikes:
+		if generation != grid.grid_generation or not is_instance_valid(cube) or cube.is_broken:
+			return
+		strike(cube, at, mult, hits, generation)
+
+func strike(cube: Cube, at: Vector3, mult: float, hits: int, generation: int) -> void:
+	#Echo: one click can hit several times; each hit rolls its own crit, splashes and burns
+	var landed := false
 	for _hit in hits:
 		var hp_before := cube.cur_hp
 		var more := hit_once(cube, at, mult)
 		landed = landed or cube.cur_hp < hp_before
 		if not more:
 			break
-	if landed:
-		ricochet(cube, mult)
-		land_extra_hits(cube, mult, generation)
+	if not landed:
+		return
+	if CosmicPerks.has(CosmicPerks.REVERB):
+		reverbs.append([cube, at, mult, generation, Time.get_ticks_msec() + REVERB_MSEC])
+	ricochet(cube, mult)
+	land_extra_hits(cube, at, mult, generation)
 
-func land_extra_hits(cube: Cube, mult: float, generation: int) -> void:
-	#Mirror Image, Piercing and Hammer Fall hit other cubes too; then Meteor and Cheat Code. Not into a grid the
-	#click's own break put up
+func land_extra_hits(cube: Cube, at: Vector3, mult: float, generation: int) -> void:
+	#Mirror Image, Piercing and Hammer Fall hit other cubes too; Face Slam and Cheat Code send damage over whole
+	#faces; then Meteor. Not into a grid the click's own break put up
 	if generation != grid.grid_generation:
 		return
+	click_perks.add_area_hits(cube, at, mult)
 	for extra in click_perks.get_extra_hits(cube):
 		if generation != grid.grid_generation:
 			return
@@ -321,22 +309,14 @@ func hit_once(cube: Cube, at: Vector3, mult: float = 1.0) -> bool:
 
 #region - HELD CLICKS
 func uses_hold() -> bool:
-	return CosmicPerks.has(CosmicPerks.HOLD_FIRE) or CosmicPerks.has(CosmicPerks.SWIPE)
+	return CosmicPerks.has(CosmicPerks.RAPID_FIRE)
 
 func start_hold(screen_pos: Vector2) -> void:
 	hold_pos = screen_pos
-	last_swipe_pos = screen_pos
 	hold_timer = 0.0
 
 func stop_hold() -> void:
 	pending_hold = false
-	swipe_points.clear()
-	swipe_hits.clear()
-
-func move_hold(screen_pos: Vector2) -> void:
-	hold_pos = screen_pos
-	if CosmicPerks.has(CosmicPerks.SWIPE):
-		swipe_points.append(screen_pos)
 
 func start_touch_hold() -> void:
 	#a finger kept still for a moment starts holding (and clicks once, as the tap it would have been)
@@ -349,84 +329,26 @@ func start_touch_hold() -> void:
 	queue_tap(press_pos)
 	last_tap_time = Time.get_ticks_msec() / 1000.0
 
-func tick_hold_fire(delta: float) -> void:
-	#Hold Fire: while held, the cube under the pointer is clicked several times a second
-	if not (is_mouse_holding or is_touch_holding) or not CosmicPerks.has(CosmicPerks.HOLD_FIRE):
+func tick_rapid_fire(delta: float) -> void:
+	#Rapid Fire: while held, the cube under the pointer is clicked several times a second
+	if not (is_mouse_holding or is_touch_holding) or not uses_hold():
 		hold_timer = 0.0
 		return
+	var every := 1.0 / maxf(CosmicPerks.get_value(CosmicPerks.RAPID_FIRE), 1.0)
 	hold_timer += delta
-	if hold_timer >= 1.0 / HOLD_FIRE_RATE:
-		hold_timer = minf(hold_timer - 1.0 / HOLD_FIRE_RATE, 1.0 / HOLD_FIRE_RATE)
+	if hold_timer >= every:
+		hold_timer = minf(hold_timer - every, every)
 		pending_hold = true
 
-func land_swipe() -> void:
-	#Swipe: every cube along the path the held pointer moved takes a share of a click, each only so often
-	var checks: PackedVector2Array = []
-	for point in swipe_points:
-		var steps := clampi(ceili(last_swipe_pos.distance_to(point) / SWIPE_STEP), 1, SWIPE_MAX_CHECKS)
-		for i in range(1, steps + 1):
-			checks.append(last_swipe_pos.lerp(point, float(i) / steps))
-		last_swipe_pos = point
-	swipe_points.clear()
-	if GameState.run_waiting:
-		return
-	if swipe_hits.size() > 2000:
-		swipe_hits.clear()
+func tick_reverb() -> void:
+	#Reverb: a click hits its cube again a moment later for part of its damage, with its own crit roll
 	var now := Time.get_ticks_msec()
-	var share := CosmicPerks.get_value(CosmicPerks.SWIPE)
-	var start := maxi(checks.size() - SWIPE_MAX_CHECKS, 0)
-	for i in range(start, checks.size()):
-		var result := cast_at(checks[i])
-		if result.is_empty():
+	while not reverbs.is_empty() and int(reverbs[0][4]) <= now:
+		var reverb: Array = reverbs.pop_front()
+		var found: Variant = reverb[0]
+		if int(reverb[3]) != grid.grid_generation or not click_perks.is_open(found):
 			continue
-		var cube := result.collider as Cube
-		if cube == null or not cube.is_exposed or cube.is_locked or cube.is_broken:
-			continue
-		if now - int(swipe_hits.get(cube, -SWIPE_REPEAT_MSEC)) < SWIPE_REPEAT_MSEC:
-			continue
-		swipe_hits[cube] = now
-		last_real_click = now / 1000.0
-		hit_once(cube, result.position, share)
-
-func tick_phantom(delta: float) -> void:
-	#Phantom Hand: once you've stopped clicking for a while, it clicks for you until you click again
-	if not CosmicPerks.has(CosmicPerks.PHANTOM_HAND):
-		return
-	if Time.get_ticks_msec() / 1000.0 - last_real_click < PHANTOM_IDLE_SECONDS:
-		phantom_timer = 0.0
-		return
-	var every := 1.0 / maxf(CosmicPerks.get_value(CosmicPerks.PHANTOM_HAND), 0.1)
-	phantom_timer += delta
-	if phantom_timer < every:
-		return
-	phantom_timer = minf(phantom_timer - every, every)
-	var cube := get_phantom_cube()
-	if cube:
-		land_click(cube, cube.global_position, click_perks.get_click_mult(cube), true)
-
-func get_phantom_cube() -> Cube:
-	#the cube you last clicked, then the one in reach nearest to where its last cube was
-	var near := Vector3.ZERO
-	if click_perks.is_open(phantom_cube):
-		return phantom_cube
-	if is_instance_valid(phantom_cube):
-		near = phantom_cube.position
-	if click_perks.is_open(grid.player_target):
-		phantom_cube = grid.player_target
-		return phantom_cube
-	if is_instance_valid(grid.player_target):
-		near = grid.player_target.position
-	var best_distance := INF
-	phantom_cube = null
-	for found: Variant in grid.exposed_cubes:
-		if not is_instance_valid(found):
-			continue
-		var cube := found as Cube
-		var distance := cube.position.distance_squared_to(near)
-		if distance < best_distance and click_perks.is_open(cube):
-			best_distance = distance
-			phantom_cube = cube
-	return phantom_cube
+		hit_once(found as Cube, reverb[1], float(reverb[2]) * CosmicPerks.get_value(CosmicPerks.REVERB))
 #endregion
 
 func get_near_drone(screen_pos: Vector2) -> Drone:

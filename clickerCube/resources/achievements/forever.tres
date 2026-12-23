@@ -10,5 +10,5 @@ requirement = "Break 1,000 Diamond Cubes"
 stat = &"broken_diamond"
 goal = 1000.0
 reward_percent = 3.0
-order = 720
+order = 770
 metadata/_custom_type_script = "uid://brja567j8twdg"

@@ -12,5 +12,5 @@ costs = Array[int]([1, 2, 3])
 rank_texts = Array[String](["Breaking an Iridium Cube drops 1 meteor on random cubes, each hitting for 10% of the Iridium Cube's max HP.", "Breaking an Iridium Cube drops 2 meteors on random cubes, each hitting for 10% of the Iridium Cube's max HP.", "Breaking an Iridium Cube drops 3 meteors on random cubes, each hitting for 10% of the Iridium Cube's max HP."])
 values = Array[float]([1.0, 2.0, 3.0])
 built = true
-order = 400
+order = 450
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

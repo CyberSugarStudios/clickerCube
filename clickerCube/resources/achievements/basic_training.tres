@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://ca06g3pf0g6jr"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"basic_training"
+display_name = "Basic Training"
+requirement = "Own 25 Basic Drones at once"
+stat = &"owned_basic"
+goal = 25.0
+order = 430
+metadata/_custom_type_script = "uid://brja567j8twdg"

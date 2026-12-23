@@ -9,5 +9,5 @@ display_name = "Radiant I"
 requirement = "Earn 10 Radiation in total"
 stat = &"radiation"
 goal = 10.0
-order = 840
+order = 890
 metadata/_custom_type_script = "uid://brja567j8twdg"

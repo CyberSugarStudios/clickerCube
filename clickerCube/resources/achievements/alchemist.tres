@@ -10,5 +10,5 @@ requirement = "Break 1,000 Gold Cubes"
 stat = &"broken_golden"
 goal = 1000.0
 reward_percent = 2.0
-order = 530
+order = 580
 metadata/_custom_type_script = "uid://brja567j8twdg"

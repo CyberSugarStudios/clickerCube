@@ -3,13 +3,25 @@ extends RefCounted
 #Zealot Drones: once the run's core is all that's left, they dive into it, strike it on the way in, and come back
 #with the next grid. Everything here is static
 
+#Resurrection (a Cosmic Perk): how long a returning Zealot takes to grow back in at its orbit before it dives again
+const RISE_SECONDS: float = 0.6
+
 static func process_zealot(drone: Drone, delta: float) -> bool:
 	#true while the Zealot is diving or gone, so it does nothing else. It dives as soon as the run's core is all
 	#that's left, and comes back once a new grid is up (the next run, or Restart)
 	if drone.dove:
-		if drone.grid.active_layer > 0 or can_resurrect(drone):
+		if drone.grid.active_layer > 0:
 			come_back(drone)
 			return false
+		if can_resurrect(drone):
+			rise(drone)
+		return true
+	if drone.rise_left > 0.0:
+		#Resurrection: it grows back in where it orbits, then dives again
+		drone.rise_left = maxf(drone.rise_left - delta, 0.0)
+		drone.model.scale = drone.base_model_scale * maxf(1.0 - drone.rise_left / RISE_SECONDS, 0.01)
+		drone.position = drone.dir * drone.radius
+		drone.face(drone.grid.global_position)
 		return true
 	if not drone.diving:
 		var core := drone.grid.get_exposed_core()
@@ -59,7 +71,16 @@ static func strike_core(drone: Drone) -> void:
 		drone.damage_numbers.spawn_drone_number(damage, drone.global_position, false, drone.drone_type.number_color,
 				drone.drone_type.crit_number_color)
 
+static func rise(drone: Drone) -> void:
+	#Resurrection: it shows up again at its orbit, tiny, and grows back in (see process_zealot)
+	come_back(drone)
+	#not quite zero: a zero scale can't be inverted
+	drone.model.scale = drone.base_model_scale * 0.01
+	drone.position = drone.dir * drone.radius
+	drone.rise_left = RISE_SECONDS
+
 static func come_back(drone: Drone) -> void:
+	drone.rise_left = 0.0
 	drone.dove = false
 	drone.visible = true
 	drone.model.scale = drone.base_model_scale

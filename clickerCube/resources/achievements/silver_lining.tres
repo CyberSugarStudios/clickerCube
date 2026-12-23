@@ -9,5 +9,5 @@ display_name = "Silver Lining"
 requirement = "Break a Silver Cube"
 stat = &"broken_silver"
 goal = 1.0
-order = 490
+order = 540
 metadata/_custom_type_script = "uid://brja567j8twdg"

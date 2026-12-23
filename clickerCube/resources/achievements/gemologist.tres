@@ -9,5 +9,5 @@ display_name = "Gemologist"
 requirement = "Break 1,000 Gem Cubes"
 stat = &"gem_broken"
 goal = 1000.0
-order = 740
+order = 790
 metadata/_custom_type_script = "uid://brja567j8twdg"

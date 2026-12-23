@@ -12,5 +12,5 @@ costs = Array[int]([2])
 rank_texts = Array[String](["Click and drone damage beyond what a cube needs spills into the touching cube with the least HP, and on from there."])
 values = Array[float]([1.0])
 built = true
-order = 680
+order = 730
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

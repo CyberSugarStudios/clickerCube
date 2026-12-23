@@ -18,7 +18,7 @@ static func process_flame(drone: Drone, delta: float) -> void:
 		drone.sweeping = false
 		set_run(drone, null)
 	if drone.run == null:
-		set_run(drone, StrafeRuns.plan(drone, Drones.get_strafe_length(), Drones.get_tether_count()))
+		set_run(drone, StrafeRuns.plan(drone, Drones.get_strafe_length(), Drones.get_type_tethers(drone.drone_type)))
 	var power := CosmicPerks.get_pyromania_mult(drone.grid.fires.burns.size())
 	var speed := power
 	if drone.run:
@@ -61,7 +61,7 @@ static func strafe(drone: Drone, delta: float, power: float = 1.0) -> void:
 		drone.move_toward_dir(start.normalized(), delta, 0.0)
 		if drone.dir.angle_to(start.normalized()) < drone.strafe_start_angle and drone.is_clear_of(start):
 			drone.sweeping = true
-			drone.sweep_time = drone.strafe_time_per_cube * count
+			drone.sweep_time = drone.strafe_time_per_cube * count / DronePerks.get_move_mult(drone.drone_type)
 	#the band under the flame now; by index, so a freed cube goes straight to is_live
 	var along := drone.sweep_progress * count
 	var under := clampi(floori(along), 0, count - 1)
@@ -107,7 +107,7 @@ static func hold_fire(drone: Drone, delta: float, speed: float, power: float = 1
 		drone.move_toward_dir(hover, delta, drone.settle_angle)
 		in_range = drone.dir.angle_to(hover) < drone.attack_range and drone.is_clear_of(drone.target.position)
 		drone.apply_separation(delta)
-	var count := Drones.get_tether_count()
+	var count := Drones.get_type_tethers(drone.drone_type)
 	if not in_range:
 		drone.beam_targets.clear()
 	elif drone.beam_targets.size() != count or drone.has_invalid_beam_target() or drone.beam_targets[0] != drone.target:

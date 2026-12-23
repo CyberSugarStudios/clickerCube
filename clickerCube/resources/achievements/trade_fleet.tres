@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://c7rtuflfbwd6e"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"trade_fleet"
+display_name = "Trade Fleet"
+requirement = "Own 25 Merchant Drones at once"
+stat = &"owned_merchant"
+goal = 25.0
+order = 460
+metadata/_custom_type_script = "uid://brja567j8twdg"

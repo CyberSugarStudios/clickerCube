@@ -9,5 +9,5 @@ display_name = "True Believer"
 requirement = "Own every Religious perk at max rank"
 stat = &"all_religious"
 goal = 1.0
-order = 770
+order = 820
 metadata/_custom_type_script = "uid://brja567j8twdg"

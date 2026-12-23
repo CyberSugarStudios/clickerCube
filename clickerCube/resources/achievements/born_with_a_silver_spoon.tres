@@ -10,5 +10,5 @@ requirement = "Break 15,000 Silver Cubes"
 stat = &"broken_silver"
 goal = 15000.0
 reward_percent = 3.0
-order = 510
+order = 560
 metadata/_custom_type_script = "uid://brja567j8twdg"

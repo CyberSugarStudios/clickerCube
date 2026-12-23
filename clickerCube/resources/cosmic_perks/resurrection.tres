@@ -6,11 +6,11 @@
 script = ExtResource("1_cospk")
 id = &"resurrection"
 display_name = "Resurrection"
-group = "Perk sets"
-achievements = Array[StringName]([&"true_believer"])
+group = "Drone types"
+achievements = Array[StringName]([&"congregation"])
 costs = Array[int]([1])
-rank_texts = Array[String](["Zealot Drones that dive come back 30 seconds later and can dive again."])
+rank_texts = Array[String](["Zealot Drones that dive reappear 30 seconds later and dive into the core again."])
 values = Array[float]([30.0])
 built = true
-order = 500
+order = 400
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

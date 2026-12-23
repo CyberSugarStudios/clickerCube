@@ -12,5 +12,5 @@ costs = Array[int]([1, 2, 3])
 rank_texts = Array[String](["Cubes take more damage the fewer are left in their layer, up to +50% for the last one.", "Cubes take more damage the fewer are left in their layer, up to +100% for the last one.", "Cubes take more damage the fewer are left in their layer, up to +200% for the last one."])
 values = Array[float]([0.5, 1.0, 2.0])
 built = true
-order = 460
+order = 510
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

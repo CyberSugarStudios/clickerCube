@@ -10,5 +10,5 @@ requirement = "Break 3,000 Emerald Cubes"
 stat = &"broken_emerald"
 goal = 3000.0
 reward_percent = 3.0
-order = 630
+order = 680
 metadata/_custom_type_script = "uid://brja567j8twdg"

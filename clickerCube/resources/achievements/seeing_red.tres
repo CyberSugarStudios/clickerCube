@@ -9,5 +9,5 @@ display_name = "Seeing Red"
 requirement = "Break a Ruby Cube"
 stat = &"broken_ruby"
 goal = 1.0
-order = 670
+order = 720
 metadata/_custom_type_script = "uid://brja567j8twdg"

@@ -11,5 +11,5 @@ stat = &"leap_day"
 goal = 1.0
 reward_percent = 2.0
 secret = true
-order = 940
+order = 990
 metadata/_custom_type_script = "uid://brja567j8twdg"

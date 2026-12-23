@@ -10,5 +10,5 @@ requirement = "Earn 1,000 Radiation in total"
 stat = &"radiation"
 goal = 1000.0
 reward_percent = 3.0
-order = 860
+order = 910
 metadata/_custom_type_script = "uid://brja567j8twdg"

@@ -12,5 +12,5 @@ costs = Array[int]([3])
 rank_texts = Array[String](["When a run finishes and the Collapse reward has reached a target you set (beside the Collapse button), it Collapses with your last picks."])
 values = Array[float]([1.0])
 built = true
-order = 540
+order = 590
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

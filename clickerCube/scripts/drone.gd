@@ -133,8 +133,10 @@ var search_waiting: bool = false
 var diving: bool = false
 var dive_core: WeakRef
 var dove: bool = false
-#Resurrection (a Cosmic Perk): when the Zealot dove (Time.get_ticks_msec)
+#Resurrection (a Cosmic Perk): when the Zealot dove (Time.get_ticks_msec), and how long it has left growing back in
+#once it returns
 var dove_msec: int = 0
+var rise_left: float = 0.0
 #Scrap Fuel (a Cosmic Perk): until when it attacks faster (Time.get_ticks_msec)
 var fuel_until: int = 0
 #Poke (a Cosmic Perk): until when its frenzy lasts, and when it can be poked again (Time.get_ticks_msec)
@@ -184,7 +186,11 @@ func _process(delta: float) -> void:
 		DroneFlames.process_flame(self, attack_delta)
 		return
 	var merchant := drone_type.attack_style == DroneTypeData.AttackStyle.TRANSMUTE
-	if not is_valid_cube(target) or (merchant and MerchantWork.needs_new_cube(self)):
+	#Focus Fire (a Cosmic Perk): damage drones turn on the cube you clicked
+	var focus := DronePerks.get_focus(self)
+	if focus:
+		target = focus
+	elif not is_valid_cube(target) or (merchant and MerchantWork.needs_new_cube(self)):
 		pick_target()
 
 	var in_range := false
@@ -490,8 +496,8 @@ func get_core_ring_radius() -> float:
 
 #region - MOVEMENT
 func get_orbit_radius() -> float:
-	#just outside the corners of the current layer
-	return grid.get_visible_size() * (sqrt(3) / 2) + orbit_margin
+	#just outside the corners of the current layer (further out with Carpet Bombing, a Cosmic Perk)
+	return (grid.get_visible_size() * (sqrt(3) / 2) + orbit_margin) * DronePerks.get_orbit_mult(drone_type)
 
 func ease_radius(goal: float, delta: float) -> void:
 	radius = lerpf(radius, goal, 1.0 - exp(-radius_smoothing * delta))
@@ -505,7 +511,7 @@ func move_toward_dir(goal: Vector3, delta: float, settle: float) -> void:
 		#close enough to snap: slerping between nearly parallel directions loses precision
 		dir = goal
 		return
-	var speed := move_speed * drone_type.move_speed_mult * clampf((gap - settle) / maxf(settle, 0.05), 0.0, 1.0)
+	var speed := move_speed * drone_type.move_speed_mult * DronePerks.get_move_mult(drone_type) * clampf((gap - settle) / maxf(settle, 0.05), 0.0, 1.0)
 	dir = dir.slerp(goal, minf(1.0, speed * delta / gap))
 
 func apply_separation(delta: float) -> void:
@@ -577,7 +583,7 @@ func update_tethers(active: bool, delta: float) -> void:
 		beam_targets.clear()
 		hide_beams()
 		return
-	var count := Drones.get_tether_count()
+	var count := Drones.get_type_tethers(drone_type)
 	if target != tether_target:
 		#a new target: the beams grow out again from the drone. Merchants' beams swing straight over to their
 		#next cubes instead (they're close by, and they move on often)
@@ -646,7 +652,11 @@ func tick_click(delta: float) -> void:
 		return
 	click_timer = Drones.get_interval(drone_type)
 	if drone_type.attack_style == DroneTypeData.AttackStyle.CAPSULE:
-		launch_capsules(pick_beam_targets(Drones.get_tether_count()))
+		var count := Drones.get_type_tethers(drone_type)
+		#Carpet Bombing (a Cosmic Perk) spreads the capsules out
+		var targets := DronePerks.pick_spread_targets(self, count) if DronePerks.is_carpet_bombing(drone_type) \
+				else pick_beam_targets(count)
+		launch_capsules(targets)
 		return
 	#every beam hits its own cube; beams that doubled up on the target hit it again. A hit can finish the run or
 	#put a new layer up, so this works on a copy
@@ -668,26 +678,30 @@ static func land_hit(on_grid: CubeGrid, numbers: DamageNumbers, type: DroneTypeD
 		on_grid.try_midas(cube)
 	var hp_before := cube.cur_hp
 	var generation := on_grid.grid_generation
-	if not cube.take_damage(damage, LiveStats.DamageSource.DRONE):
+	#Combined Arms (a Cosmic Perk): Basic Drones hit the core for a share of its max HP on top
+	var total := damage + DronePerks.get_core_bonus(type, cube)
+	if not cube.take_damage(total, LiveStats.DamageSource.DRONE):
 		return
 	if cube.is_broken:
 		on_grid.spill_overflow(cube.grid_pos, cube.last_hit - hp_before, LiveStats.DamageSource.DRONE, generation)
-	numbers.spawn_drone_number(damage, number_point, is_crit, type.number_color, type.crit_number_color)
+	numbers.spawn_drone_number(total, number_point, is_crit, type.number_color, type.crit_number_color)
 	if type.splash:
-		on_grid.apply_splash(cube.grid_pos, damage * GameState.splash_fraction, type.burn_mult)
+		#Carpet Bombing (a Cosmic Perk): the splash reaches twice as far and sets off Explosive Cubes
+		var carpet := DronePerks.is_carpet_bombing(type)
+		on_grid.apply_splash(cube.grid_pos, damage * GameState.splash_fraction, type.burn_mult, 0.0,
+				DronePerks.CARPET_SPLASH_RADIUS if carpet else 1, carpet)
 	on_grid.fires.burn_from_hit(cube, damage, type.burn_mult)
 	if type == Drones.BASIC and CosmicPerks.has(CosmicPerks.COMBINED_ARMS) and generation == on_grid.grid_generation:
 		borrow_arms(on_grid, cube, damage)
 
 static func borrow_arms(on_grid: CubeGrid, cube: Cube, damage: float) -> void:
-	#Combined Arms (a Cosmic Perk): a Basic Drone's hit also does a share of what each other type you own does
+	#Combined Arms (a Cosmic Perk): a Basic Drone's hit also splashes, burns and turns its cube up like the other
+	#types, for a share of theirs
 	var share := CosmicPerks.get_value(CosmicPerks.COMBINED_ARMS)
-	if Drones.get_owned(Drones.EXPLOSIVE) > 0:
-		on_grid.apply_splash(cube.grid_pos, damage * GameState.splash_fraction * share, 0.0)
-	if Drones.get_owned(Drones.INCENDIARY) > 0:
-		on_grid.fires.burn_from_hit(cube, damage, Drones.INCENDIARY.burn_mult * share)
+	on_grid.apply_splash(cube.grid_pos, damage * GameState.splash_fraction * share, 0.0)
+	on_grid.fires.burn_from_hit(cube, damage, Drones.INCENDIARY.burn_mult * share)
 	#a share of a Merchant's turning, for the time between Basic hits (never on the core)
-	if Drones.get_owned(Drones.MERCHANT) > 0 and not cube.is_broken and cube.layer > 0 and MerchantWork.can_work(cube):
+	if not cube.is_broken and cube.layer > 0 and MerchantWork.can_work(cube):
 		on_grid.work.add_time(cube, Drones.get_interval(Drones.BASIC) * share)
 #endregion
 

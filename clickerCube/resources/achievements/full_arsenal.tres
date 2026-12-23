@@ -9,5 +9,5 @@ display_name = "Full Arsenal"
 requirement = "Own every Militant perk at max rank"
 stat = &"all_militant"
 goal = 1.0
-order = 750
+order = 800
 metadata/_custom_type_script = "uid://brja567j8twdg"

@@ -132,11 +132,16 @@ static func get_sell_share() -> float:
 	#half a drone's price, plus Resale Value's levels, up to all of it
 	return minf(SELL_REFUND + GameState.resale_bonus, 1.0)
 
+static func get_hatched(type: DroneTypeData) -> int:
+	#Hatching (a Cosmic Perk): the Basic Drones Gem Cubes hatched, which count as bought but sell for nothing
+	return mini(GameState.hatched_drones, get_bought(type)) if type == BASIC else 0
+
 static func get_refund(type: DroneTypeData, count: int) -> float:
-	#the sell share of what each of the last `count` drones would cost right now; the free drone (sold last) gives nothing
+	#the sell share of what each of the last `count` drones would cost right now; hatched drones (sold after the
+	#bought ones) and the free drone (sold last) give nothing
 	var bought := get_bought_total()
 	var total := 0.0
-	for i in mini(count, get_bought(type)):
+	for i in mini(count, get_bought(type) - get_hatched(type)):
 		total += get_price(type, bought - 1 - i) * get_sell_share()
 	return total
 
@@ -147,6 +152,8 @@ static func sell(type: DroneTypeData) -> bool:
 	GameState.credits += get_refund(type, count)
 	var from_bought := mini(count, get_bought(type))
 	GameState.drone_counts[type.id] = get_bought(type) - from_bought
+	if type == BASIC:
+		GameState.hatched_drones = mini(GameState.hatched_drones, get_bought(type))
 	if count > from_bought:
 		GameState.free_drone_sold = true
 	announce()
@@ -167,9 +174,14 @@ static func get_tether_count() -> int:
 		return 3
 	return 2 if GameState.has_skill(GameState.DUAL_TETHERS_SKILL) else 1
 
+static func get_type_tethers(type: DroneTypeData) -> int:
+	#the tethers (beams, flame streams or capsules) one drone of this type has: Afterburners and Carpet Bombing
+	#(Cosmic Perks) add some for Incendiary and Explosive Drones
+	return get_tether_count() + DronePerks.get_extra_tethers(type)
+
 static func get_interval(type: DroneTypeData) -> float:
-	#seconds between this type's attacks
-	return GameState.drone_click_interval * type.interval_mult
+	#seconds between this type's attacks (Afterburners, a Cosmic Perk, halves it for Incendiary Drones)
+	return GameState.drone_click_interval * type.interval_mult / DronePerks.get_attack_mult(type)
 
 static func get_damage(type: DroneTypeData, is_crit: bool = false) -> float:
 	#one hit (beam or capsule) for this type: a Basic Drone's is your click damage times Drone Damage, and an
@@ -189,7 +201,7 @@ static func get_speed_up() -> float:
 static func get_flame_dps(type: DroneTypeData) -> float:
 	#what one flame stream deals each second to the cube under it while strafing: the type's hit times Burn Damage,
 	#sped up by Drone Click Rate. Hovering over cubes, it's faster still (get_flame_hold_mult). It never crits
-	return get_damage(type) * GameState.burn_dps_fraction * get_speed_up()
+	return get_damage(type) * GameState.burn_dps_fraction * get_speed_up() * DronePerks.get_attack_mult(type)
 
 static func get_flame_hold_mult() -> float:
 	#an Incendiary Drone hovering over cubes (once everything burns, or on the core): each stream burns this many
@@ -226,14 +238,14 @@ static func get_strafe_length() -> int:
 
 static func get_average_damage(type: DroneTypeData) -> float:
 	#the average damage of one attack including crits and every tether's hit (beam or capsule)
-	return get_damage(type) * get_crit_factor() * get_tether_count()
+	return get_damage(type) * get_crit_factor() * get_type_tethers(type)
 
 static func get_type_dps(type: DroneTypeData) -> float:
 	#what one drone of this type deals per second on average, every tether included (not splash or fire).
 	#Flame drones count their streams as always on and hovering, as they are once everything burns. Merchant
 	#Drones deal nothing
 	if type.attack_style == DroneTypeData.AttackStyle.FLAME:
-		return get_flame_dps(type) * get_flame_hold_mult() * get_tether_count()
+		return get_flame_dps(type) * get_flame_hold_mult() * get_type_tethers(type)
 	if type.attack_style == DroneTypeData.AttackStyle.TRANSMUTE:
 		return 0.0
 	return get_average_damage(type) / get_interval(type)

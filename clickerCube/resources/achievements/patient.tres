@@ -9,6 +9,6 @@ display_name = "Patient"
 requirement = "Come back after 1 hour away"
 stat = &"offline_seconds"
 goal = 3600.0
-order = 870
+order = 920
 progress = 2
 metadata/_custom_type_script = "uid://brja567j8twdg"

@@ -11,5 +11,5 @@ stat = &"collapse_cancels"
 goal = 10.0
 reward_percent = 2.0
 secret = true
-order = 1010
+order = 1060
 metadata/_custom_type_script = "uid://brja567j8twdg"

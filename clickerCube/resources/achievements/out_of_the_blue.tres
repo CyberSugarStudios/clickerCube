@@ -9,5 +9,5 @@ display_name = "Out of the Blue"
 requirement = "Break a Sapphire Cube"
 stat = &"broken_sapphire"
 goal = 1.0
-order = 640
+order = 690
 metadata/_custom_type_script = "uid://brja567j8twdg"

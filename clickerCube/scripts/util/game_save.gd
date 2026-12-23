@@ -35,6 +35,7 @@ static func get_data() -> Dictionary:
 		"upgrade_levels": GameState.upgrade_levels,
 		"drone_counts": GameState.drone_counts,
 		"free_drone_sold": GameState.free_drone_sold,
+		"hatched_drones": GameState.hatched_drones,
 		"cap_raises": GameState.cap_raises,
 		"radiation_perks": GameState.radiation_perk_levels,
 		"bulk_amount": GameState.bulk_amount,
@@ -79,6 +80,7 @@ static func load_data(data: Dictionary) -> void:
 		GameState.drone_counts[StringName(id)] = int(drones[id])
 	GameState.upgrade_levels.erase(GameState.BUY_DRONE_UPGRADE.id)
 	GameState.free_drone_sold = bool(data.get("free_drone_sold", false))
+	GameState.hatched_drones = int(data.get("hatched_drones", 0))
 
 	GameState.cap_raises.clear()
 	var raises: Dictionary = data.get("cap_raises", {})

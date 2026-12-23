@@ -10,5 +10,5 @@ requirement = "Break 20,000 Copper Cubes"
 stat = &"broken_copper"
 goal = 20000.0
 reward_percent = 3.0
-order = 480
+order = 530
 metadata/_custom_type_script = "uid://brja567j8twdg"

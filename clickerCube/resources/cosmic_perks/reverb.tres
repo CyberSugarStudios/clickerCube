@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CosmicPerkData" format=3 uid="uid://b08l27vnthoa7"]
+
+[ext_resource type="Script" uid="uid://bjutt4aolw0on" path="res://scripts/data/cosmic_perk_data.gd" id="1_cospk"]
+
+[resource]
+script = ExtResource("1_cospk")
+id = &"reverb"
+display_name = "Reverb"
+group = "Clicks"
+achievements = Array[StringName]([&"relentless"])
+costs = Array[int]([5])
+rank_texts = Array[String](["Each click hits its cube again half a second later for 50% damage, rolling its own crit."])
+values = Array[float]([0.5])
+built = true
+order = 50
+metadata/_custom_type_script = "uid://bjutt4aolw0on"

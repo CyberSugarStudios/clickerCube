@@ -9,5 +9,5 @@ display_name = "Diplomat"
 requirement = "Own every bridge perk at max rank"
 stat = &"all_bridges"
 goal = 1.0
-order = 780
+order = 830
 metadata/_custom_type_script = "uid://brja567j8twdg"

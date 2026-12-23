@@ -9,5 +9,5 @@ display_name = "Struck Gold"
 requirement = "Break a Gold Cube"
 stat = &"broken_golden"
 goal = 1.0
-order = 520
+order = 570
 metadata/_custom_type_script = "uid://brja567j8twdg"

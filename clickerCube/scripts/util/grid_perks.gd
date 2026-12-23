@@ -41,8 +41,12 @@ const CRACK_COLOR := Color(1.0, 0.6, 0.3)
 const MONOPOLY_COLOR := Color(0.4, 1.0, 0.5)
 const SPOTLIGHT_COLOR := Color(1.0, 0.85, 0.3)
 const GEODE_COLOR := Color(0.75, 0.45, 1.0)
+const HATCH_COLOR := Color(0.6, 0.9, 1.0)
 #Spotlight: how often it moves to the most valuable cube in reach
 const SPOTLIGHT_SECONDS: float = 30.0
+#Face Slam and Cheat Code: how often the damage they've built up is paid out, and how long a frame may spend on it
+const AREA_SECONDS: float = 0.2
+const AREA_BUDGET_USEC: int = 3000
 #the three ways a row can run
 const AXES: Array[Vector3i] = [Vector3i(1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, 0, 1)]
 #endregion
@@ -62,6 +66,18 @@ var patina_timer: float = 0.0
 var spotlight_timer: float = 0.0
 #Spotlight: the cube it's on (it may have been freed since)
 var spotlit: Variant = null
+#Face Slam and Cheat Code: damage owed to every cube in reach, and to the cubes on each face (axis * 2, +1 on the
+#positive side), less what's owed to the clicked cubes themselves (keys may be freed cubes, so untyped)
+var area_all: float = 0.0
+var area_faces: PackedFloat64Array = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+var area_skip: Dictionary = {}
+var area_timer: float = 0.0
+#the payout in progress: the cubes it goes through, how far it's got, and what it pays
+var sweep_cubes: Array = []
+var sweep_index: int = 0
+var sweep_all: float = 0.0
+var sweep_faces: PackedFloat64Array = []
+var sweep_skip: Dictionary = {}
 #Stare Down: how long the core has been exposed without you clicking it
 var stare_seconds: float = 0.0
 #Fault Lines and Monopoly: cubes broken so far, and Metal and Gem Cubes broken so far
@@ -70,6 +86,8 @@ var rare_broken: int = 0
 #Spaghettification: the drones on the core, counted once a frame
 var tethered: int = 0
 var tethered_frame: int = -1
+#Hatching: Basic Drones hatched this frame, added all at once next frame
+var hatching: int = 0
 #endregion
 
 func _init(owner: CubeGrid) -> void:
@@ -81,6 +99,7 @@ func clear() -> void:
 	hits.clear()
 	head = 0
 	spotlit = null
+	clear_area()
 
 #region - EVERY FRAME
 func tick(delta: float) -> void:
@@ -94,6 +113,8 @@ func tick(delta: float) -> void:
 	tick_interest(delta)
 	tick_patina(delta)
 	tick_spotlight(delta)
+	tick_area(delta)
+	tick_hatching()
 
 func land_hits() -> void:
 	var start := Time.get_ticks_usec()
@@ -285,6 +306,23 @@ func on_broken(cube: Cube) -> void:
 				int(CosmicPerks.get_value(CosmicPerks.QUICKSILVER)))
 	fuel_drone()
 	crack_fault_line(cube)
+	try_hatch(cube)
+
+func try_hatch(cube: Cube) -> void:
+	#Hatching: a Gem Cube may hatch a free Basic Drone (added next frame, all at once)
+	if CosmicPerks.has(CosmicPerks.HATCHING) and cube.layer > 0 and RareCubes.is_gem(cube.cube_type) \
+			and Drones.has_drones() and randf() < CosmicPerks.get_value(CosmicPerks.HATCHING):
+		hatching += 1
+		grid.cube_word.emit(cube, "Hatched!", HATCH_COLOR)
+
+func tick_hatching() -> void:
+	#the drones Gem Cubes hatched this frame: free Basic Drones that sell for nothing (see Drones.get_refund)
+	if hatching <= 0:
+		return
+	GameState.drone_counts[Drones.BASIC.id] = Drones.get_bought(Drones.BASIC) + hatching
+	GameState.hatched_drones += hatching
+	hatching = 0
+	Drones.announce()
 
 func pay_monopoly(cube: Cube) -> void:
 	#Monopoly: every 10th Metal or Gem Cube pays many times over (on top of what its HP already paid)
@@ -330,6 +368,87 @@ func crack_fault_line(cube: Cube) -> void:
 		if not shown and next.is_exposed:
 			grid.cube_word.emit(next, "Fault line!", CRACK_COLOR)
 			shown = true
+#endregion
+
+#region - AREA HITS
+func add_area(face: int, face_damage: float, all_damage: float, clicked: Cube) -> void:
+	#Face Slam (face_damage to one face) and Cheat Code (all_damage to every cube in reach): the clicked cube itself
+	#is left out
+	if face >= 0 and face_damage > 0.0:
+		area_faces[face] += face_damage
+	area_all += all_damage
+	var skip := all_damage + (face_damage if face >= 0 and is_on_face(clicked, face) else 0.0)
+	if skip > 0.0:
+		area_skip[clicked] = float(area_skip.get(clicked, 0.0)) + skip
+
+func is_on_face(cube: Cube, face: int) -> bool:
+	var axis := floori(face / 2.0)
+	var side := 1 if face % 2 == 1 else -1
+	return cube.layer > 0 and cube.grid_pos[axis] == side * cube.layer
+
+func tick_area(delta: float) -> void:
+	#a payout goes through every cube in reach a frame's budget at a time; the next one starts a moment after
+	if sweep_index < sweep_cubes.size():
+		sweep_area()
+		return
+	if not has_area():
+		area_timer = 0.0
+		return
+	area_timer += delta
+	if area_timer < AREA_SECONDS:
+		return
+	area_timer = 0.0
+	sweep_cubes = grid.exposed_cubes.duplicate()
+	sweep_index = 0
+	sweep_all = area_all
+	sweep_faces = area_faces.duplicate()
+	sweep_skip = area_skip
+	area_all = 0.0
+	area_faces.fill(0.0)
+	area_skip = {}
+	sweep_area()
+
+func has_area() -> bool:
+	if area_all > 0.0:
+		return true
+	for owed in area_faces:
+		if owed > 0.0:
+			return true
+	return false
+
+func sweep_area() -> void:
+	var start := Time.get_ticks_usec()
+	var generation := grid.grid_generation
+	while sweep_index < sweep_cubes.size() and Time.get_ticks_usec() - start < AREA_BUDGET_USEC:
+		var found: Variant = sweep_cubes[sweep_index]
+		sweep_index += 1
+		if not is_instance_valid(found):
+			continue
+		var cube := found as Cube
+		if cube.is_broken or not cube.is_exposed:
+			continue
+		var damage := sweep_all - float(sweep_skip.get(cube, 0.0))
+		for face in 6:
+			if sweep_faces[face] > 0.0 and is_on_face(cube, face):
+				damage += sweep_faces[face]
+		if damage > 0.0:
+			cube.take_damage(damage, LiveStats.DamageSource.PERK)
+		if generation != grid.grid_generation:
+			#the grid finished; what's left was for the old one
+			clear_area()
+			return
+	if sweep_index >= sweep_cubes.size():
+		sweep_cubes = []
+		sweep_skip = {}
+
+func clear_area() -> void:
+	area_all = 0.0
+	area_faces.fill(0.0)
+	area_skip = {}
+	area_timer = 0.0
+	sweep_cubes = []
+	sweep_index = 0
+	sweep_skip = {}
 #endregion
 
 #region - SPOTLIGHT

@@ -9,5 +9,5 @@ display_name = "Market Cornered"
 requirement = "Own every Economic perk at max rank"
 stat = &"all_economic"
 goal = 1.0
-order = 760
+order = 810
 metadata/_custom_type_script = "uid://brja567j8twdg"

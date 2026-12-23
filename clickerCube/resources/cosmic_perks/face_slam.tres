@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CosmicPerkData" format=3 uid="uid://cidpp0jf38kgc"]
+
+[ext_resource type="Script" uid="uid://bjutt4aolw0on" path="res://scripts/data/cosmic_perk_data.gd" id="1_cospk"]
+
+[resource]
+script = ExtResource("1_cospk")
+id = &"face_slam"
+display_name = "Face Slam"
+group = "Clicks"
+achievements = Array[StringName]([&"auto_clicker"])
+costs = Array[int]([8])
+rank_texts = Array[String](["Each click also hits every cube on the face of the cube you clicked for 50% of its damage."])
+values = Array[float]([0.5])
+built = true
+order = 80
+metadata/_custom_type_script = "uid://bjutt4aolw0on"

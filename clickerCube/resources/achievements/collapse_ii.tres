@@ -10,5 +10,5 @@ requirement = "Collapse 5 times"
 stat = &"collapses"
 goal = 5.0
 reward_percent = 2.0
-order = 800
+order = 850
 metadata/_custom_type_script = "uid://brja567j8twdg"

@@ -9,5 +9,5 @@ display_name = "Metallurgist"
 requirement = "Break 1,000 Metal Cubes"
 stat = &"metal_broken"
 goal = 1000.0
-order = 730
+order = 780
 metadata/_custom_type_script = "uid://brja567j8twdg"

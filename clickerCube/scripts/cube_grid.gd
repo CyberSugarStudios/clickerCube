@@ -94,6 +94,8 @@ var perks: GridPerks = GridPerks.new(self)
 #credits earned by hits this frame, paid in one go (working out every credit bonus for each hit of a big chain of
 #blasts adds up). Paid at the start of the next frame, and before a run ends or the grid is cleared
 var pending_credits: float = 0.0
+#Focus Fire (a Cosmic Perk): the cube you clicked last, which damage drones turn on (it may have been freed since)
+var focus_target: Variant = null
 #Crumble (a Cosmic Perk): layers whose last cubes are already set to break this frame
 var crumbling: Dictionary[int, bool] = {}
 #endregion
@@ -165,6 +167,7 @@ func clear_grid() -> void:
 	layer_hp.clear()
 	layer_max_hp.clear()
 	player_target = null
+	focus_target = null
 	show_locked_preview(-1)
 	hp_dirty = true
 #endregion
@@ -196,6 +199,7 @@ func build_grid(size: int, start_layer: int = -1) -> void:
 	total_hp = 0.0
 	total_max_hp = 0.0
 	player_target = null
+	focus_target = null
 
 	for layer in range(grid_half + 1):
 		var layer_total := get_layer_count(layer) * get_cube_hp(grid_half - layer)
@@ -660,17 +664,22 @@ func get_cubes_in_radius(center: Vector3i, radius: int) -> Array[Cube]:
 					found.append(cube)
 	return found
 
-func apply_splash(center: Vector3i, amount: float, burn_mult: float = 0.0, midas_chance: float = 0.0) -> void:
-	#hits every cube touching the center in the open layers; with a burn_mult (Incendiary Clicks or Drones) they
-	#catch fire too, and with a midas_chance (Midas' Reach, clicks only) each Metal Cube may go up a metal first.
-	#A hit that breaks the last cube of a layer has already opened the next one, so a layer that opened this frame
-	#is left out
+func apply_splash(center: Vector3i, amount: float, burn_mult: float = 0.0, midas_chance: float = 0.0,
+		radius: int = 1, detonates: bool = false) -> void:
+	#hits every cube within radius of the center (touching it, normally) in the open layers; with a burn_mult
+	#(Incendiary Clicks or Drones) they catch fire too, and with a midas_chance (Midas' Reach, clicks only) each
+	#Metal Cube may go up a metal first. detonates (Carpet Bombing) sets off the Explosive Cubes it reaches. A hit
+	#that breaks the last cube of a layer has already opened the next one, so a layer that opened this frame is left
+	#out
 	var now := Engine.get_process_frames()
-	for cube in get_cubes_in_radius(center, 1):
+	for cube in get_cubes_in_radius(center, radius):
 		if not is_open_since(cube, now):
 			continue
 		if midas_chance > 0.0 and randf() < midas_chance:
 			try_midas(cube)
+		if detonates and cube.cube_type == GameState.EXPLOSIVE_TYPE and not cube.is_broken:
+			cube.take_damage(cube.max_hp * 2.0, LiveStats.DamageSource.SPLASH)
+			continue
 		if cube.take_damage(amount, LiveStats.DamageSource.SPLASH):
 			fires.burn_from_hit(cube, amount, burn_mult)
 

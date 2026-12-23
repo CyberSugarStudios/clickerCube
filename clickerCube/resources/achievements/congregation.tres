@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AchievementData" format=3 uid="uid://bkf5j4ookpio4"]
+
+[ext_resource type="Script" uid="uid://brja567j8twdg" path="res://scripts/data/achievement_data.gd" id="1_achvd"]
+
+[resource]
+script = ExtResource("1_achvd")
+id = &"congregation"
+display_name = "Congregation"
+requirement = "Own 25 Zealot Drones at once"
+stat = &"owned_zealot"
+goal = 25.0
+order = 470
+metadata/_custom_type_script = "uid://brja567j8twdg"

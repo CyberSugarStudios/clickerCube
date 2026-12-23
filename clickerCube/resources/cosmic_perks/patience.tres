@@ -12,5 +12,5 @@ costs = Array[int]([1])
 rank_texts = Array[String](["The longer since your last click, up to 60 seconds, the harder your next click hits, up to 10x."])
 values = Array[float]([10.0])
 built = true
-order = 580
+order = 630
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

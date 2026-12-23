@@ -6,11 +6,11 @@
 script = ExtResource("1_cospk")
 id = &"combined_arms"
 display_name = "Combined Arms"
-group = "Perk sets"
-achievements = Array[StringName]([&"full_arsenal"])
+group = "Drone types"
+achievements = Array[StringName]([&"basic_training"])
 costs = Array[int]([1])
-rank_texts = Array[String](["Basic Drones borrow a quarter of every drone type you own: Explosive splash, Incendiary ignition and Merchant turning."])
+rank_texts = Array[String](["Basic Drone hits splash, burn and turn their cube up like the other types, at 25% of their strength, and hit the core for an extra 0.25% of its max HP."])
 values = Array[float]([0.25])
 built = true
-order = 480
+order = 360
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

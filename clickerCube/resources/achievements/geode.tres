@@ -9,5 +9,5 @@ display_name = "Geode"
 requirement = "Break an Amethyst Cube"
 stat = &"broken_amethyst"
 goal = 1.0
-order = 580
+order = 630
 metadata/_custom_type_script = "uid://brja567j8twdg"

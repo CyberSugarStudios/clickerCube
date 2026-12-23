@@ -133,6 +133,7 @@ static func collapse(reliquary_picks: Array[StringName] = []) -> void:
 	if memory and memory_level > 0:
 		GameState.upgrade_levels[memory.id] = memory_level
 	GameState.drone_counts = kept_drones
+	GameState.hatched_drones = mini(GameState.hatched_drones, Drones.get_bought(Drones.BASIC))
 	GameState.free_drone_sold = false
 	GameState.unlocked_skills = kept_skills
 	#ranks only stay for the perks that stay

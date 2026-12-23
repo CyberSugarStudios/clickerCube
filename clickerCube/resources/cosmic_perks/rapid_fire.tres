@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CosmicPerkData" format=3 uid="uid://bim45s5v6d7h4"]
+
+[ext_resource type="Script" uid="uid://bjutt4aolw0on" path="res://scripts/data/cosmic_perk_data.gd" id="1_cospk"]
+
+[resource]
+script = ExtResource("1_cospk")
+id = &"rapid_fire"
+display_name = "Rapid Fire"
+group = "Clicks"
+achievements = Array[StringName]([&"first_contact"])
+costs = Array[int]([1])
+rank_texts = Array[String](["Hold the button (on touch, keep a finger still for a moment first) to click 10 times a second wherever you point. Held clicks count as real clicks in every way."])
+values = Array[float]([10.0])
+built = true
+order = 10
+metadata/_custom_type_script = "uid://bjutt4aolw0on"

@@ -10,5 +10,5 @@ requirement = "Break 5,000 Amethyst Cubes"
 stat = &"broken_amethyst"
 goal = 5000.0
 reward_percent = 3.0
-order = 600
+order = 650
 metadata/_custom_type_script = "uid://brja567j8twdg"

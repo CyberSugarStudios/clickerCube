@@ -9,5 +9,5 @@ display_name = "Iridescent"
 requirement = "Break an Iridium Cube"
 stat = &"broken_iridium"
 goal = 1.0
-order = 550
+order = 600
 metadata/_custom_type_script = "uid://brja567j8twdg"

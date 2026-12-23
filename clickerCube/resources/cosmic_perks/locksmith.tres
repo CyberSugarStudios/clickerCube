@@ -12,5 +12,5 @@ costs = Array[int]([2])
 rank_texts = Array[String](["HP grows less with each layer in: 3x for the first, then 2.5x, 2x, and 1.5x for every layer after."])
 values = Array[float]([1.5])
 built = true
-order = 600
+order = 650
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

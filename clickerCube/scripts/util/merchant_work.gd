@@ -58,8 +58,8 @@ static func get_free_step(grid: CubeGrid, claimed: Dictionary[Cube, bool]) -> in
 			var step := grid.work.get_step(cube)
 			if step >= 0:
 				taken[step] += 1
-	for step in grid.work.get_step_count():
-		if grid.work.counts[step] > taken[step]:
+	for step in grid.work.counts.size():
+		if grid.work.counts[step] > taken[step] and grid.work.is_worked(step):
 			return step
 	return -1
 
@@ -168,10 +168,10 @@ static func opens_like(cube: Cube, other: Cube) -> bool:
 #what a Merchant Drone checks about its own cubes
 static func can_transmute(drone: Drone, cube: Variant) -> bool:
 	#Merchant Drones work on plain cubes and cubes on the ladder below Diamond, never the core or Explosive Cubes.
-	#With Lapidary they also polish Gem Cubes, Diamonds too
+	#With Lapidary they also polish Gem Cubes, Diamonds too, and with Abduction they beam Diamonds up
 	if not drone.is_valid_cube(cube) or drone.is_core(cube):
 		return false
-	return can_work(cube as Cube)
+	return can_work(cube as Cube) or GridWork.is_abductable(cube as Cube)
 
 static func can_work(checked: Cube) -> bool:
 	#the cube's type is one a Merchant can turn (or, with Lapidary, polish)
@@ -204,9 +204,13 @@ static func keep_over(drone: Drone, perch: Vector3) -> bool:
 	return off < drone.latch_angle and drone.radius > drone.get_orbit_radius() - drone.orbit_margin
 
 static func needs_new_cube(drone: Drone) -> bool:
-	#its cube went up a step (or can't go further). On the core it stays until the core breaks
+	#its cube went up a step (or can't go further). On the core it stays until the core breaks. A Diamond it just
+	#polished waits to be beamed up (Abduction) until the layer has nothing lower left
 	if drone.is_core(drone.target):
 		return false
+	if GridWork.is_abductable(drone.target) \
+			and drone.grid.work.get_lowest_step() < drone.grid.work.get_step(drone.target):
+		return true
 	return not can_transmute(drone, drone.target) or not is_work_step(drone, drone.target)
 
 static func get_other_merchants(drone: Drone) -> Array[Drone]:
@@ -235,6 +239,18 @@ static func transmute(drone: Drone, delta: float) -> void:
 		return
 	for i in drone.beam_targets.size():
 		var cube: Variant = drone.beam_targets[i]
-		if can_transmute(drone, cube):
+		if not can_transmute(drone, cube):
+			continue
+		if GridWork.is_abductable(cube):
+			abduct_time(drone, cube, delta)
+		else:
 			drone.grid.work.add_time(cube, delta)
+
+static func abduct_time(drone: Drone, cube: Cube, seconds: float) -> void:
+	#Abduction (a Cosmic Perk): once the beams on a Diamond add up to its time, the Merchant beams it up
+	var work := drone.grid.work
+	var built := work.get_progress(cube) + seconds
+	work.progress[cube] = built
+	if built >= GridWork.ABDUCT_SECONDS:
+		DronePerks.abduct(drone, cube)
 #endregion

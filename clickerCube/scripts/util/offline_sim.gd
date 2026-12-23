@@ -317,7 +317,6 @@ static func get_layer_time(layer: Layer) -> float:
 
 static func get_idle_dps(layer: Layer) -> float:
 	#drone damage per second that goes into breaking this layer's cubes
-	var tethers := Drones.get_tether_count()
 	var dps := 0.0
 	for type in Drones.TYPES:
 		var owned := Drones.get_owned(type)
@@ -334,7 +333,7 @@ static func get_idle_dps(layer: Layer) -> float:
 				if type.splash:
 					attack += get_landed(hit * GameState.splash_fraction, layer.cube_hp) \
 							* get_capsule_neighbors(hit * GameState.splash_fraction, layer)
-				dps += owned * tethers * attack / Drones.get_interval(type)
+				dps += owned * Drones.get_type_tethers(type) * attack / Drones.get_interval(type)
 	return dps * DRONE_UPTIME + get_sleep_click_dps(layer)
 
 static func get_sleep_click_dps(layer: Layer) -> float:
@@ -384,7 +383,7 @@ static func get_flame_dps(type: DroneTypeData, layer: Layer) -> float:
 	#one Incendiary Drone: its streams' damage, and the fires they light on every cube they cross (and the fires
 	#those spread to), each burning for Burn Duration or until its cube breaks. It can't break cubes faster than
 	#its streams and fires reach them, nor burn more cubes than are left
-	var streams := Drones.get_tether_count()
+	var streams := Drones.get_type_tethers(type)
 	#offline, they're counted as strafing (hovering, once everything burns, is faster: see Drones.get_flame_hold_mult)
 	var stream := Drones.get_flame_dps(type) * streams
 	var burn := get_burn_per_second(type)
@@ -395,7 +394,7 @@ static func get_flame_dps(type: DroneTypeData, layer: Layer) -> float:
 static func get_lit_per_second(type: DroneTypeData, layer: Layer, drones: int) -> float:
 	#fires these drones start each second: every cube their streams cross, and the fires those spread to. They
 	#only strafe cubes that aren't burning yet, so the more of the layer burns, the slower new fires start
-	var reached := drones * Drones.get_tether_count() * get_crossed_per_second() * get_spread_mult(type, layer)
+	var reached := drones * Drones.get_type_tethers(type) * get_crossed_per_second() * get_spread_mult(type, layer)
 	return reached / (1.0 + reached * get_fire_life(type, layer) / get_live_cubes(layer))
 
 static func get_fire_life(type: DroneTypeData, layer: Layer) -> float:

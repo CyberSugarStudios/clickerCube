@@ -12,5 +12,5 @@ costs = Array[int]([1, 2, 3])
 rank_texts = Array[String](["Clicks on cubes touching an Emerald Cube get +25% crit chance.", "Clicks on cubes touching an Emerald Cube get +50% crit chance.", "Clicks on cubes touching an Emerald Cube get +100% crit chance."])
 values = Array[float]([0.25, 0.5, 1.0])
 built = true
-order = 430
+order = 480
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

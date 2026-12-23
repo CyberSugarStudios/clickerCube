@@ -96,7 +96,6 @@ static func get_damage_score() -> float:
 	if GameState.has_skill(GameState.SPLASH_SKILL):
 		hit *= 1.0 + GameState.splash_fraction * SCORE_SPLASH_CUBES
 	var score := hit * SCORE_CLICKS_PER_SECOND
-	var tethers := Drones.get_tether_count()
 	for type in Drones.TYPES:
 		var owned := Drones.get_owned(type)
 		if owned <= 0 or type.attack_style == DroneTypeData.AttackStyle.TRANSMUTE:
@@ -104,7 +103,7 @@ static func get_damage_score() -> float:
 		if type.attack_style == DroneTypeData.AttackStyle.FLAME:
 			score += owned * Drones.get_flame_dps(type)
 		else:
-			score += owned * tethers * Drones.get_damage(type) * Drones.get_crit_factor() / Drones.get_interval(type)
+			score += owned * Drones.get_average_damage(type) / Drones.get_interval(type)
 	return score
 #endregion
 

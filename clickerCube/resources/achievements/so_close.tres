@@ -11,5 +11,5 @@ stat = &"so_close"
 goal = 1.0
 reward_percent = 2.0
 secret = true
-order = 990
+order = 1040
 metadata/_custom_type_script = "uid://brja567j8twdg"

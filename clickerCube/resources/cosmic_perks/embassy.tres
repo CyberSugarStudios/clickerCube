@@ -12,5 +12,5 @@ costs = Array[int]([1])
 rank_texts = Array[String](["Reliquary keeps one more perk, of any tier."])
 values = Array[float]([1.0])
 built = true
-order = 510
+order = 560
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

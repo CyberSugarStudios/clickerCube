@@ -11,5 +11,5 @@ stat = &"shards_held"
 goal = 100.0
 reward_percent = 2.0
 secret = true
-order = 1050
+order = 1100
 metadata/_custom_type_script = "uid://brja567j8twdg"

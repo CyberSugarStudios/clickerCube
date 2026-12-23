@@ -12,5 +12,5 @@ costs = Array[int]([1, 2, 3])
 rank_texts = Array[String](["Clicked cubes (not the core) glow, losing 2% of their max HP a second for 5 seconds.", "Clicked cubes (not the core) glow, losing 2% of their max HP a second for 5 seconds. A glowing cube that breaks passes its glow to every touching cube.", "Clicked cubes (not the core) glow, losing 2% of their max HP a second for 5 seconds. A glowing cube that breaks passes its glow to every touching cube. Glowing cubes take double damage from explosions and fire."])
 values = Array[float]([1.0, 2.0, 3.0])
 built = true
-order = 570
+order = 620
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

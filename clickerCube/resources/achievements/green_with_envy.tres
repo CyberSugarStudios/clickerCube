@@ -9,5 +9,5 @@ display_name = "Green with Envy"
 requirement = "Break an Emerald Cube"
 stat = &"broken_emerald"
 goal = 1.0
-order = 610
+order = 660
 metadata/_custom_type_script = "uid://brja567j8twdg"

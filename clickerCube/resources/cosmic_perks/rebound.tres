@@ -12,5 +12,5 @@ costs = Array[int]([1])
 rank_texts = Array[String](["The first 3 runs after a Collapse play at double speed."])
 values = Array[float]([3.0])
 built = true
-order = 520
+order = 570
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

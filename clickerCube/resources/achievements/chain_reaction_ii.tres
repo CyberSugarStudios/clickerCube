@@ -10,5 +10,5 @@ requirement = "One chain of explosions breaks 100 cubes"
 stat = &"chain"
 goal = 100.0
 reward_percent = 2.0
-order = 440
+order = 490
 metadata/_custom_type_script = "uid://brja567j8twdg"

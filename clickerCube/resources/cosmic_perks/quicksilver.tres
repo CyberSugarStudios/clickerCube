@@ -12,5 +12,5 @@ costs = Array[int]([1, 2, 3])
 rank_texts = Array[String](["Breaking a Silver Cube makes your next 3 clicks hit twice.", "Breaking a Silver Cube makes your next 5 clicks hit twice.", "Breaking a Silver Cube makes your next 10 clicks hit twice."])
 values = Array[float]([3.0, 5.0, 10.0])
 built = true
-order = 380
+order = 430
 metadata/_custom_type_script = "uid://bjutt4aolw0on"

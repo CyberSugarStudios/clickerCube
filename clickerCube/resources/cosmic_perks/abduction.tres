@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CosmicPerkData" format=3 uid="uid://bxp6otttlorkt"]
+
+[ext_resource type="Script" uid="uid://bjutt4aolw0on" path="res://scripts/data/cosmic_perk_data.gd" id="1_cospk"]
+
+[resource]
+script = ExtResource("1_cospk")
+id = &"abduction"
+display_name = "Abduction"
+group = "Drone types"
+achievements = Array[StringName]([&"trade_fleet"])
+costs = Array[int]([1])
+rank_texts = Array[String](["Once a layer has nothing left to turn up or polish, Merchant Drones beam its Diamond Cubes up into themselves for 2x their credits."])
+values = Array[float]([2.0])
+built = true
+order = 390
+metadata/_custom_type_script = "uid://bjutt4aolw0on"

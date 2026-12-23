@@ -15,7 +15,7 @@ const SAVE_VERSION: int = 1
 const PERKS_DIR: String = "res://resources/cosmic_perks/"
 const CURRENCY_NAME: String = "Dark Matter"
 
-#the perks the code reads by name (the rest are listed, but not built yet)
+#the perks the code reads by name
 const MOMENTUM: StringName = &"momentum"
 const BULLSEYE: StringName = &"bullseye"
 const HOT_STREAK: StringName = &"hot_streak"
@@ -27,7 +27,7 @@ const PATIENCE: StringName = &"patience"
 const SHADOWBOXING: StringName = &"shadowboxing"
 const OVERFLOW: StringName = &"overflow"
 const RICOCHET: StringName = &"ricochet"
-const SECOND_WIND: StringName = &"second_wind"
+const TWIN_STRIKE: StringName = &"twin_strike"
 const DEEP_THOUGHT: StringName = &"deep_thought"
 const TANTRUM: StringName = &"tantrum"
 const BRUISER: StringName = &"bruiser"
@@ -57,9 +57,18 @@ const MONOPOLY: StringName = &"monopoly"
 const DRAGONS_HOARD: StringName = &"dragons_hoard"
 const QUICKSILVER: StringName = &"quicksilver"
 const SMELTER: StringName = &"smelter"
-const HOLD_FIRE: StringName = &"hold_fire"
-const SWIPE: StringName = &"swipe"
-const PHANTOM_HAND: StringName = &"phantom_hand"
+const REVERB: StringName = &"reverb"
+const RAPID_FIRE: StringName = &"rapid_fire"
+const FACE_SLAM: StringName = &"face_slam"
+const AFTERBURNERS: StringName = &"afterburners"
+const CARPET_BOMBING: StringName = &"carpet_bombing"
+const ABDUCTION: StringName = &"abduction"
+const FOCUS_FIRE: StringName = &"focus_fire"
+const HATCHING: StringName = &"hatching"
+#perks that were replaced by another on the same achievement: a saved rank in one carries over to its replacement
+const REPLACED: Dictionary[StringName, StringName] = {
+	&"swipe": &"rapid_fire", &"hold_fire": &"reverb", &"second_wind": &"twin_strike", &"phantom_hand": &"face_slam",
+}
 const MIRROR_IMAGE: StringName = &"mirror_image"
 const PIERCING: StringName = &"piercing"
 const HAMMER_FALL: StringName = &"hammer_fall"
@@ -552,12 +561,13 @@ func load_file() -> void:
 	last_nap_unix = float(data.get("last_nap_unix", 0.0))
 
 func read_ranks(saved: Variant) -> Dictionary[StringName, int]:
-	#perks that are gone from the catalog are dropped; a rank past a perk's top (its ranks were cut) is lowered
+	#perks that are gone from the catalog are dropped (a replaced one carries over, see REPLACED); a rank past a
+	#perk's top (its ranks were cut) is lowered
 	var read: Dictionary[StringName, int] = {}
 	if not saved is Dictionary:
 		return read
 	for key in saved:
-		var perk := get_perk(StringName(key))
+		var perk := get_perk(REPLACED.get(StringName(key), StringName(key)))
 		var rank := int(saved[key])
 		if perk and rank > 0:
 			read[perk.id] = mini(rank, perk.get_max_rank())

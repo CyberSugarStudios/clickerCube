@@ -1,14 +1,15 @@
 extends Node
 class_name ClickPerks
 #the Cosmic Perks that change how clicks work: Momentum's combo, Patience's charge, Bullseye's moving target and its
-#combo, the counted clicks (Deep Thought, Second Wind), Tantrum's opening seconds, the per-hit ones (Bruiser,
+#combo, Deep Thought's counted clicks, Tantrum's opening seconds, the cubes a click also hits (Mirror Image,
+#Piercing, Hammer Fall, Face Slam, Cheat Code), the per-hit ones (Bruiser,
 #Four-Leaf Clover, Overcrit, Armor Break, Golden Clicks), and the cubes Shadowboxing and Ricochet send a click to.
 #GridControls asks it for each click's multiplier
 
 #region - CONSTS
 #Momentum: a click this soon after the last one adds a step; a longer pause starts over
 const MOMENTUM_WINDOW: float = 1.0
-const MOMENTUM_MAX_BONUS: float = 1.0
+const MOMENTUM_MAX_BONUS: float = 5.0
 #Momentum's word shows every this many steps
 const MOMENTUM_SHOW_EVERY: int = 10
 #Patience: this long without a click charges it fully
@@ -26,10 +27,7 @@ const PATIENCE_COLOR := Color(0.6, 0.85, 1.0)
 const BULLSEYE_COLOR := Color(1.0, 0.3, 0.3)
 #Ricochet: the most bounces one click makes, and the share of the click each lands
 const RICOCHET_MAX_BOUNCES: int = 10
-const RICOCHET_SHARE: float = 0.5
-#Second Wind: every this many clicks in a run sets it off, for this long
-const SECOND_WIND_CLICKS: int = 1000
-const SECOND_WIND_SECONDS: float = 10.0
+const RICOCHET_SHARE: float = 1.0
 #Deep Thought: every this many clicks (since the game started)
 const DEEP_THOUGHT_EVERY: int = 42
 #Tantrum: how long after a run starts it lasts
@@ -37,16 +35,12 @@ const TANTRUM_SECONDS: float = 5.0
 #Armor Break: how long a click leaves a cube open to drones
 const ARMOR_BREAK_MSEC: int = 5000
 const OVERCRIT_COLOR := Color(1.0, 0.45, 0.85)
-const SECOND_WIND_COLOR := Color(0.55, 1.0, 0.7)
 const DEEP_THOUGHT_COLOR := Color(0.7, 0.75, 1.0)
-#Meteor: how often one is ready (msec) and how far its patch reaches (2 is 5x5); Cheat Code: the share of the
-#core's max HP it takes instead of breaking it
+#Meteor: how often one is ready (msec) and how far its patch reaches (2 is 5x5)
 const METEOR_MSEC: int = 60000
 const METEOR_REACH: int = 2
-const CHEAT_CODE_CORE_SHARE: float = 0.1
 const HAMMER_COLOR := Color(0.85, 0.85, 0.95)
 const METEOR_STRIKE_COLOR := Color(1.0, 0.55, 0.25)
-const CHEAT_COLOR := Color(0.4, 1.0, 0.4)
 #endregion
 
 #region - VARS
@@ -62,11 +56,9 @@ var last_click_time: float = -1.0
 var bullseye_cube: Cube
 var bullseye_combo: int = 0
 var bullseye_timer: float = 0.0
-#Deep Thought: clicks since the game started; Second Wind: clicks this run, and when its boost ends (seconds)
+#Deep Thought: clicks since the game started
 var total_clicks: int = 0
-var run_clicks: int = 0
-var second_wind_until: float = -1.0
-#Hammer Fall and Cheat Code: clicks that landed on a cube since the game started; Meteor: when the next is ready
+#Hammer Fall: clicks that landed on a cube since the game started; Meteor: when the next is ready
 var cube_clicks: int = 0
 var meteor_ready_msec: int = 0
 #endregion
@@ -77,11 +69,6 @@ func setup(on_grid: CubeGrid, on_camera: Camera3D, on_numbers: DamageNumbers) ->
 	numbers = on_numbers
 	reticle = BullseyeReticle.new()
 	grid.add_child(reticle)
-	GameState.run_started.connect(_on_run_started)
-
-func _on_run_started() -> void:
-	run_clicks = 0
-	second_wind_until = -1.0
 
 func _process(delta: float) -> void:
 	update_bullseye(delta)
@@ -98,29 +85,21 @@ func get_click_mult(cube: Cube) -> float:
 	var mult := get_momentum_mult(idle, at, cube != null)
 	mult *= get_patience_mult(idle, at, cube != null)
 	mult *= get_bullseye_mult(cube, at)
-	mult *= get_counted_mult(now, at, cube != null)
+	mult *= get_counted_mult(at, cube != null)
 	if CosmicPerks.has(CosmicPerks.TANTRUM) and Achievements.run_started_msec >= 0:
 		#Tantrum: the first seconds of every run
 		if (Time.get_ticks_msec() - Achievements.run_started_msec) / 1000.0 < TANTRUM_SECONDS:
 			mult *= CosmicPerks.get_value(CosmicPerks.TANTRUM)
 	return mult
 
-func get_counted_mult(now: float, at: Vector3, show_word: bool) -> float:
-	#Deep Thought: every 42nd click; Second Wind: every 1,000th click of a run starts a few seconds of harder clicks
+func get_counted_mult(at: Vector3, show_word: bool) -> float:
+	#Deep Thought: every 42nd click
 	total_clicks += 1
-	run_clicks += 1
 	var mult := 1.0
 	if CosmicPerks.has(CosmicPerks.DEEP_THOUGHT) and total_clicks % DEEP_THOUGHT_EVERY == 0:
 		mult *= CosmicPerks.get_value(CosmicPerks.DEEP_THOUGHT)
 		if show_word:
 			numbers.spawn_text("42!", at, DEEP_THOUGHT_COLOR, true)
-	if CosmicPerks.has(CosmicPerks.SECOND_WIND):
-		if run_clicks % SECOND_WIND_CLICKS == 0:
-			second_wind_until = now + SECOND_WIND_SECONDS
-			if show_word:
-				numbers.spawn_text("Second Wind!", at, SECOND_WIND_COLOR, true)
-		if now < second_wind_until:
-			mult *= CosmicPerks.get_value(CosmicPerks.SECOND_WIND)
 	return mult
 
 func get_momentum_mult(idle: float, at: Vector3, show_word: bool) -> float:
@@ -193,14 +172,14 @@ func after_hit(cube: Cube, value: float) -> void:
 
 #region - EXTRA HITS
 func get_extra_hits(cube: Cube) -> Array[Array]:
-	#the other cubes a click that landed on this cube hits, each as [cube, share of the click]: Mirror Image's cube
-	#on the opposite side, Piercing's line behind it, and on every 25th click, Hammer Fall's 3x3 patch around it.
-	#Called once per click, so it counts the click too
+	#the other cubes a click that landed on this cube hits, each as [cube, share of the click]: Mirror Image's
+	#three straight lines through it, Piercing's line behind it, and on every 25th click, Hammer Fall's 3x3 patch
+	#around it. Called once per click, so it counts the click too
 	var extra: Array[Array] = []
 	if CosmicPerks.has(CosmicPerks.MIRROR_IMAGE):
-		var mirror: Cube = grid.cells.get(-cube.grid_pos)
-		if is_open(mirror) and mirror != cube:
-			extra.append([mirror, CosmicPerks.get_value(CosmicPerks.MIRROR_IMAGE)])
+		var share := CosmicPerks.get_value(CosmicPerks.MIRROR_IMAGE)
+		for crossed in get_cross(cube):
+			extra.append([crossed, share])
 	if CosmicPerks.has(CosmicPerks.PIERCING):
 		var share := CosmicPerks.get_value(CosmicPerks.PIERCING)
 		for behind in get_line_behind(cube):
@@ -213,13 +192,25 @@ func get_extra_hits(cube: Cube) -> Array[Array]:
 	return extra
 
 func after_click(cube: Cube) -> void:
-	#after a click's hits: a Meteor once a minute, and Cheat Code on every 1,000th click
+	#after a click's hits: a Meteor once a minute
 	var now := Time.get_ticks_msec()
 	if CosmicPerks.has(CosmicPerks.METEOR) and now >= meteor_ready_msec:
 		meteor_ready_msec = now + METEOR_MSEC
 		call_meteor(cube)
-	if CosmicPerks.has(CosmicPerks.CHEAT_CODE) and cube_clicks % get_every(CosmicPerks.CHEAT_CODE) == 0:
-		use_cheat_code(cube)
+
+func add_area_hits(cube: Cube, at: Vector3, mult: float) -> void:
+	#Face Slam: every other cube on the clicked face; Cheat Code: every other cube in reach. Both take a share of
+	#the click (its average crit included), paid out a little at a time by the grid (see GridPerks.add_area)
+	var slam := CosmicPerks.has(CosmicPerks.FACE_SLAM)
+	var cheat := CosmicPerks.has(CosmicPerks.CHEAT_CODE)
+	if not slam and not cheat:
+		return
+	var crit := clampf(GameState.get_click_crit_chance(), 0.0, 1.0)
+	var click := lerpf(GameState.get_click_damage(false), GameState.get_click_damage(true), crit) * mult
+	var face := get_click_face(cube, at) if slam else -1
+	var face_damage := click * CosmicPerks.get_value(CosmicPerks.FACE_SLAM) if slam else 0.0
+	var all_damage := click * CosmicPerks.get_value(CosmicPerks.CHEAT_CODE) if cheat else 0.0
+	grid.perks.add_area(face, face_damage, all_damage, cube)
 
 func get_every(id: StringName) -> int:
 	return maxi(int(CosmicPerks.get_value(id)), 1)
@@ -233,14 +224,6 @@ func call_meteor(cube: Cube) -> void:
 	if is_open(cube):
 		targets.append(cube)
 	land_all(targets, func(_target: Cube) -> float: return damage)
-
-func use_cheat_code(cube: Cube) -> void:
-	#Cheat Code: the clicked cube and every cube touching it break outright; the core loses a share of its HP
-	numbers.spawn_text("Cheat code!", cube.global_position, CHEAT_COLOR, true)
-	var targets := grid.get_cubes_in_radius(cube.grid_pos, 1)
-	targets.append(cube)
-	land_all(targets, func(target: Cube) -> float:
-		return target.max_hp * CHEAT_CODE_CORE_SHARE if target.is_black_hole else target.cur_hp)
 
 func land_all(targets: Array[Cube], get_damage: Callable) -> void:
 	#hits each cube that's still standing; stops if a break finished the grid (the rest belong to the old one)
@@ -282,6 +265,37 @@ func get_face_patch(cube: Cube, reach: int) -> Array[Cube]:
 			if is_open(next):
 				patch.append(next)
 	return patch
+
+func get_click_face(cube: Cube, at: Vector3) -> int:
+	#the face of its layer the click landed on, as axis * 2 (+1 on the positive side): the outer face of the cube
+	#the click point is furthest out on, or get_face_axis's when the point says nothing (a click at the center)
+	var local := grid.to_local(at) - cube.position
+	var best := -1
+	var best_reach := 0.01
+	for axis in 3:
+		if cube.grid_pos[axis] == 0 or absi(cube.grid_pos[axis]) != cube.layer:
+			continue
+		var reach := local[axis] * signf(cube.grid_pos[axis])
+		if reach > best_reach:
+			best_reach = reach
+			best = axis
+	if best < 0:
+		best = get_face_axis(cube)
+	return best * 2 + (1 if cube.grid_pos[best] > 0 else 0)
+
+func get_cross(cube: Cube) -> Array[Cube]:
+	#Mirror Image: the cubes in reach on the three straight lines through it, from one side of the grid to the other
+	var cross: Array[Cube] = []
+	for axis in 3:
+		var pos := cube.grid_pos
+		for i in range(-grid.grid_half, grid.grid_half + 1):
+			pos[axis] = i
+			if pos == cube.grid_pos:
+				continue
+			var next: Cube = grid.cells.get(pos)
+			if is_open(next):
+				cross.append(next)
+	return cross
 
 func get_line_behind(cube: Cube) -> Array[Cube]:
 	#Piercing: the cubes in reach on the straight line from its face through the grid (Deep Breach's open layers,

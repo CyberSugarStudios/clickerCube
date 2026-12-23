@@ -180,6 +180,8 @@ var upgrade_levels: Dictionary[StringName, int] = {}
 var drone_counts: Dictionary[StringName, int] = {}
 #Clicker Drone's free Basic Drone was sold; it comes back at the next Collapse
 var free_drone_sold: bool = false
+#Hatching (a Cosmic Perk): how many of the Basic Drones in drone_counts Gem Cubes hatched (they sell for nothing)
+var hatched_drones: int = 0
 #how many times Radiation raised each upgrade's cap; survives Collapse
 var cap_raises: Dictionary[StringName, int] = {}
 #levels of each Radiation perk bought; survives Collapse

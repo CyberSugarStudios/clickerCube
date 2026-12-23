@@ -10,6 +10,6 @@ requirement = "Come back after 24 hours away"
 stat = &"offline_seconds"
 goal = 86400.0
 reward_percent = 2.0
-order = 880
+order = 930
 progress = 2
 metadata/_custom_type_script = "uid://brja567j8twdg"
